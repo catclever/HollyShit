@@ -64,12 +64,12 @@ from training.core.args import get_training_parser
 from training.core.checkpoint import Checkpointer
 
 from model.phase1_charencoder_cuda import TinyCharEncoderCUDA, load_mlx_safetensors_into_torch
-from model.continuous_translator_cuda import ContinuousToTextTranslatorCUDA
-from model.hippo_oracle import HiPPOOracleCUDA
-from model.flow_unet_cuda import LeftBrainCrystallizer
+from model.phase2_translator_cuda import ContinuousToTextTranslatorCUDA
+from model.phase4_hippo_oracle import HiPPOOracleCUDA
+from model.phase4_flow_unet_cuda import LeftBrainCrystallizer
 
 # #029 / #059: draft module names during verification (merger restores canonical imports).
-from model.bicameral_right_brain import (
+from model.phase5_bicameral_right_brain import (
     MultiStreamRightBrain,
     KnowledgeSelector,
 )

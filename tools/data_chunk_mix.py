@@ -13,10 +13,10 @@ from tqdm import tqdm
 
 # Ensure scripts dir is importable
 try:
-    from scripts.chunk_and_eos import intelligent_chunking
+    from tools.chunk_and_eos import intelligent_chunking
 except ImportError:
     sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-    from scripts.chunk_and_eos import intelligent_chunking
+    from tools.chunk_and_eos import intelligent_chunking
 
 def parse_cqia(file_path, prefix_name):
     records = []

@@ -49,9 +49,9 @@ if PROJECT_ROOT not in sys.path:
 
 from training.core.char_tokenizer import CharTokenizer
 from model.phase1_charencoder_cuda import TinyCharEncoderCUDA
-from model.continuous_translator_cuda import ContinuousToTextTranslatorCUDA
-from model.hippo_oracle import HiPPOOracleCUDA
-from model.flow_unet_cuda import LeftBrainCrystallizer
+from model.phase2_translator_cuda import ContinuousToTextTranslatorCUDA
+from model.phase4_hippo_oracle import HiPPOOracleCUDA
+from model.phase4_flow_unet_cuda import LeftBrainCrystallizer
 from training.data.knowledge_dataset import BicameralClauseChainDataset
 
 # [Bug Fix - Task #031]

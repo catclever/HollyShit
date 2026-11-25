@@ -41,7 +41,7 @@ from training.core.char_tokenizer import CharTokenizer
 from training.core.args import get_training_parser
 from training.core.checkpoint import Checkpointer
 
-from model.bicameral_right_brain import KnowledgeSelector, crystallize_with_optional_attractors
+from model.phase5_bicameral_right_brain import KnowledgeSelector, crystallize_with_optional_attractors
 from training.train_phase5_right_brain_stage1 import (
     SOURCE_NAMES,
     Profiler,

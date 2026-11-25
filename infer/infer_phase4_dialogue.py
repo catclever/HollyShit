@@ -7,9 +7,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from training.core.char_tokenizer import CharTokenizer
 from model.phase1_charencoder_cuda import TinyCharEncoderCUDA
-from model.flow_unet_cuda import FlowMatching1DUnet
-from model.continuous_translator_cuda import ContinuousToTextTranslatorCUDA
-from model.hippo_oracle import HiPPOOracleCUDA
+from model.phase4_flow_unet_cuda import FlowMatching1DUnet
+from model.phase2_translator_cuda import ContinuousToTextTranslatorCUDA
+from model.phase4_hippo_oracle import HiPPOOracleCUDA
 
 def find_latest_ckpt(base_dir="checkpoints/run", prefix="phase4_hippo_flow_step_"):
     if not os.path.exists(base_dir):

@@ -1,0 +1,28 @@
+{
+    "default_source": "ms",
+    "modelscope_repo_id": "catclever/emb_npy",
+    "huggingface_repo_id": "drunkencat/emb_npy",
+    "gdrive_dir": "/content/drive/MyDrive/hollyshit/embs",
+    "base_models": [
+        "bge",
+        "qwen",
+        "xiaobu",
+        "youtu",
+        "conan_v1",
+        "sonar",
+        "sonar_muvera"
+    ],
+    "chunk_name_patterns": {
+        "bge": "bge_m3/bge_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "qwen": "gte_qwen/gte_qwen2_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "xiaobu": "xiaobu/xiaobu_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "youtu": "youtu/youtu_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "conan_v1": "conan/conan_v1_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "sonar": "sonar/sonar_embeddings_chunk_{start:07d}_{end:07d}.npz",
+        "sonar_muvera": "sonar_muvera/sonar_muvera_chunk_{start:07d}_{end:07d}.npz"
+    },
+    "emb_dims": [1024, 3584, 1792, 2048, 1792, 1024],
+    "muvera_route": "sonar_muvera",
+    "muvera_packed_dim": 2112,
+    "parquet_path": "data/Basic_ZH/chunked_mixed_omni.parquet"
+}

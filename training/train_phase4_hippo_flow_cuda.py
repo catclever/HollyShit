@@ -21,16 +21,16 @@ if script_dir in sys.path and os.path.exists(os.path.join(script_dir, "model.py"
 
 from training.core.char_tokenizer import CharTokenizer
 
-from model.hippo_oracle import HiPPOOracleCUDA
-from model.flow_unet_cuda import (
+from model.phase4_hippo_oracle import HiPPOOracleCUDA
+from model.phase4_flow_unet_cuda import (
     FlowMatching1DUnet,
     LeftBrainCrystallizer,
 )
-from model.loss_hippo_cfm import hippo_cfm_loss
+from training.losses.phase4_loss_hippo_cfm import hippo_cfm_loss
 from training.data.dialogue_dataset import GenericPairDataset
 
 from model.phase1_charencoder_cuda import TinyCharEncoderCUDA, load_mlx_safetensors_into_torch
-from model.continuous_translator_cuda import ContinuousToTextTranslatorCUDA
+from model.phase2_translator_cuda import ContinuousToTextTranslatorCUDA
 from training.core.args import get_training_parser
 from training.core.checkpoint import Checkpointer
 from torch.utils.data import DataLoader, Subset
