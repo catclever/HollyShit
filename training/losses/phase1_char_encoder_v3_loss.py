@@ -40,6 +40,7 @@ class Phase1V3LossWeights:
     w_rel: float = 2.0
     w_unfold_l1: float = 1.5
     w_unfold_l2: float = 2.0
+    w_unfold_pos: float = 4.0
     w_next: float = 0.5
     w_char_iso: float = 2.0
     w_char_id: float = 1.0
@@ -266,6 +267,31 @@ def compute_phase1_v3_distill_loss(
         loss_unfold_l1, loss_unfold_l2, unfold_metrics = compute_hierarchical_unfold_loss(
             unfold_out, bt
         )
+        # Bug Fix / Optimization (#086 live run step 1400 post-mortem):
+        # 1) Problem: Inside `compute_hierarchical_unfold_loss`, `0.5 * SmoothL1(pos, beta=0.05)`
+        #    contributed <2.4% of total loss (~0.17 / 12.4), starving intra-clause position
+        #    gradients while order-blind `h_glob` dominated early steps (`SwapΔPos` ~0.004).
+        # 2) Method: Add an explicit differentiable SmoothL1 position boost (`loss_pos_l1 +
+        #    1.5 * loss_pos_l2`, weighted by `cfg.w_unfold_pos`, strictly from frozen
+        #    `god_unfolder_v4` with zero #076/#080 rules) so `HolographicSlotPoolerV3CUDA`
+        #    receives balanced position gradients from Step 1.
+        # 3) Caveats: SmoothL1 decays quadratically near zero error (`<0.04` at DoD `MAE<=0.025`),
+        #    leaving global semantics undisturbed once positions converge.
+        alpha_m = (bt.alpha_l1.float() > 0.5).float()
+        beta_m = (bt.beta_l2.float() > 0.5).float()
+        pos_l1_t = (
+            F.smooth_l1_loss(
+                unfold_out["pos_hat_l1"].float(), bt.pos_l1.float(), reduction="none", beta=0.05
+            )
+            * alpha_m
+        ).sum() / alpha_m.sum().clamp(min=1.0)
+        pos_l2_t = (
+            F.smooth_l1_loss(
+                unfold_out["pos_hat_l2"].float(), bt.pos_l2.float(), reduction="none", beta=0.05
+            )
+            * beta_m
+        ).sum() / beta_m.sum().clamp(min=1.0)
+        loss_unfold_pos = pos_l1_t + 1.5 * pos_l2_t
 
         # Track C: Frozen next-clause continuity
         if frozen_next_clause_head is not None and cfg.w_next > 0.0:
@@ -302,6 +328,7 @@ def compute_phase1_v3_distill_loss(
             + cfg.w_rel * loss_rel
             + cfg.w_unfold_l1 * loss_unfold_l1
             + cfg.w_unfold_l2 * loss_unfold_l2
+            + cfg.w_unfold_pos * loss_unfold_pos
             + cfg.w_next * loss_next
             + cfg.w_char_iso * loss_char_iso
             + cfg.w_char_id * loss_char_id
@@ -313,6 +340,7 @@ def compute_phase1_v3_distill_loss(
         "loss_rel": loss_rel.detach(),
         "loss_unfold_l1": loss_unfold_l1.detach(),
         "loss_unfold_l2": loss_unfold_l2.detach(),
+        "loss_unfold_pos": loss_unfold_pos.detach(),
         "loss_next": loss_next.detach(),
         "loss_char_iso": loss_char_iso.detach(),
         "loss_char_id": loss_char_id.detach(),
@@ -592,6 +620,11 @@ def evaluate_phase1_v3_health(
             "masked_vs_auto_mask_max_diff": masked_vs_auto_mask_max_diff,
             "next_top1_acc": float(next_metrics["next_top1_acc"].item()),
             "next_fwd_vs_rev_acc": float(next_metrics["next_fwd_vs_rev_acc"].item()),
+            "slot_fuse_scale": float(
+                student.holo_pooler.slot_fuse_scale.detach().float().item()
+            )
+            if hasattr(student, "holo_pooler") and hasattr(student.holo_pooler, "slot_fuse_scale")
+            else 0.0,
         }
 
         if tokenizer is not None or role_swap_token_pairs is not None:

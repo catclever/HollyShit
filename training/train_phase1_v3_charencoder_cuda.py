@@ -1136,6 +1136,7 @@ def get_phase1_v3_parser() -> argparse.ArgumentParser:
     parser.add_argument("--w_rel", type=float, default=2.0)
     parser.add_argument("--w_unfold_l1", type=float, default=1.5)
     parser.add_argument("--w_unfold_l2", type=float, default=2.0)
+    parser.add_argument("--w_unfold_pos", type=float, default=4.0)
     parser.add_argument("--w_next", type=float, default=0.5)
     parser.add_argument("--w_char_iso", type=float, default=2.0)
     parser.add_argument("--w_char_id", type=float, default=1.0)
@@ -1331,6 +1332,7 @@ def run_phase1_v3_training(
         w_rel=args.w_rel,
         w_unfold_l1=args.w_unfold_l1,
         w_unfold_l2=args.w_unfold_l2,
+        w_unfold_pos=args.w_unfold_pos,
         w_next=args.w_next,
         w_char_iso=args.w_char_iso,
         w_char_id=args.w_char_id,
@@ -1468,7 +1470,8 @@ def run_phase1_v3_training(
                         f"Spearman={last_health['relational_spearman']:.4f} | "
                         f"L1Acc={last_health['l1_gate_acc']:.3f}/Cos={last_health['l1_active_cos']:.3f} | "
                         f"L2Acc={last_health['l2_gate_acc']:.3f}/PosMAE={last_health['l2_pos_mae']:.4f} | "
-                        f"SwapΔPos={last_health.get('role_swap_max_delta_pos', 0.0):.3f} | "
+                        f"SwapΔPos={last_health.get('role_swap_max_delta_pos', 0.0):.3f} "
+                        f"(cos={last_health.get('role_swap_z_cos', 0.0):.3f}, slotScale={last_health.get('slot_fuse_scale', 0.0):.2f}) | "
                         f"PC1={last_health['subspace_pc1_var_ratio']:.4f} | "
                         f"PR={last_health['subspace_participation_ratio']:.1f} | "
                         f"CharTop1={last_health['subspace_char_top1_acc']:.3f}"
