@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-Phase 4 v4 Anchor-Locking MaskGIT-Flow 50k Two-Arm Verifier & 3-Axis Scorecard (#094).
+Phase 4 v4.1 Anchor-Locking MaskGIT-Flow 50k Two-Arm Verifier & 3-Axis Scorecard (#095).
 
 Controlled 2-arm 50k benchmark comparing:
   - Arm 1 (`v4_k4_anchor_clean`): `cavity_aug_prob = 0.0` (4-round & 1-round ablation).
   - Arm 2 (`v4_k4_anchor_cavity`): `cavity_aug_prob = 0.30` (pre-whitening spherical
     cavity aug on raw `z_chunk` and independent orthogonal-complement aug on valid K=4 slots).
+Includes v4.1 deterministic fixes (RMS-normalized length predictor, target-conditioned
+anti-stutter penalty, rarity-weighted ExactSpanPointer32D supervision) and 3,000-step
+atomic rolling resume.
 """
 
 from __future__ import annotations
@@ -27,14 +30,26 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
-from model.phase4_v4_anchor_flow_cuda import (
-    AnchorLockingBrocaFlowV4,
-    AnchorV4ChunkLengthPredictor,
-    extract_k_semantic_slots,
-    orthonormalize_subspace_rows_f64,
-    project_out_char_subspace_strict,
-    split_into_micro_chunks,
-)
+
+try:
+    from model.phase4_v4_anchor_flow_cuda_task_095 import (
+        AnchorLockingBrocaFlowV4,
+        AnchorV4ChunkLengthPredictor,
+        extract_k_semantic_slots,
+        orthonormalize_subspace_rows_f64,
+        project_out_char_subspace_strict,
+        split_into_micro_chunks,
+    )
+except ModuleNotFoundError:
+    from model.phase4_v4_anchor_flow_cuda import (
+        AnchorLockingBrocaFlowV4,
+        AnchorV4ChunkLengthPredictor,
+        extract_k_semantic_slots,
+        orthonormalize_subspace_rows_f64,
+        project_out_char_subspace_strict,
+        split_into_micro_chunks,
+    )
+
 from training.core.char_tokenizer import CharTokenizer
 from evals.verify_phase4_v3_cplus_50k import (
     _cosine_lr,
@@ -68,13 +83,15 @@ from evals.verify_phase4_v3_holographic_50k import (
     set_seed,
 )
 
-# Exact empirical historical reference rows (#075, #091, #092, #093)
+# Exact empirical historical reference rows (#075, #091, #092, #093, #094)
 REF_ROWS: List[Tuple[str, Dict[str, Any]]] = [
     ("#075 Ref (P1 v2 flat)", {"char_pred": 0.268, "char_ora": 0.333, "short": 0.348, "long": 0.087, "long_bi": None, "bi_f1": 0.359, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": 0.286, "non_stut": None}),
     ("#091 flat_zgod (Bidir full)", {"char_pred": 0.323, "char_ora": 0.373, "short": 0.413, "long": 0.119, "long_bi": 0.260, "bi_f1": 0.401, "uni_f1": 0.659, "order": 0.609, "rt": "0.811/0.733", "sem_r1": None, "ent_rec": None, "cav85": 0.262, "non_stut": None}),
     ("#092 cplus_dual_track (Causal AR)", {"char_pred": 0.253, "char_ora": 0.300, "short": 0.323, "long": 0.092, "long_bi": None, "bi_f1": 0.296, "uni_f1": 0.477, "order": 0.620, "rt": "0.619/0.433", "sem_r1": None, "ent_rec": None, "cav85": 0.203, "non_stut": None}),
     ("#093 cplus_bidir_clean", {"char_pred": 0.338, "char_ora": 0.417, "short": None, "long": 0.177, "long_bi": None, "bi_f1": 0.401, "uni_f1": None, "order": None, "rt": "0.748/-", "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None}),
     ("#093 cplus_bidir_cavity", {"char_pred": None, "char_ora": None, "short": None, "long": None, "long_bi": None, "bi_f1": None, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": 0.314, "non_stut": None}),
+    ("#094 v4_k4_anchor_clean", {"char_pred": 0.572, "char_ora": None, "short": None, "long": None, "long_bi": None, "bi_f1": None, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None}),
+    ("#094 v4_k4_anchor_cavity", {"char_pred": 0.489, "char_ora": None, "short": None, "long": None, "long_bi": None, "bi_f1": None, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None}),
 ]
 ORACLE_REF_ROW: Tuple[str, Dict[str, Any]] = (
     "#091 oracle_h_tokens (Upper Bound)",
@@ -92,6 +109,16 @@ _QUOTED_ENTITY_RE = re.compile(r"[«《「『“\"']([^«»《》「」『』“
 # core nominal parts ("爱因斯坦", "相对论"), which is still desirable for entity recall.
 _CJK_ENTITY_SEG_RE = re.compile(r"[\u4e00-\u9fff]{3,}")
 _CJK_PARTICLE_SPLIT_RE = re.compile(r"[的了着过是在与和及或把被将从并且但而也都就还很请吗呢吧啊嘛]+")
+
+
+def _move_state_to_cpu(obj: Any) -> Any:
+    if isinstance(obj, torch.Tensor):
+        return obj.detach().cpu()
+    if isinstance(obj, dict):
+        return {k: _move_state_to_cpu(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_move_state_to_cpu(v) for v in obj]
+    return obj
 
 
 def pack_real_active_ctx_ids(
@@ -500,8 +527,10 @@ def train_v4_arm(
     sc_prob: float = 0.50,
     macro_dropout: float = 0.20,
     canvas_margin: int = 4,
+    save_every: int = 3000,
+    resume_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Train a Phase 4 v4 arm with K=4 pure-semantic slots and strictly real A_active pool."""
+    """Train a Phase 4 v4.1 arm with K=4 pure-semantic slots, real A_active pool, and rolling resume."""
     translator.eval()
     for p in translator.parameters():
         p.requires_grad_(False)
@@ -516,9 +545,29 @@ def train_v4_arm(
     n_items = int(train_beats["chunk_ids"].size(0))
     max_canvas_len = int(max_chunk_chars) + int(canvas_margin)
 
+    resume_path = os.path.join(resume_dir, f"resume_{arm_name}.pt") if resume_dir else None
+    start_step = 0
     history: List[Dict[str, float]] = []
+    elapsed_prior_s = 0.0
+
+    if resume_path is not None and os.path.isfile(resume_path):
+        ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["model_state_dict"])
+        length_predictor.load_state_dict(ckpt["length_predictor_state_dict"])
+        optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+        start_step = int(ckpt["step"])
+        history = list(ckpt.get("history", []))
+        elapsed_prior_s = float(ckpt.get("elapsed_s", 0.0))
+        rng_state = ckpt.get("rng_state")
+        if isinstance(rng_state, dict) and rng_state.get("device_type") == device.type:
+            if "cpu_rng_state" in rng_state:
+                torch.set_rng_state(rng_state["cpu_rng_state"].cpu().to(torch.uint8))
+            if device.type == "cuda" and "cuda_rng_state" in rng_state and torch.cuda.is_available():
+                torch.cuda.set_rng_state(rng_state["cuda_rng_state"].cpu().to(torch.uint8), device)
+        print(f"[RESUME] Loaded {arm_name} from step {start_step}/{steps}", flush=True)
+
     t0 = time.perf_counter()
-    for step in range(1, steps + 1):
+    for step in range(start_step + 1, steps + 1):
         cur_lr = _cosine_lr(step - 1, steps, lr)
         for pg in optimizer.param_groups:
             pg["lr"] = cur_lr
@@ -541,9 +590,12 @@ def train_v4_arm(
         has_macro = (torch.rand(batch_size, device=device) > macro_dropout).float()
         beat_idx = train_beats["beat_idx"][idx].to(device)
         ctx_tokens, ctx_mask = encode_ctx_batch(encoder, train_beats["prefix_ctx_ids"][idx], pad_id, device)
-        a_tokens, a_h_sub, a_mask = encode_real_active_ctx(
-            encoder, train_beats["parent_active_ctx_ids"][p_idx], pad_id, device
-        )
+        p_act_ids = train_beats["parent_active_ctx_ids"][p_idx]
+        a_tokens, a_h_sub, a_mask = encode_real_active_ctx(encoder, p_act_ids, pad_id, device)
+        if bool(a_mask.any()):
+            a_ids = p_act_ids[:, : a_mask.size(1)].to(device=device, dtype=torch.long)
+        else:
+            a_ids = torch.full((batch_size, a_mask.size(1)), pad_id, device=device, dtype=torch.long)
 
         optimizer.zero_grad(set_to_none=True)
         with amp_ctx:
@@ -555,6 +607,7 @@ def train_v4_arm(
                 a_tokens=a_tokens, a_h_sub=a_h_sub, a_mask=a_mask,
                 length_predictor=length_predictor, full_mask_prob=full_mask_prob, sc_prob=sc_prob,
                 canvas_margin=canvas_margin, max_canvas_len=max_canvas_len, pad_token_id=pad_id,
+                a_ids=a_ids,
             )
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -562,21 +615,49 @@ def train_v4_arm(
 
         if step == 100 or step % 500 == 0 or step == steps:
             _sync_if_cuda(device)
-            row = {"step": float(step), "lr": float(cur_lr), "elapsed_s": float(time.perf_counter() - t0)}
+            elapsed_now = elapsed_prior_s + float(time.perf_counter() - t0)
+            row = {"step": float(step), "lr": float(cur_lr), "elapsed_s": elapsed_now}
             row.update(metrics)
             history.append(row)
             print(
                 f"[{arm_name}] step {step}/{steps} | loss={row['loss_total']:.4f} "
                 f"x1={row['loss_x1']:.4f} adj={row['loss_adj']:.4f} cos={row['loss_cos']:.4f} "
                 f"ce={row['loss_trans_ce']:.4f} gate={row['loss_gate']:.4f} len={row['loss_len']:.4f} "
+                f"stut={row['loss_stutter']:.4f} ptr={row['loss_ptr']:.4f} "
                 f"p_copy={row['mean_p_copy']:.3f} lock_frac={row['locked_frac']:.2f} "
                 f"lr={cur_lr:.2e} ({row['elapsed_s']:.1f}s)",
                 flush=True,
             )
 
+        if resume_path is not None and int(save_every) > 0 and (step % int(save_every) == 0) and (step < steps):
+            _sync_if_cuda(device)
+            os.makedirs(os.path.dirname(resume_path), exist_ok=True)
+            rng_state = {
+                "device_type": device.type,
+                "cpu_rng_state": torch.get_rng_state(),
+            }
+            if device.type == "cuda" and torch.cuda.is_available():
+                rng_state["cuda_rng_state"] = torch.cuda.get_rng_state(device)
+            tmp_path = f"{resume_path}.tmp"
+            torch.save(
+                {
+                    "arm": arm_name,
+                    "step": int(step),
+                    "steps": int(steps),
+                    "model_state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                    "length_predictor_state_dict": {k: v.detach().cpu() for k, v in length_predictor.state_dict().items()},
+                    "optimizer_state_dict": _move_state_to_cpu(optimizer.state_dict()),
+                    "history": history,
+                    "elapsed_s": elapsed_prior_s + float(time.perf_counter() - t0),
+                    "rng_state": rng_state,
+                },
+                tmp_path,
+            )
+            os.replace(tmp_path, resume_path)
+
     model.eval()
     length_predictor.eval()
-    return {"history": history, "train_seconds": float(time.perf_counter() - t0)}
+    return {"history": history, "train_seconds": elapsed_prior_s + float(time.perf_counter() - t0)}
 
 
 @torch.no_grad()
@@ -807,9 +888,9 @@ def render_markdown_report(
     val_cache: Dict[str, Any],
     val_gens_by_arm: Dict[str, List[str]],
 ) -> str:
-    """Render Markdown report with exact #075-#093 rows, 3-Axis Scorecard, 1-round ablation & 12 examples."""
+    """Render Markdown report with exact #075-#094 rows, 3-Axis Scorecard, 1-round ablation & 12 examples."""
     lines: List[str] = [
-        "# Phase 4 v4 Anchor-Locking MaskGIT-Flow 50k Report (#094)",
+        "# Phase 4 v4.1 Anchor-Locking MaskGIT-Flow 50k Report (#095)",
         "",
         "## Headline Comparison (1,000 Unseen Val)",
         "",
@@ -845,10 +926,10 @@ def render_markdown_report(
     for arm_name in ("v4_k4_anchor_clean", "v4_k4_anchor_cavity"):
         if arm_name in arms:
             ad = arms[arm_name]
-            _add_arm(f"#094 {arm_name} (4-round)", ad.get("val_pred"), ad.get("val_oracle"), _cavity85_bigram(ad))
+            _add_arm(f"#095 {arm_name} (4-round)", ad.get("val_pred"), ad.get("val_oracle"), _cavity85_bigram(ad))
             if ad.get("val_1round") is not None:
-                _add_arm(f"#094 {arm_name} (1-round)", ad.get("val_1round"), None, None)
-            _add_arm(f"#094 {arm_name} (chunk_only)", ad.get("val_chunk_only"), None, None)
+                _add_arm(f"#095 {arm_name} (1-round)", ad.get("val_1round"), None, None)
+            _add_arm(f"#095 {arm_name} (chunk_only)", ad.get("val_chunk_only"), None, None)
     _add_ref(ORACLE_REF_ROW[0], ORACLE_REF_ROW[1])
 
     lines += ["", "## 3-Axis Paraphrase Scorecard Go/No-Go Checklist", ""]
@@ -897,7 +978,7 @@ def render_markdown_report(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Phase 4 v4 Anchor-Locking MaskGIT-Flow 50k Verifier (#094)")
+    p = argparse.ArgumentParser(description="Phase 4 v4.1 Anchor-Locking MaskGIT-Flow 50k Verifier (#095)")
     p.add_argument("--p1_ckpt", type=str, required=True)
     p.add_argument("--translator_ckpt", type=str, required=True)
     p.add_argument("--corpus_path", type=str, default=None)
@@ -922,6 +1003,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--n_heads", type=int, default=8)
     p.add_argument("--out_dir", type=str, default="evals/results_phase4_v4_anchor_50k")
     p.add_argument("--save_ckpt", action="store_true")
+    p.add_argument("--save_every", type=int, default=3000)
+    p.add_argument("--resume_dir", type=str, default=None)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--device", type=str, default="auto")
     return p
@@ -965,6 +1048,8 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     set_seed(args.seed)
     device = resolve_device(args.device)
     os.makedirs(args.out_dir, exist_ok=True)
+    resume_dir = args.resume_dir or args.out_dir
+    os.makedirs(resume_dir, exist_ok=True)
 
     tokenizer = CharTokenizer()
     pad_id = int(tokenizer.pad_token_id)
@@ -995,7 +1080,7 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
 
     arms_to_run = ["v4_k4_anchor_clean", "v4_k4_anchor_cavity"] if args.arm == "all" else [args.arm]
     report: Dict[str, Any] = {
-        "task": "verify_phase4_v4_anchor_flow_50k_094",
+        "task": "verify_phase4_v4_anchor_flow_50k_095",
         "device": str(device), "corpus_source": corpus_src,
         "n_train": len(splits["train"]), "n_val": len(splits["val"]),
         "n_train_beats": int(train_beats["chunk_ids"].size(0)),
@@ -1005,6 +1090,16 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     val_gens_by_arm: Dict[str, List[str]] = {}
 
     for arm_name in arms_to_run:
+        done_path = os.path.join(args.out_dir, f"arm_done_{arm_name}.json")
+        resume_path = os.path.join(resume_dir, f"resume_{arm_name}.pt")
+        if os.path.isfile(done_path):
+            with open(done_path, "r", encoding="utf-8") as f:
+                done_payload = json.load(f)
+            report["arms"][arm_name] = done_payload["arm_entry"]
+            val_gens_by_arm[arm_name] = list(done_payload.get("val_gens", []))
+            print(f"[SKIP] Loaded completed arm {arm_name} from {done_path}", flush=True)
+            continue
+
         set_seed(args.seed)
         aug_p = 0.0 if arm_name == "v4_k4_anchor_clean" else float(args.cavity_aug_prob)
         model = AnchorLockingBrocaFlowV4(
@@ -1022,6 +1117,7 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         tr_info = train_v4_arm(
             arm_name, model, len_pred, translator, encoder, train_beats, stats, w_sub_ortho,
             args.steps, args.batch_size, args.lr, pad_id, args.max_chunk_chars, aug_p, device,
+            save_every=args.save_every, resume_dir=resume_dir,
         )
 
         def _eval(cache_obj: Dict[str, Any], nr: int, osr: int, use_macro: bool = True, use_true_len: bool = False) -> Dict[str, Any]:
@@ -1054,6 +1150,13 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         if args.save_ckpt:
             arm_entry["ckpt_path"] = _save_arm_ckpt(args.out_dir, arm_name, model, len_pred, stats, args)
         report["arms"][arm_name] = arm_entry
+
+        done_tmp = f"{done_path}.tmp"
+        with open(done_tmp, "w", encoding="utf-8") as f:
+            json.dump({"arm_name": arm_name, "arm_entry": arm_entry, "val_gens": val_pred["gen_texts"]}, f, ensure_ascii=False, indent=2)
+        os.replace(done_tmp, done_path)
+        if os.path.isfile(resume_path):
+            os.remove(resume_path)
 
     json_path = os.path.join(args.out_dir, "phase4_v4_anchor_report.json")
     md_path = os.path.join(args.out_dir, "phase4_v4_anchor_report.md")

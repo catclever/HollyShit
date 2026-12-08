@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline CPU integration tests for Phase 4 v4 Anchor-Locking 50k Verifier (#094)."""
+"""Offline CPU integration tests for Phase 4 v4.1 Anchor-Locking 50k Verifier (#095)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import torch
 
@@ -16,13 +17,12 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 try:
-    import evals.verify_phase4_v4_anchor_50k as v4_eval
+    import evals.verify_phase4_v4_anchor_50k_task_095 as v4_eval
 except ModuleNotFoundError:
-    import evals.verify_phase4_v4_anchor_50k_task_094 as v4_eval
+    import evals.verify_phase4_v4_anchor_50k as v4_eval
 
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
 from model.phase2_translator_v3_cuda import ContinuousToTextTranslator32DCUDA
-from model.phase4_v4_anchor_flow_cuda import orthonormalize_subspace_rows_f64
 from training.core.char_tokenizer import CharTokenizer
 
 
@@ -37,6 +37,30 @@ def _make_tiny_encoder_and_translator(tokenizer: CharTokenizer):
         d_sub=32, hidden_dim=64, vocab_size=vocab_size
     ).eval()
     return encoder, translator
+
+
+def _write_mini_fixture(tmpdir: str, encoder: HolographicCharEncoderV3CUDA, translator: ContinuousToTextTranslator32DCUDA):
+    samples = [
+        ("请说明永动机与热力学第一定律的关系：", "永动机违背了热力学第一定律，不能凭空做功。"),
+        ("介绍GPT-4在100℃监测任务中的作用：", "GPT-4可以分析100℃高温传感器的实时日志数据，并在系统出现异常时自动生成清晰的告警与排查步骤。"),
+        ("请检查Python3.11中的def add(a, b)实现：", "在Python3.11里def add(a, b)直接返回两数之和。"),
+        ("关于量子纠缠与贝尔不等式的实验说明：", "贝尔不等式实验验证了量子纠缠的非局域相关性，推动了量子通信协议与高精度传感器的工程化落地。"),
+    ]
+    p1_path = os.path.join(tmpdir, "tiny_p1.pt")
+    tr_path = os.path.join(tmpdir, "translator_32d.pt")
+    corpus_path = os.path.join(tmpdir, "mini_corpus.jsonl")
+    torch.save({"config": encoder.get_config(), "student_state": encoder.state_dict(), "global_step": 10}, p1_path)
+    torch.save({"model_state_dict": translator.state_dict()}, tr_path)
+    with open(corpus_path, "w", encoding="utf-8") as f:
+        for i in range(24):
+            ctx, txt = samples[i % len(samples)]
+            rec = {
+                "split": "train" if i < 16 else "val", "ctx_text": f"[#{i}]{ctx}",
+                "target_text": txt, "domain": "code" if "Python3.11" in txt else "general",
+                "category": "general", "doc_id": f"doc_{i}",
+            }
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return p1_path, tr_path, corpus_path
 
 
 class TestVerifyPhase4V4Anchor50k(unittest.TestCase):
@@ -64,6 +88,8 @@ class TestVerifyPhase4V4Anchor50k(unittest.TestCase):
         self.assertEqual(args.n_layers, 6)
         self.assertEqual(args.n_heads, 8)
         self.assertFalse(args.save_ckpt)
+        self.assertEqual(args.save_every, 3000)
+        self.assertIsNone(args.resume_dir)
         self.assertEqual(args.seed, 42)
         self.assertEqual(args.device, "auto")
 
@@ -93,7 +119,7 @@ class TestVerifyPhase4V4Anchor50k(unittest.TestCase):
         tokenizer = CharTokenizer()
         encoder, _ = _make_tiny_encoder_and_translator(tokenizer)
         device = torch.device("cpu")
-        w_sub_ortho = orthonormalize_subspace_rows_f64(encoder.char_subspace_proj.weight)
+        w_sub_ortho = v4_eval.orthonormalize_subspace_rows_f64(encoder.char_subspace_proj.weight)
 
         long_head = "永动机与热力学第一定律是物理学经典命题。"
         long_mid = "这是一段用于测试超长上下文截断行为的中间填充内容，" * 12
@@ -143,28 +169,9 @@ class TestVerifyPhase4V4Anchor50k(unittest.TestCase):
         v4_eval.set_seed(123)
         tokenizer = CharTokenizer()
         encoder, translator = _make_tiny_encoder_and_translator(tokenizer)
-        samples = [
-            ("请说明永动机与热力学第一定律的关系：", "永动机违背了热力学第一定律，不能凭空做功。"),
-            ("介绍GPT-4在100℃监测任务中的作用：", "GPT-4可以分析100℃高温传感器的实时日志数据，并在系统出现异常时自动生成清晰的告警与排查步骤。"),
-            ("请检查Python3.11中的def add(a, b)实现：", "在Python3.11里def add(a, b)直接返回两数之和。"),
-            ("关于量子纠缠与贝尔不等式的实验说明：", "贝尔不等式实验验证了量子纠缠的非局域相关性，推动了量子通信协议与高精度传感器的工程化落地。"),
-        ]
         with tempfile.TemporaryDirectory() as tmpdir:
-            p1_path = os.path.join(tmpdir, "tiny_p1.pt")
-            tr_path = os.path.join(tmpdir, "translator_32d.pt")
-            corpus_path = os.path.join(tmpdir, "mini_corpus.jsonl")
+            p1_path, tr_path, corpus_path = _write_mini_fixture(tmpdir, encoder, translator)
             out_dir = os.path.join(tmpdir, "out")
-            torch.save({"config": encoder.get_config(), "student_state": encoder.state_dict(), "global_step": 10}, p1_path)
-            torch.save({"model_state_dict": translator.state_dict()}, tr_path)
-            with open(corpus_path, "w", encoding="utf-8") as f:
-                for i in range(24):
-                    ctx, txt = samples[i % len(samples)]
-                    rec = {
-                        "split": "train" if i < 16 else "val", "ctx_text": f"[#{i}]{ctx}",
-                        "target_text": txt, "domain": "code" if "Python3.11" in txt else "general",
-                        "category": "general", "doc_id": f"doc_{i}",
-                    }
-                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
             report = v4_eval.main([
                 "--p1_ckpt", p1_path, "--translator_ckpt", tr_path, "--corpus_path", corpus_path,
@@ -189,16 +196,112 @@ class TestVerifyPhase4V4Anchor50k(unittest.TestCase):
                     self.assertIn(key, ad)
                 for m_key in ("sem_r1", "sem_r5", "sem_mrr", "entity_recall", "mean_p_copy"):
                     self.assertIn(m_key, ad["val_pred"])
+                self.assertIn("loss_stutter", ad["train"]["history"][-1])
+                self.assertIn("loss_ptr", ad["train"]["history"][-1])
                 self.assertIn("sem_disc_acc", ad["role_swap"])
                 self.assertEqual(len(ad["cavity_sweep"]), 4)
                 ckpt_file = os.path.join(out_dir, f"phase4_v4_{arm_name}.pt")
                 self.assertTrue(os.path.isfile(ckpt_file))
+                self.assertTrue(os.path.isfile(os.path.join(out_dir, f"arm_done_{arm_name}.json")))
+                self.assertFalse(os.path.isfile(os.path.join(out_dir, f"resume_{arm_name}.pt")))
                 ckpt_obj = torch.load(ckpt_file, map_location="cpu", weights_only=False)
                 self.assertIn("model_state_dict", ckpt_obj)
                 self.assertIn("length_predictor_state_dict", ckpt_obj)
             self.assertIsNotNone(loaded["arms"]["v4_k4_anchor_clean"]["val_1round"])
-            for marker in ("Val-1000 Sem R@1", "1-round", "#093 cplus_bidir_clean", "33.8%", "0.314"):
+            for marker in (
+                "# Phase 4 v4.1 Anchor-Locking MaskGIT-Flow 50k Report (#095)",
+                "Val-1000 Sem R@1",
+                "1-round",
+                "#093 cplus_bidir_clean",
+                "33.8%",
+                "0.314",
+                "#094 v4_k4_anchor_clean",
+                "57.2%",
+                "48.9%",
+            ):
                 self.assertIn(marker, md_text)
+
+    def test_rolling_checkpoint_save_and_resume(self) -> None:
+        v4_eval.set_seed(99)
+        tokenizer = CharTokenizer()
+        encoder, translator = _make_tiny_encoder_and_translator(tokenizer)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p1_path, tr_path, corpus_path = _write_mini_fixture(tmpdir, encoder, translator)
+            out_dir = os.path.join(tmpdir, "out")
+            resume_dir = os.path.join(tmpdir, "resume")
+
+            # Phase 1: run 2 steps, save rolling ckpt at step 2, simulate preemption at step 3
+            orig_compute_loss = v4_eval.AnchorLockingBrocaFlowV4.compute_loss
+            crash_counter = {"n": 0}
+
+            def _crash_on_step3(self_m, *args, **kwargs):
+                crash_counter["n"] += 1
+                if crash_counter["n"] >= 3:
+                    raise RuntimeError("simulated preemption at step 3")
+                return orig_compute_loss(self_m, *args, **kwargs)
+
+            with mock.patch.object(v4_eval.AnchorLockingBrocaFlowV4, "compute_loss", _crash_on_step3):
+                with self.assertRaisesRegex(RuntimeError, "simulated preemption at step 3"):
+                    v4_eval.main([
+                        "--p1_ckpt", p1_path, "--translator_ckpt", tr_path, "--corpus_path", corpus_path,
+                        "--arm", "v4_k4_anchor_clean", "--steps", "4", "--save_every", "2",
+                        "--batch_size", "4", "--d_flow", "64", "--n_layers", "2", "--n_heads", "4",
+                        "--num_sem_slots", "4", "--slot_bottleneck_dim", "32",
+                        "--num_rounds", "2", "--ode_steps_per_round", "2",
+                        "--max_train_samples", "16", "--max_val_samples", "8",
+                        "--out_dir", out_dir, "--resume_dir", resume_dir, "--device", "cpu",
+                    ])
+
+            resume_ckpt_path = os.path.join(resume_dir, "resume_v4_k4_anchor_clean.pt")
+            self.assertTrue(os.path.isfile(resume_ckpt_path))
+            saved_ckpt = torch.load(resume_ckpt_path, map_location="cpu", weights_only=False)
+            self.assertEqual(saved_ckpt["step"], 2)
+            self.assertEqual(saved_ckpt["steps"], 4)
+
+            # Phase 2: resume from step 2 -> runs only steps 3..4 without re-running steps 1..2
+            resumed_calls = {"n": 0}
+
+            def _count_resumed(self_m, *args, **kwargs):
+                resumed_calls["n"] += 1
+                return orig_compute_loss(self_m, *args, **kwargs)
+
+            with mock.patch.object(v4_eval.AnchorLockingBrocaFlowV4, "compute_loss", _count_resumed):
+                rep_resumed = v4_eval.main([
+                    "--p1_ckpt", p1_path, "--translator_ckpt", tr_path, "--corpus_path", corpus_path,
+                    "--arm", "v4_k4_anchor_clean", "--steps", "4", "--save_every", "2",
+                    "--batch_size", "4", "--d_flow", "64", "--n_layers", "2", "--n_heads", "4",
+                    "--num_sem_slots", "4", "--slot_bottleneck_dim", "32",
+                    "--num_rounds", "2", "--ode_steps_per_round", "2",
+                    "--max_train_samples", "16", "--max_val_samples", "8",
+                    "--out_dir", out_dir, "--resume_dir", resume_dir, "--device", "cpu",
+                ])
+
+            self.assertEqual(resumed_calls["n"], 2)
+            self.assertEqual(rep_resumed["arms"]["v4_k4_anchor_clean"]["train"]["history"][-1]["step"], 4.0)
+            self.assertTrue(os.path.isfile(os.path.join(out_dir, "arm_done_v4_k4_anchor_clean.json")))
+            self.assertFalse(os.path.isfile(resume_ckpt_path))
+
+            # Phase 3: multi-arm recovery skips completed clean arm and trains only cavity arm (4 steps)
+            multi_calls = {"n": 0}
+
+            def _count_multi(self_m, *args, **kwargs):
+                multi_calls["n"] += 1
+                return orig_compute_loss(self_m, *args, **kwargs)
+
+            with mock.patch.object(v4_eval.AnchorLockingBrocaFlowV4, "compute_loss", _count_multi):
+                rep_all = v4_eval.main([
+                    "--p1_ckpt", p1_path, "--translator_ckpt", tr_path, "--corpus_path", corpus_path,
+                    "--arm", "all", "--steps", "4", "--save_every", "2",
+                    "--batch_size", "4", "--d_flow", "64", "--n_layers", "2", "--n_heads", "4",
+                    "--num_sem_slots", "4", "--slot_bottleneck_dim", "32",
+                    "--num_rounds", "2", "--ode_steps_per_round", "2",
+                    "--max_train_samples", "16", "--max_val_samples", "8",
+                    "--out_dir", out_dir, "--resume_dir", resume_dir, "--device", "cpu",
+                ])
+
+            self.assertEqual(multi_calls["n"], 4)
+            self.assertIn("v4_k4_anchor_clean", rep_all["arms"])
+            self.assertIn("v4_k4_anchor_cavity", rep_all["arms"])
 
 
 if __name__ == "__main__":

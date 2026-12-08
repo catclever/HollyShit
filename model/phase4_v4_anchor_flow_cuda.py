@@ -1,20 +1,22 @@
-"""Phase 4 v4 Anchor-Locking MaskGIT-Flow Broca Decoder (Pure 32-D Subspace, PyTorch/CUDA).
+"""Phase 4 v4.1 Anchor-Locking MaskGIT-Flow Broca Decoder (Pure 32-D Subspace, PyTorch/CUDA).
 
 Core components:
   - Strict zero-leak K=4 pure-semantic phrase slot extractor (`orthonormalize_subspace_rows_f64`,
     `project_out_char_subspace_strict`, `extract_k_semantic_slots`) removing 32-D char coordinates.
   - `ExactSpanPointer32D`: Graveyard-#040 position-invariant content pointer outputting strictly
-    physical 32-D vocal-cord coordinates with a learnable no-copy sink logit.
-  - `AnchorV4ChunkLengthPredictor`: predicts exact raw-character chunk length L_k >= 1.
+    physical 32-D vocal-cord coordinates with a learnable no-copy sink logit (`init_sink_logit=1.0`).
+  - `AnchorV4ChunkLengthPredictor`: predicts exact raw-character chunk length L_k >= 1 with
+    RMS-normalized semantic conditioning for spherical cavity invariance.
   - `AnchorLockingBrocaFlowV4`: 6-layer bidirectional flow backbone with K=4 compact 4x256
-    semantic slot bottleneck, per-slot time conditioning, 30% full-mask + 70% cosine-ratio
-    anchor-infill MaskGIT-Flow training, and 4-round confidence-guided anchor-locking ODE sampling.
+    semantic slot bottleneck, per-slot time conditioning, target-conditioned anti-stutter
+    soft-collision penalty (`loss_stutter`), rarity-weighted pointer supervision (`loss_ptr`),
+    and 4-round confidence-guided anchor-locking ODE sampling.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -116,7 +118,7 @@ class ExactSpanPointer32D(nn.Module):
         d_ctx: int = 1024,
         d_ptr: int = 128,
         d_sub: int = 32,
-        init_sink_logit: float = 2.0,
+        init_sink_logit: float = 1.0,
     ) -> None:
         super().__init__()
         self.d_flow = int(d_flow)
@@ -138,12 +140,19 @@ class ExactSpanPointer32D(nn.Module):
         a_tokens: torch.Tensor,
         a_h_sub: torch.Tensor,
         a_mask: torch.Tensor,
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        return_details: bool = False,
+    ) -> Union[
+        Tuple[torch.Tensor, torch.Tensor],
+        Tuple[torch.Tensor, torch.Tensor, Dict[str, torch.Tensor]],
+    ]:
         bsz, seq_len, _ = h_dec.shape
         device = h_dec.device
         if a_tokens.size(1) == 0:
             zeros_sub = torch.zeros((bsz, seq_len, self.d_sub), device=device, dtype=torch.float32)
             zeros_p = torch.zeros((bsz, seq_len, 1), device=device, dtype=torch.float32)
+            if return_details:
+                empty_w = torch.zeros((bsz, seq_len, 0), device=device, dtype=torch.float32)
+                return zeros_sub, zeros_p, {"w_cond": empty_w, "logits_active": empty_w}
             return zeros_sub, zeros_p
 
         q_in = h_dec.to(dtype=self.q_proj.weight.dtype)
@@ -167,6 +176,8 @@ class ExactSpanPointer32D(nn.Module):
         a_sub_f = a_h_sub.to(device=device, dtype=torch.float32)
         a_sub_clean = torch.where(active_bool.unsqueeze(-1), a_sub_f, torch.zeros_like(a_sub_f))
         h_copied_32 = torch.matmul(w_cond, a_sub_clean)
+        if return_details:
+            return h_copied_32, p_copy, {"w_cond": w_cond, "logits_active": logits_active}
         return h_copied_32, p_copy
 
 
@@ -214,32 +225,57 @@ class AnchorV4ChunkLengthPredictor(nn.Module):
         device, dtype = z_chunk_wht.device, z_chunk_wht.dtype
 
         if sem_slots is not None and sem_slots.size(1) > 0:
-            s_t = sem_slots.to(device=device, dtype=dtype)
+            s_t = sem_slots.to(device=device, dtype=torch.float32)
             if sem_slot_valid is None:
-                s_mask = torch.ones((bsz, s_t.size(1)), device=device, dtype=dtype)
+                s_mask = torch.ones((bsz, s_t.size(1)), device=device, dtype=torch.float32)
             else:
-                s_mask = (sem_slot_valid.to(device=device) > 0.5).to(dtype=dtype)
+                s_mask = (sem_slot_valid.to(device=device) > 0.5).to(dtype=torch.float32)
             sem_mean = (s_t * s_mask.unsqueeze(-1)).sum(dim=1) / s_mask.sum(dim=1, keepdim=True).clamp(min=1.0)
         else:
-            sem_mean = torch.zeros((bsz, self.d_model), device=device, dtype=dtype)
+            s_mask = torch.zeros((bsz, 0), device=device, dtype=torch.float32)
+            sem_mean = torch.zeros((bsz, self.d_model), device=device, dtype=torch.float32)
 
         if has_macro is None:
-            gate = torch.ones((bsz, 1), device=device, dtype=dtype) if z_macro_wht is not None else torch.zeros((bsz, 1), device=device, dtype=dtype)
+            gate = torch.ones((bsz, 1), device=device, dtype=torch.float32) if z_macro_wht is not None else torch.zeros((bsz, 1), device=device, dtype=torch.float32)
         else:
-            gate = has_macro.to(device=device, dtype=dtype).reshape(bsz, 1)
+            gate = has_macro.to(device=device, dtype=torch.float32).reshape(bsz, 1)
 
-        macro_vec = (torch.zeros((bsz, self.d_macro), device=device, dtype=dtype) if z_macro_wht is None else z_macro_wht.to(device=device, dtype=dtype)) * gate
+        macro_vec = (torch.zeros((bsz, self.d_macro), device=device, dtype=torch.float32) if z_macro_wht is None else z_macro_wht.to(device=device, dtype=torch.float32)) * gate
         b_idx = torch.zeros(bsz, device=device, dtype=torch.long) if beat_idx is None else beat_idx.to(device=device, dtype=torch.long).clamp(0, self.max_beats - 1)
-        beat_vec = self.beat_emb(b_idx).to(dtype=dtype) * gate
+        beat_vec = self.beat_emb(b_idx).float() * gate
 
         if ctx_tokens is not None and ctx_tokens.size(1) > 0:
-            ctx_t = ctx_tokens.to(device=device, dtype=dtype)
-            c_mask = torch.ones((bsz, ctx_t.size(1)), device=device, dtype=dtype) if ctx_mask is None else (ctx_mask.to(device=device) > 0.5).to(dtype=dtype)
+            ctx_t = ctx_tokens.to(device=device, dtype=torch.float32)
+            c_mask = torch.ones((bsz, ctx_t.size(1)), device=device, dtype=torch.float32) if ctx_mask is None else (ctx_mask.to(device=device) > 0.5).to(dtype=torch.float32)
             ctx_mean = (ctx_t * c_mask.unsqueeze(-1)).sum(dim=1) / c_mask.sum(dim=1, keepdim=True).clamp(min=1.0)
         else:
-            ctx_mean = torch.zeros((bsz, self.d_ctx), device=device, dtype=dtype)
+            c_mask = torch.zeros((bsz, 0), device=device, dtype=torch.float32)
+            ctx_mean = torch.zeros((bsz, self.d_ctx), device=device, dtype=torch.float32)
 
-        feat = torch.cat([z_chunk_wht, sem_mean, macro_vec, beat_vec, ctx_mean], dim=-1)
+        # Bug Fix (#095): Radial cavity shrinkage/scaling of semantic vectors caused AnchorV4ChunkLengthPredictor
+        # to drift under spherical perturbation (66.4% oracle vs 48.9% pred in #094).
+        # Method: L2-normalize each semantic conditioning vector with RMS scaling sqrt(d) while preserving exact
+        # zeros for masked slots/dropouts, making length prediction invariant to positive radial scaling.
+        # Caveat: Inputs are normalized in FP32 and cast back to `dtype` before self.mlp; near-zero unmasked
+        # vectors remain clamped safely via eps=1e-6.
+        z_n = F.normalize(z_chunk_wht.float(), dim=-1, eps=1e-6) * math.sqrt(self.d_z)
+        sem_n = torch.where(
+            s_mask.sum(dim=1, keepdim=True) > 0.5,
+            F.normalize(sem_mean.float(), dim=-1, eps=1e-6) * math.sqrt(self.d_model),
+            torch.zeros_like(sem_mean.float()),
+        )
+        macro_n = torch.where(
+            gate > 0.5,
+            F.normalize(macro_vec.float(), dim=-1, eps=1e-6) * math.sqrt(self.d_macro),
+            torch.zeros_like(macro_vec.float()),
+        )
+        ctx_n = torch.where(
+            c_mask.sum(dim=1, keepdim=True) > 0.5,
+            F.normalize(ctx_mean.float(), dim=-1, eps=1e-6) * math.sqrt(self.d_ctx),
+            torch.zeros_like(ctx_mean.float()),
+        )
+
+        feat = torch.cat([z_n, sem_n, macro_n, beat_vec, ctx_n], dim=-1).to(dtype=dtype)
         return F.softplus(self.mlp(feat).float()).squeeze(-1) + 1.0
 
 
@@ -505,15 +541,26 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         h_gen = h_raw + (t_slot.unsqueeze(-1) ** 2) * torch.sigmoid(self.proto_gate.float()) * proto_attr
 
         if a_tokens is not None and a_h_sub is not None and a_mask is not None:
-            h_copied, p_copy = self.span_pointer(h_f32, a_tokens, a_h_sub, a_mask)
+            h_copied, p_copy, ptr_details = self.span_pointer(
+                h_f32, a_tokens, a_h_sub, a_mask, return_details=True
+            )
             h_phys = (1.0 - p_copy) * h_gen + p_copy * h_copied
+            ptr_w_cond = ptr_details["w_cond"]
         else:
             h_phys = h_gen
             p_copy = torch.zeros((bsz, seq_len, 1), device=device, dtype=torch.float32)
+            ptr_w_cond = torch.zeros((bsz, seq_len, 0), device=device, dtype=torch.float32)
 
         x1_pred = self.whiten_sub(h_phys)
         valid_gate_logits = F.linear(h_f32, self.valid_gate_head.weight.float(), self.valid_gate_head.bias.float()).squeeze(-1)
-        return x1_pred, valid_gate_logits, {"h_phys": h_phys, "h_raw": h_raw, "h_gen": h_gen, "p_copy": p_copy, "proto_attr": proto_attr}
+        return x1_pred, valid_gate_logits, {
+            "h_phys": h_phys,
+            "h_raw": h_raw,
+            "h_gen": h_gen,
+            "p_copy": p_copy,
+            "proto_attr": proto_attr,
+            "ptr_w_cond": ptr_w_cond,
+        }
 
     def compute_loss(
         self,
@@ -538,6 +585,7 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         canvas_margin: int = 4,
         max_canvas_len: int = 28,
         pad_token_id: int = 256,
+        a_ids: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         bsz = z_chunk_wht.size(0)
         device = z_chunk_wht.device
@@ -622,6 +670,84 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         t_w = (0.2 + 0.8 * t_row).unsqueeze(1).expand(bsz, l_cap)
         loss_trans_ce = (F.cross_entropy(vocab_logits.float()[unlocked_valid], tgt_ids[unlocked_valid], reduction="none") * t_w[unlocked_valid]).mean() if bool(unlocked_valid.any()) else torch.zeros((), device=device, dtype=torch.float32)
 
+        # Bug Fix (#095 Fix 2): Adjacent decoder slots on bidirectional canvases can collapse to identical
+        # token distributions (character stutter).
+        # Method: Target-conditioned soft-collision penalty over adjacent unlocked pairs where GT differs
+        # (`tgt_ids[:, :-1] != tgt_ids[:, 1:]`), weighting by `(0.2 + 0.8 * t_row)`.
+        # Caveat: Strictly excludes identical adjacent GT pairs (`ll`, `oo`, `11`) so valid doubles are unpenalized.
+        if l_cap > 1:
+            pair_valid = valid_slot[:, :-1] & valid_slot[:, 1:] & ((~locked_bool[:, :-1]) | (~locked_bool[:, 1:]))
+            non_repeat_gt = tgt_ids[:, :-1] != tgt_ids[:, 1:]
+            stut_mask = pair_valid & non_repeat_gt
+            if bool(stut_mask.any()):
+                vocab_probs = F.softmax(vocab_logits.float(), dim=-1)
+                adj_coll = (vocab_probs[:, :-1, :] * vocab_probs[:, 1:, :]).sum(dim=-1)
+                t_pair = (0.2 + 0.8 * t_row).unsqueeze(1).expand(bsz, l_cap - 1)
+                loss_stutter = (adj_coll * t_pair)[stut_mask].mean()
+            else:
+                loss_stutter = torch.zeros((), device=device, dtype=torch.float32)
+        else:
+            loss_stutter = torch.zeros((), device=device, dtype=torch.float32)
+
+        # Bug Fix (#095 Fix 3): Without direct pointer supervision, ExactSpanPointer32D collapsed to its
+        # no-copy sink (`p_copy ~ 0.08`) instead of copying rare entities from active context.
+        # Method: Supervise conditional attention `ptr_w_cond` against exact token matches in `a_ids` and
+        # apply rarity-weighted BCE supervision to `p_copy` favoring rare/entity-like context matches.
+        # Caveat: Only active when `a_ids` and `a_mask` are provided with sequence length matching `ptr_w_cond`.
+        ptr_w_cond = aux.get("ptr_w_cond")
+        if (
+            a_ids is not None
+            and a_mask is not None
+            and ptr_w_cond is not None
+            and ptr_w_cond.ndim == 3
+            and a_ids.size(1) > 0
+            and ptr_w_cond.size(2) == a_ids.size(1)
+        ):
+            a_mask_dev = a_mask.to(device=device)
+            a_mask_b = a_mask_dev if a_mask_dev.dtype == torch.bool else (a_mask_dev > 0.5)
+            a_mask_b = a_mask_b[:, : a_ids.size(1)]
+            has_act = a_mask_b.any(dim=1, keepdim=True)
+            a_ids_dev = a_ids.to(device=device, dtype=torch.long)
+            match_mat = (tgt_ids.unsqueeze(2) == a_ids_dev.unsqueeze(1)) & a_mask_b.unsqueeze(1)
+            has_match = match_mat.any(dim=-1) & unlocked_valid
+
+            if bool(has_match.any()):
+                p_match_cond = (ptr_w_cond.float() * match_mat.float()).sum(dim=-1).clamp(min=1e-6)
+                loss_ptr_align = -torch.log(p_match_cond[has_match]).mean()
+            else:
+                loss_ptr_align = torch.zeros((), device=device, dtype=torch.float32)
+
+            valid_toks = tgt_ids[valid_slot]
+            if valid_toks.numel() > 0:
+                tok_counts = torch.bincount(valid_toks.clamp(0, self.vocab_size - 1), minlength=self.vocab_size)
+                batch_occ = tok_counts[tgt_ids.clamp(0, self.vocab_size - 1)]
+                med_occ = float(tok_counts[valid_toks.clamp(0, self.vocab_size - 1)].float().median().item())
+            else:
+                batch_occ = torch.zeros_like(tgt_ids)
+                med_occ = 0.0
+            ctx_occ = match_mat.sum(dim=-1)
+            is_rare_match = has_match & ((batch_occ.float() <= med_occ) | (batch_occ <= 2)) & (ctx_occ <= 3)
+            other_match = has_match & (~is_rare_match)
+
+            tgt_p = torch.full_like(p_copy.float(), 0.05)
+            w_ptr = torch.full_like(p_copy.float(), 0.25)
+            tgt_p = torch.where(other_match, torch.full_like(tgt_p, 0.35), tgt_p)
+            w_ptr = torch.where(other_match, torch.full_like(w_ptr, 0.50), w_ptr)
+            tgt_p = torch.where(is_rare_match, torch.full_like(tgt_p, 0.85), tgt_p)
+            w_ptr = torch.where(is_rare_match, torch.full_like(w_ptr, 1.50), w_ptr)
+
+            gate_mask = unlocked_valid & has_act
+            if bool(gate_mask.any()):
+                p_clamped = p_copy.float().clamp(1e-5, 1.0 - 1e-5)
+                bce = -(tgt_p * torch.log(p_clamped) + (1.0 - tgt_p) * torch.log1p(-p_clamped))
+                loss_ptr_gate = (bce * t_w * w_ptr)[gate_mask].mean()
+            else:
+                loss_ptr_gate = torch.zeros((), device=device, dtype=torch.float32)
+
+            loss_ptr = 0.12 * loss_ptr_align + 0.08 * loss_ptr_gate
+        else:
+            loss_ptr = torch.zeros((), device=device, dtype=torch.float32)
+
         loss_gate = F.binary_cross_entropy_with_logits(valid_gate_logits.float()[unlocked_canvas], valid_slot.float()[unlocked_canvas]) if bool(unlocked_canvas.any()) else torch.zeros((), device=device, dtype=torch.float32)
         if length_predictor is not None:
             pred_len = length_predictor(
@@ -632,13 +758,25 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         else:
             loss_len = torch.zeros((), device=device, dtype=torch.float32)
 
-        total_loss = 1.0 * loss_x1 + 0.5 * loss_adj + 0.5 * loss_cos + 0.75 * loss_trans_ce + 0.5 * loss_gate + 0.1 * loss_len
+        total_loss = (
+            1.0 * loss_x1
+            + 0.5 * loss_adj
+            + 0.5 * loss_cos
+            + 0.75 * loss_trans_ce
+            + 0.5 * loss_gate
+            + 0.1 * loss_len
+            + 0.50 * loss_stutter
+            + loss_ptr
+        )
         mean_p_copy = float(p_copy[unlocked_valid].mean().detach().item()) if bool(unlocked_valid.any()) else 0.0
         metrics = {
             "loss_total": float(total_loss.detach().item()), "loss_x1": float(loss_x1.detach().item()),
             "loss_adj": float(loss_adj.detach().item()), "loss_cos": float(loss_cos.detach().item()),
             "loss_trans_ce": float(loss_trans_ce.detach().item()), "loss_gate": float(loss_gate.detach().item()),
-            "loss_len": float(loss_len.detach().item()), "mean_p_copy": mean_p_copy,
+            "loss_len": float(loss_len.detach().item()),
+            "loss_stutter": float(loss_stutter.detach().item()),
+            "loss_ptr": float(loss_ptr.detach().item()),
+            "mean_p_copy": mean_p_copy,
             "locked_frac": float((locked_bool.float().sum() / valid_slot.float().sum().clamp(min=1.0)).item()),
         }
         return total_loss, metrics

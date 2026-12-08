@@ -1,4 +1,4 @@
-"""Unit tests for Phase 4 v4 Anchor-Locking MaskGIT-Flow Broca Decoder (CPU-only, <5s)."""
+"""Unit tests for Phase 4 v4.1 Anchor-Locking MaskGIT-Flow Broca Decoder (CPU-only, <5s)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import torch
 from model.phase2_translator_v3_cuda import ContinuousToTextTranslator32DCUDA
 
 try:
-    import model.phase4_v4_anchor_flow_cuda as v4_mod
+    import model.phase4_v4_anchor_flow_cuda_task_095 as v4_mod
 except ModuleNotFoundError:
-    import model.phase4_v4_anchor_flow_cuda_task_094 as v4_mod
+    import model.phase4_v4_anchor_flow_cuda as v4_mod
 
 
 class _DummyTokenizer:
@@ -87,6 +87,7 @@ class TestAnchorLockingBrocaFlowV4(unittest.TestCase):
         torch.manual_seed(23)
         ptr = v4_mod.ExactSpanPointer32D(d_flow=64, d_ctx=64, d_ptr=32, d_sub=32)
         ptr.eval()
+        self.assertAlmostEqual(float(ptr.sink_logit.item()), 1.0, places=5)
 
         bsz, seq_len, pool_m = 2, 7, 9
         h_dec = torch.randn(bsz, seq_len, 64)
@@ -100,10 +101,13 @@ class TestAnchorLockingBrocaFlowV4(unittest.TestCase):
         perm = torch.tensor([4, 0, 8, 2, 6, 1, 7, 3, 5], dtype=torch.long)
         with torch.no_grad():
             h_cp, p_cp = ptr(h_dec, a_tokens, a_h_sub, a_mask)
-            h_cp_p, p_cp_p = ptr(h_dec, a_tokens[:, perm], a_h_sub[:, perm], a_mask[:, perm])
+            h_cp_p, p_cp_p, details = ptr(h_dec, a_tokens[:, perm], a_h_sub[:, perm], a_mask[:, perm], return_details=True)
 
         self.assertEqual(tuple(h_cp.shape), (bsz, seq_len, 32))
         self.assertEqual(tuple(p_cp.shape), (bsz, seq_len, 1))
+        self.assertIn("w_cond", details)
+        self.assertIn("logits_active", details)
+        self.assertEqual(tuple(details["w_cond"].shape), (bsz, seq_len, pool_m))
         self.assertLess((h_cp - h_cp_p).abs().max().item(), 1e-5)
         self.assertLess((p_cp - p_cp_p).abs().max().item(), 1e-5)
 
@@ -111,11 +115,122 @@ class TestAnchorLockingBrocaFlowV4(unittest.TestCase):
         zero_mask = torch.zeros_like(a_mask)
         with torch.no_grad():
             h_empty, p_empty = ptr(h_dec, a_tokens * 100.0, a_h_sub * 100.0, zero_mask)
-            h_m0, p_m0 = ptr(h_dec, a_tokens[:, :0], a_h_sub[:, :0], zero_mask[:, :0])
+            h_m0, p_m0, d_m0 = ptr(h_dec, a_tokens[:, :0], a_h_sub[:, :0], zero_mask[:, :0], return_details=True)
         self.assertTrue(torch.isfinite(h_empty).all() and torch.isfinite(p_empty).all())
         self.assertEqual(p_empty.abs().max().item(), 0.0)
         self.assertEqual(h_empty.abs().max().item(), 0.0)
         self.assertEqual(p_m0.abs().max().item(), 0.0)
+        self.assertEqual(tuple(d_m0["w_cond"].shape), (bsz, seq_len, 0))
+
+    def test_length_predictor_radial_scale_invariance(self) -> None:
+        torch.manual_seed(29)
+        _, len_pred, _ = _make_small_models(vocab_size=64, d_model=64)
+        len_pred.eval()
+
+        bsz = 3
+        z_chunk = torch.randn(bsz, 64)
+        sem_slots = torch.randn(bsz, 4, 64)
+        sem_valid = torch.tensor([[1, 1, 1, 1], [1, 1, 0, 0], [0, 0, 0, 0]], dtype=torch.float32)
+        z_macro = torch.randn(bsz, 64)
+        has_macro = torch.tensor([1.0, 0.0, 1.0])
+        beat_idx = torch.tensor([0, 2, 1])
+        ctx_tokens = torch.randn(bsz, 5, 64)
+        ctx_mask = torch.tensor([[1, 1, 1, 0, 0], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1]], dtype=torch.float32)
+
+        with torch.no_grad():
+            out_base = len_pred(
+                z_chunk, sem_slots=sem_slots, sem_slot_valid=sem_valid,
+                z_macro_wht=z_macro, has_macro=has_macro, beat_idx=beat_idx,
+                ctx_tokens=ctx_tokens, ctx_mask=ctx_mask,
+            )
+            for alpha in (0.85, 0.55, 1.75):
+                out_scaled = len_pred(
+                    alpha * z_chunk, sem_slots=alpha * sem_slots, sem_slot_valid=sem_valid,
+                    z_macro_wht=alpha * z_macro, has_macro=has_macro, beat_idx=beat_idx,
+                    ctx_tokens=alpha * ctx_tokens, ctx_mask=ctx_mask,
+                )
+                self.assertTrue(torch.isfinite(out_scaled).all())
+                self.assertLess((out_base - out_scaled).abs().max().item(), 1e-4)
+
+    def test_loss_stutter_non_repeat_vs_true_double(self) -> None:
+        torch.manual_seed(31)
+        flow, len_pred, translator = _make_small_models(vocab_size=64, d_model=64)
+        for p in translator.parameters():
+            p.requires_grad_(False)
+        translator.eval()
+
+        bsz, l_max = 2, 4
+        valid_len = torch.tensor([4, 4])
+        z_chunk = torch.randn(bsz, 64)
+        sem_slots = torch.randn(bsz, 4, 64)
+        sem_slot_valid = torch.ones(bsz, 4)
+
+        # True adjacent repeats ([5, 5, 5, 5]) must NOT trigger stutter penalty
+        tgt_repeat = torch.full((bsz, l_max), 5, dtype=torch.long)
+        tgt_h = torch.randn(bsz, l_max, 32)
+        with torch.no_grad():
+            _, m_rep = flow.compute_loss(
+                tgt_repeat, tgt_h, valid_len, z_chunk, sem_slots, sem_slot_valid, translator,
+                length_predictor=len_pred, full_mask_prob=1.0, sc_prob=0.0,
+                canvas_margin=2, max_canvas_len=8, pad_token_id=63,
+            )
+        self.assertEqual(m_rep["loss_stutter"], 0.0)
+
+        # Non-repeating GT ([1, 2, 3, 4]) starting from a collapsed/stuttering output
+        # triggers stutter > 0 and drops cleanly under optimization
+        with torch.no_grad():
+            flow.out_32.weight.zero_()
+            flow.out_32.bias.copy_(flow.whiten_sub(flow.proto_unit[5]))
+        tgt_distinct = torch.tensor([[1, 2, 3, 4], [10, 11, 12, 13]], dtype=torch.long)
+        opt = torch.optim.AdamW(flow.parameters(), lr=5e-3)
+        stut_vals = []
+        for _ in range(10):
+            torch.manual_seed(123)
+            opt.zero_grad(set_to_none=True)
+            loss, m_dist = flow.compute_loss(
+                tgt_distinct, tgt_h, valid_len, z_chunk, sem_slots, sem_slot_valid, translator,
+                length_predictor=len_pred, full_mask_prob=1.0, sc_prob=0.0,
+                canvas_margin=2, max_canvas_len=8, pad_token_id=63,
+            )
+            loss.backward()
+            opt.step()
+            stut_vals.append(m_dist["loss_stutter"])
+        self.assertGreater(stut_vals[0], 0.0)
+        self.assertLess(stut_vals[-1], stut_vals[0])
+
+    def test_loss_ptr_grad_flows_to_span_pointer(self) -> None:
+        torch.manual_seed(41)
+        flow, len_pred, translator = _make_small_models(vocab_size=64, d_model=64)
+        for p in translator.parameters():
+            p.requires_grad_(False)
+        translator.eval()
+
+        bsz, l_max = 2, 6
+        target_ids = torch.tensor([[42, 43, 1, 2, 3, 4], [44, 2, 3, 4, 5, 6]], dtype=torch.long)
+        target_h_sub = torch.randn(bsz, l_max, 32)
+        valid_len = torch.tensor([6, 6])
+        z_chunk = torch.randn(bsz, 64)
+        sem_slots = torch.randn(bsz, 4, 64)
+        sem_slot_valid = torch.ones(bsz, 4)
+        a_ids = torch.tensor([[42, 43, 50, 51, 63], [44, 52, 53, 63, 63]], dtype=torch.long)
+        a_tokens = torch.randn(bsz, 5, 64)
+        a_h_sub = torch.randn(bsz, 5, 32)
+        a_mask = torch.tensor([[1, 1, 1, 1, 0], [1, 1, 1, 0, 0]], dtype=torch.bool)
+
+        flow.zero_grad(set_to_none=True)
+        loss, metrics = flow.compute_loss(
+            target_ids, target_h_sub, valid_len, z_chunk, sem_slots, sem_slot_valid, translator,
+            a_tokens=a_tokens, a_h_sub=a_h_sub, a_mask=a_mask, length_predictor=len_pred,
+            full_mask_prob=1.0, sc_prob=0.0, canvas_margin=2, max_canvas_len=10,
+            pad_token_id=63, a_ids=a_ids,
+        )
+        self.assertGreater(metrics["loss_ptr"], 0.0)
+        loss.backward()
+        for pname in ("q_proj.weight", "k_proj.weight", "sink_logit"):
+            g = dict(flow.span_pointer.named_parameters())[pname].grad
+            self.assertIsNotNone(g, f"Missing grad for span_pointer.{pname}")
+            self.assertTrue(torch.isfinite(g).all())
+            self.assertGreater(g.abs().sum().item(), 0.0)
 
     def test_anchor_maskgit_training_and_frozen_translator_grad(self) -> None:
         torch.manual_seed(37)
@@ -152,6 +267,8 @@ class TestAnchorLockingBrocaFlowV4(unittest.TestCase):
             )
             self.assertTrue(torch.isfinite(loss))
             self.assertIn("mean_p_copy", metrics)
+            self.assertIn("loss_stutter", metrics)
+            self.assertIn("loss_ptr", metrics)
             loss.backward()
 
             for p in translator.parameters():
