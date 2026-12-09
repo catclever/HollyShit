@@ -29,6 +29,7 @@ from model.phase4_v4_anchor_flow_cuda import (
     ExactSpanPointer32D,
     split_into_micro_chunks,
 )
+from model.phase4_v43_utf8_utils import decode_simplex_utf8_viterbi
 
 __all__ = [
     "compute_char_prototypes_32d",
@@ -613,6 +614,7 @@ class Revisable32DFlowV43(AnchorLockingBrocaFlowV4):
         steps = max(1, int(ode_steps_per_round))
         p_copy_sum, p_copy_cnt = 0.0, 0
         total_revisions = 0
+        final_overridden = torch.zeros_like(locked_bool)
         round_trace: List[Dict[str, torch.Tensor]] = []
         x_cur = torch.zeros((bsz, l_canvas_max, self.d_sub), device=device, dtype=torch.float32)
 
@@ -994,6 +996,7 @@ class SimplexFlowBrocaV43(nn.Module):
         pad_token_id: int = 256,
         z_chunk_clean_wht: Optional[torch.Tensor] = None,
         stutter_weight: float = 0.50,
+        l_ref_jitter_prob: float = 0.0,
         translator: Optional[Any] = None,
         target_h_sub: Optional[torch.Tensor] = None,
         sem_slots: Optional[torch.Tensor] = None,
@@ -1054,10 +1057,21 @@ class SimplexFlowBrocaV43(nn.Module):
         z_t.scatter_add_(dim=-1, index=src_idx, src=src_val)
         t_slot = torch.where(locked_bool, torch.ones((bsz, l_cap), device=device, dtype=torch.float32), t_row.unsqueeze(1).expand(bsz, l_cap))
 
+        if float(l_ref_jitter_prob) > 0.0:
+            jitter_mask = torch.rand(bsz, device=device) < float(l_ref_jitter_prob)
+            delta = torch.randint(0, 2, (bsz,), device=device, dtype=torch.long) * 2 - 1
+            l_ref_in = torch.where(
+                jitter_mask,
+                (v_len + delta).clamp(min=1, max=max_canvas_len),
+                v_len,
+            )
+        else:
+            l_ref_in = v_len
+
         p1_hat, valid_gate_logits, aux = self.forward(
             z_t, t_slot, canvas_mask, z_chunk_wht, z_macro_wht=z_macro_wht, has_macro=has_macro,
             beat_idx=beat_idx, ctx_tokens=ctx_tokens, ctx_mask=ctx_mask, a_tokens=a_tokens,
-            a_ids=a_ids, a_mask=a_mask, locked_mask=locked_bool.float(), locked_ids=locked_ids, l_ref=v_len,
+            a_ids=a_ids, a_mask=a_mask, locked_mask=locked_bool.float(), locked_ids=locked_ids, l_ref=l_ref_in,
         )
         p_copy = aux["p_copy"].squeeze(-1)
 
@@ -1160,6 +1174,7 @@ class SimplexFlowBrocaV43(nn.Module):
         ode_steps_per_round: int = 6,
         warm_start_t: float = 0.35,
         revision_enabled: bool = True,
+        use_utf8_viterbi: bool = False,
         use_true_len: bool = False,
         true_len: Optional[torch.Tensor] = None,
         canvas_margin: int = 4,
@@ -1211,6 +1226,7 @@ class SimplexFlowBrocaV43(nn.Module):
         steps = max(1, int(ode_steps_per_round))
         p_copy_sum, p_copy_cnt = 0.0, 0
         total_revisions = 0
+        final_overridden = torch.zeros_like(locked_bool)
         round_trace: List[Dict[str, torch.Tensor]] = []
 
         for r_idx in range(n_rounds):
@@ -1249,6 +1265,7 @@ class SimplexFlowBrocaV43(nn.Module):
                 p1_prev = last_p1
             elif bool(revision_enabled):
                 rev_final = locked_bool & (best_id != locked_ids) & (best_prob > agree_prob + 0.15)
+                final_overridden = rev_final
                 if bool(rev_final.any()):
                     total_revisions += int(rev_final.sum().item())
                     locked_ids = torch.where(rev_final, best_id, locked_ids)
@@ -1268,7 +1285,6 @@ class SimplexFlowBrocaV43(nn.Module):
         gen_ids = torch.full((bsz, l_canvas_max), int(pad_token_id), device=device, dtype=torch.long)
         gen_lens = torch.ones(bsz, device=device, dtype=torch.long)
         gen_confs = torch.zeros(bsz, device=device, dtype=torch.float32)
-        gen_texts: List[str] = []
         for i in range(bsz):
             if use_true_len:
                 n_keep = int(l_ref[i].item())
@@ -1280,8 +1296,30 @@ class SimplexFlowBrocaV43(nn.Module):
                     n_keep = j + 1
                 n_keep = max(1, n_keep)
             gen_lens[i] = n_keep
-            gen_ids[i, :n_keep] = raw_ids[i, :n_keep]
-            gen_confs[i] = raw_confs[i, :n_keep].mean()
+
+        n_utf8_repairs = 0
+        if use_utf8_viterbi:
+            keep_locked = locked_bool & (~final_overridden)
+            if bool(keep_locked.any()):
+                lock_oh = F.one_hot(
+                    locked_ids.clamp(0, self.vocab_size - 1), num_classes=self.vocab_size
+                ).to(dtype=torch.float32)
+                p1_eff = torch.where(keep_locked.unsqueeze(-1), 0.95 * lock_oh + 0.05 * last_p1, last_p1)
+            else:
+                p1_eff = last_p1
+            sel_ids, n_utf8_repairs = decode_simplex_utf8_viterbi(
+                p1_eff, gen_lens, pad_token_id=int(pad_token_id)
+            )
+            sel_confs = last_p1.gather(-1, sel_ids.clamp(0, self.vocab_size - 1).unsqueeze(-1)).squeeze(-1)
+        else:
+            sel_ids = raw_ids
+            sel_confs = raw_confs
+
+        gen_texts: List[str] = []
+        for i in range(bsz):
+            n_keep = int(gen_lens[i].item())
+            gen_ids[i, :n_keep] = sel_ids[i, :n_keep]
+            gen_confs[i] = sel_confs[i, :n_keep].mean()
             gen_texts.append(self._decode_ids(tokenizer, gen_ids[i, :n_keep].tolist()))
 
         out: Dict[str, Any] = {
@@ -1289,6 +1327,7 @@ class SimplexFlowBrocaV43(nn.Module):
             "gen_texts": gen_texts, "gen_confs": gen_confs,
             "mean_p_copy": p_copy_sum / max(1, p_copy_cnt),
             "mean_revisions_per_beat": float(total_revisions) / float(max(1, bsz)),
+            "n_utf8_repairs": int(n_utf8_repairs),
         }
         if return_round_trace:
             out["round_trace"] = round_trace
