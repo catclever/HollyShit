@@ -11,7 +11,7 @@ Provides three production utilities for `SimplexFlowBrocaV43`:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import torch
 import torch.nn.functional as F
@@ -179,7 +179,8 @@ def decode_simplex_utf8_viterbi(
     valid_lens: torch.Tensor,
     pad_token_id: int = 256,
     special_ids: Sequence[int] = (256, 257, 258, 259),
-) -> Tuple[torch.Tensor, int]:
+    return_per_row: bool = False,
+) -> Union[Tuple[torch.Tensor, int], Tuple[torch.Tensor, int, torch.Tensor]]:
     """Exact 8-state RFC 3629 UTF-8 Viterbi decoder over simplex probabilities `(B, L, V)`.
 
     Guarantees that every contiguous run of raw byte IDs `0..255` within `0..valid_lens[b]-1`
@@ -192,7 +193,10 @@ def decode_simplex_utf8_viterbi(
     v_lens = valid_lens.to(device=device, dtype=torch.long).clamp(min=0, max=seq_len)
 
     if seq_len == 0 or bsz == 0:
-        return torch.full((bsz, seq_len), int(pad_token_id), device=device, dtype=torch.long), 0
+        empty_out = torch.full((bsz, seq_len), int(pad_token_id), device=device, dtype=torch.long)
+        if return_per_row:
+            return empty_out, 0, torch.zeros((bsz,), device=device, dtype=torch.long)
+        return empty_out, 0
 
     log_p_raw = torch.log(probs.float().clamp(min=1e-9))
     log_p = log_p_raw.clone()
@@ -276,7 +280,12 @@ def decode_simplex_utf8_viterbi(
     out_ids = out_cpu.to(device=device)
     raw_argmax = probs.argmax(dim=-1)
     valid_mask = torch.arange(seq_len, device=device).unsqueeze(0) < v_lens.unsqueeze(1)
-    n_repaired = int(((out_ids != raw_argmax) & valid_mask).sum().item())
+    # Bug Fix (#098): Track per-row UTF-8 repairs so Best-of-K reranking counts only the B selected
+    # winners rather than summing across all K*B candidate rollouts (4x inflation in K=4 telemetry).
+    per_row_repairs = ((out_ids != raw_argmax) & valid_mask).long().sum(dim=-1)
+    n_repaired = int(per_row_repairs.sum().item())
+    if return_per_row:
+        return out_ids, n_repaired, per_row_repairs
     return out_ids, n_repaired
 
 
@@ -406,6 +415,16 @@ def sample_simplex_best_of_k_p1(
 
     win_idx = torch.arange(bsz, device=device, dtype=torch.long) * k + best_k
     win_idx_list = win_idx.tolist()
+    per_row_rep = cand_out.get("n_utf8_repairs_per_row")
+    if isinstance(per_row_rep, torch.Tensor) and per_row_rep.ndim == 1 and per_row_rep.numel() == bsz * k:
+        win_repairs_per_row: Optional[torch.Tensor] = per_row_rep.to(
+            device=win_idx.device, dtype=torch.long
+        )[win_idx]
+        win_n_utf8_repairs = int(win_repairs_per_row.sum().item())
+    else:
+        win_repairs_per_row = None
+        win_n_utf8_repairs = int(cand_out.get("n_utf8_repairs", 0))
+
     out = {
         "gen_ids": cand_ids[win_idx],
         "gen_lens": cand_lens[win_idx],
@@ -414,10 +433,12 @@ def sample_simplex_best_of_k_p1(
         "gen_confs": cand_confs[win_idx],
         "mean_p_copy": cand_out.get("mean_p_copy", 0.0),
         "mean_revisions_per_beat": cand_out.get("mean_revisions_per_beat", 0.0),
-        "n_utf8_repairs": cand_out.get("n_utf8_repairs", 0),
+        "n_utf8_repairs": win_n_utf8_repairs,
         "mean_best_rt_cos": float(best_rt_cos.mean().item()) if best_rt_cos.numel() > 0 else 0.0,
         "k_candidates": k,
     }
+    if win_repairs_per_row is not None:
+        out["n_utf8_repairs_per_row"] = win_repairs_per_row
     if "p1_final" in cand_out:
         out["p1_final"] = cand_out["p1_final"][win_idx]
     return out

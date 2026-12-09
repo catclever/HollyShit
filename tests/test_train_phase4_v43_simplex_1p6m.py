@@ -20,6 +20,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from evals.verify_phase4_v4_anchor_50k import pack_real_active_ctx_ids
 import training.train_phase4_v43_simplex_1p6m_cuda as trainer
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
 from model.phase4_v4_anchor_flow_cuda import AnchorV4ChunkLengthPredictor
@@ -102,17 +103,20 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
         parser = trainer.build_arg_parser()
         args = parser.parse_args(["--p1_ckpt", "/tmp/p1_v3"])
         self.assertEqual(args.p1_ckpt, "/tmp/p1_v3")
+        self.assertIsNone(args.omni_jsonl_path)
         self.assertIsNone(args.parquet_path)
         self.assertIsNone(args.val_corpus_path)
+        self.assertAlmostEqual(args.mix_50k_prob, 0.20)
         self.assertEqual(args.steps, 100000)
         self.assertEqual(args.batch_size, 256)
         self.assertEqual(args.grad_accum, 1)
-        self.assertAlmostEqual(args.lr, 4e-4)
-        self.assertAlmostEqual(args.min_lr, 2e-5)
-        self.assertEqual(args.warmup_steps, 2000)
+        self.assertAlmostEqual(args.lr, 2.5e-4)
+        self.assertAlmostEqual(args.min_lr, 1.5e-5)
+        self.assertEqual(args.warmup_steps, 2500)
         self.assertEqual(args.n_layers, 8)
         self.assertEqual(args.d_flow, 512)
         self.assertEqual(args.n_heads, 8)
+        self.assertTrue(args.stabilize_bf16)
         self.assertEqual(args.target_chunk_tokens, 10)
         self.assertEqual(args.max_chunk_tokens, 12)
         self.assertEqual(args.max_canvas_len, 16)
@@ -123,12 +127,13 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
         self.assertAlmostEqual(args.cavity_aug_prob, 0.15)
         self.assertAlmostEqual(args.stutter_weight, 15.0)
         self.assertAlmostEqual(args.locked_corrupt_prob, 0.12)
-        self.assertAlmostEqual(args.l_ref_jitter_prob, 0.25)
+        self.assertAlmostEqual(args.l_ref_jitter_prob, 0.10)
         self.assertEqual(args.num_rounds, 4)
         self.assertEqual(args.ode_steps_per_round, 6)
         self.assertAlmostEqual(args.warm_start_t, 0.35)
         self.assertEqual(args.k_rerank, 4)
         self.assertEqual(args.save_every, 3000)
+        self.assertEqual(args.first_eval_step, 10000)
         self.assertEqual(args.eval_every, 25000)
         self.assertEqual(args.device, "auto")
         self.assertEqual(args.seed, 42)
@@ -136,20 +141,25 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
         self.assertEqual(args.stats_samples, 32768)
 
         full = parser.parse_args([
-            "--p1_ckpt", "/a/p1", "--parquet_path", "/a/omni.parquet",
+            "--p1_ckpt", "/a/p1", "--omni_jsonl_path", "/a/omni.jsonl",
+            "--parquet_path", "/a/omni.parquet", "--mix_50k_prob", "0.15",
             "--val_corpus_path", "/a/val.jsonl", "--steps", "50000", "--batch_size", "128",
             "--grad_accum", "2", "--lr", "3e-4", "--min_lr", "1e-5", "--warmup_steps", "1000",
-            "--n_layers", "6", "--d_flow", "384", "--n_heads", "6",
+            "--n_layers", "6", "--d_flow", "384", "--n_heads", "6", "--no_stabilize_bf16",
             "--target_chunk_tokens", "8", "--max_chunk_tokens", "12",
             "--max_canvas_len", "16", "--canvas_margin", "4",
             "--max_target_len", "88", "--max_ctx_len", "96", "--max_active_len", "192",
             "--cavity_aug_prob", "0.2", "--stutter_weight", "10.0",
             "--locked_corrupt_prob", "0.1", "--l_ref_jitter_prob", "0.2",
             "--num_rounds", "4", "--ode_steps_per_round", "6", "--warm_start_t", "0.4",
-            "--k_rerank", "4", "--save_every", "1500", "--eval_every", "10000",
-            "--out_dir", "/tmp/out_1p6m", "--device", "cpu", "--seed", "7",
-            "--max_train_rows", "500", "--stats_samples", "1024",
+            "--k_rerank", "4", "--save_every", "1500", "--first_eval_step", "5000",
+            "--eval_every", "10000", "--out_dir", "/tmp/out_1p6m", "--device", "cpu",
+            "--seed", "7", "--max_train_rows", "500", "--stats_samples", "1024",
         ])
+        self.assertEqual(full.omni_jsonl_path, "/a/omni.jsonl")
+        self.assertAlmostEqual(full.mix_50k_prob, 0.15)
+        self.assertFalse(full.stabilize_bf16)
+        self.assertEqual(full.first_eval_step, 5000)
         self.assertEqual(full.grad_accum, 2)
         self.assertEqual(full.out_dir, "/tmp/out_1p6m")
         self.assertEqual(full.max_train_rows, 500)
@@ -303,6 +313,8 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
             for marker in (
                 "#096 pure_zgod_12",
                 "#097 v43_simplex_flow",
+                "50.3%",
+                "0.937/0.908",
                 "1-sample",
                 "K=4 rerank",
                 "UTF-8 Repairs",
@@ -316,6 +328,7 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
             with open(cfg_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
             self.assertEqual(cfg["max_chunk_tokens"], 12)
+            self.assertTrue(cfg["stabilize_bf16"])
             self.assertGreaterEqual(cfg["dedup_removed"], 2)
             self.assertIn("simplex_gamma", cfg)
             self.assertIn("simplex_tau", cfg)
@@ -334,6 +347,7 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
                 n_layers=cfg["n_layers"], n_heads=cfg["n_heads"],
                 vocab_size=cfg["vocab_size"], max_beats=cfg["max_beats"],
                 simplex_gamma=cfg["simplex_gamma"], simplex_tau=cfg["simplex_tau"],
+                stabilize_bf16=cfg.get("stabilize_bf16", False),
             )
             fresh_lp = AnchorV4ChunkLengthPredictor(
                 d_z=cfg["d_z"], d_model=cfg["d_model"], d_macro=cfg["d_macro"],
@@ -343,6 +357,88 @@ class TestTrainPhase4V43Simplex1p6m(unittest.TestCase):
             self.assertEqual(set(lp_sd.keys()), set(fresh_lp.state_dict().keys()))
             fresh_model.load_state_dict(model_sd, strict=True)
             fresh_lp.load_state_dict(lp_sd, strict=True)
+
+    def test_omni_jsonl_multi_turn_splitting_dedup_and_head_tail_active_ctx(self) -> None:
+        tokenizer = CharTokenizer()
+        encoder = _make_tiny_p1_encoder(tokenizer)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, corpus_path, _, val_targets = _write_synthetic_corpus_and_parquet(tmpdir, encoder)
+            omni_jsonl_path = os.path.join(tmpdir, "omni_knowledge_tiny.jsonl")
+
+            long_prompt = (
+                "HEAD_ENTITY_ALPHA_2026 "
+                + ("背景材料说明段落，" * 25)
+                + " TAIL_ENTITY_OMEGA_99"
+            )
+            self.assertGreater(len(tokenizer.encode(long_prompt, add_special_tokens=False)), 220)
+
+            s1 = "第一句解答详细阐述了HEAD_ENTITY_ALPHA_2026在高温超导磁体中的关键物理机制与实验边界条件。"
+            s2 = "第二句进一步推导了数值方程并验证1/2 x 3 x 5 = 7.5的几何面积恒等关系以及工程误差上限。"
+            s3 = "第三句总结了TAIL_ENTITY_OMEGA_99在生产环境部署时的安全监控指标与自动回滚策略。"
+            long_target = s1 + s2 + s3
+            self.assertGreater(len(long_target), 110)
+
+            turns = trainer._split_long_target_into_turns(long_target, max_target_len=88)
+            self.assertGreaterEqual(len(turns), 2)
+            self.assertEqual("".join(turns), long_target)
+            for seg in turns:
+                self.assertTrue(4 <= len(seg) <= 88)
+
+            follow_up_turn = "随后补充一段超过六十个字符的全新独立工程实现细节与边界条件说明以确保跨回合长句自动切分能够准确触发并保留后半段有效训练语料。"
+            self.assertTrue(55 <= len(follow_up_turn) <= 88)
+            records = [
+                {"prompt": "短提示1", "target": val_targets[0], "domain": "qa"},
+                {"prompt": "复合提示含验证集首回合子句", "target": f"{val_targets[2]}{follow_up_turn}", "domain": "code"},
+                {"prompt": long_prompt, "target": long_target, "domain": "chat_instruct", "source": "belle_1m"},
+            ]
+            with open(omni_jsonl_path, "w", encoding="utf-8") as jf:
+                for rec in records:
+                    jf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+            sampler = trainer.OmniOnlineBeatSampler(
+                tokenizer=tokenizer,
+                omni_jsonl_path=omni_jsonl_path,
+                val_corpus_path=corpus_path,
+                max_target_len=88,
+                max_ctx_len=96,
+                max_active_len=192,
+                mix_50k_prob=0.0,
+                seed=42,
+            )
+            self.assertGreaterEqual(sampler.dedup_removed_omni_jsonl, 2)
+            val_set = {t.strip() for t in val_targets}
+            for ctx_m, seg_m in sampler.omni_jsonl_pairs:
+                self.assertNotIn(seg_m.strip(), val_set)
+                self.assertTrue(4 <= len(seg_m) <= 88)
+
+            # Verify multi-turn progressive context: turn 0 has prompt, turn 1 has prompt + "\n" + turns[0]
+            matching = [(c, t) for c, t in sampler.omni_jsonl_pairs if t in turns]
+            self.assertEqual(len(matching), len(turns))
+            self.assertEqual(matching[0][0], long_prompt)
+            self.assertEqual(matching[1][0], f"{long_prompt}\n{turns[0]}".strip())
+
+            # Verify head_keep=112 + tail_keep=80 active_ids truncation matches pack_real_active_ctx_ids
+            only_long = trainer.OmniOnlineBeatSampler(
+                tokenizer=tokenizer,
+                omni_jsonl_path=omni_jsonl_path,
+                val_corpus_path=corpus_path,
+                max_target_len=88,
+                max_ctx_len=96,
+                max_active_len=192,
+                mix_50k_prob=0.0,
+                seed=42,
+            )
+            only_long.omni_jsonl_pairs = [(long_prompt, turns[0])]
+            batch = only_long.sample_batch(batch_size=1, rng=random.Random(7))
+            expected_active, _ = pack_real_active_ctx_ids([long_prompt], tokenizer, max_active_len=192)
+            self.assertTrue(torch.equal(batch["active_ids"], expected_active))
+            act_decoded = tokenizer.decode(batch["active_ids"][0].tolist(), skip_special_tokens=True)
+            self.assertIn("HEAD_ENTITY_ALPHA_2026", act_decoded)
+            self.assertIn("TAIL_ENTITY_OMEGA_99", act_decoded)
+            for ctx_m, seg_m in sampler.omni_jsonl_pairs:
+                for vt in val_set:
+                    self.assertNotIn(vt, ctx_m)
+                    self.assertNotIn(vt, seg_m)
 
 
 if __name__ == "__main__":

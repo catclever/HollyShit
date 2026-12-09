@@ -84,9 +84,9 @@ REF_ROWS_1P6M: List[Tuple[str, Dict[str, Any]]] = [
     (
         "#097 v43_simplex_flow (50k ref)",
         {
-            "char_pred": None, "char_ora": None, "short": None, "long": None,
-            "long_bi": None, "bi_f1": None, "order": None, "rt": "-",
-            "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None,
+            "char_pred": 0.503, "char_ora": 0.663, "short": 0.573, "long": 0.343,
+            "long_bi": 0.560, "bi_f1": 0.656, "order": 0.759, "rt": "0.937/0.908",
+            "sem_r1": 0.984, "ent_rec": 0.393, "cav85": 0.504, "non_stut": 0.992,
         },
     ),
 ]
@@ -95,17 +95,21 @@ REF_ROWS_1P6M: List[Tuple[str, Dict[str, Any]]] = [
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Phase 4 v4.3-1.6M Simplex Flow Production Trainer (#098)")
     p.add_argument("--p1_ckpt", type=str, required=True)
+    p.add_argument("--omni_jsonl_path", type=str, default=None)
     p.add_argument("--parquet_path", type=str, default=None)
     p.add_argument("--val_corpus_path", type=str, default=None)
+    p.add_argument("--mix_50k_prob", type=float, default=0.20)
     p.add_argument("--steps", type=int, default=100000)
     p.add_argument("--batch_size", type=int, default=256)
     p.add_argument("--grad_accum", type=int, default=1)
-    p.add_argument("--lr", type=float, default=4e-4)
-    p.add_argument("--min_lr", type=float, default=2e-5)
-    p.add_argument("--warmup_steps", type=int, default=2000)
+    p.add_argument("--lr", type=float, default=2.5e-4)
+    p.add_argument("--min_lr", type=float, default=1.5e-5)
+    p.add_argument("--warmup_steps", type=int, default=2500)
     p.add_argument("--n_layers", type=int, default=8)
     p.add_argument("--d_flow", type=int, default=512)
     p.add_argument("--n_heads", type=int, default=8)
+    p.add_argument("--stabilize_bf16", dest="stabilize_bf16", action="store_true", default=True)
+    p.add_argument("--no_stabilize_bf16", "--no-stabilize-bf16", dest="stabilize_bf16", action="store_false")
     p.add_argument("--target_chunk_tokens", type=int, default=10)
     p.add_argument("--max_chunk_tokens", type=int, default=12)
     p.add_argument("--max_canvas_len", type=int, default=16)
@@ -116,12 +120,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--cavity_aug_prob", type=float, default=0.15)
     p.add_argument("--stutter_weight", type=float, default=15.0)
     p.add_argument("--locked_corrupt_prob", type=float, default=0.12)
-    p.add_argument("--l_ref_jitter_prob", type=float, default=0.25)
+    p.add_argument("--l_ref_jitter_prob", type=float, default=0.10)
     p.add_argument("--num_rounds", type=int, default=4)
     p.add_argument("--ode_steps_per_round", type=int, default=6)
     p.add_argument("--warm_start_t", type=float, default=0.35)
     p.add_argument("--k_rerank", type=int, default=4)
     p.add_argument("--save_every", type=int, default=3000)
+    p.add_argument("--first_eval_step", type=int, default=10000)
     p.add_argument("--eval_every", type=int, default=25000)
     p.add_argument("--out_dir", type=str, default="checkpoints/phase4_v43_simplex_1p6m")
     p.add_argument("--device", type=str, default="auto")
@@ -199,8 +204,61 @@ def _load_parquet_texts(parquet_path: str, max_train_rows: int = 0) -> Tuple[Lis
         return [("" if pd.isna(v) else str(v)) for v in df[col_name].tolist()], str(col_name)
 
 
+_TURN_PRIMARY_DELIMS = set("。！？!?\n；;")
+_TURN_SECONDARY_DELIMS = set("，,：:、 ")
+_TURN_CLOSING_CHARS = set("”\"’')）】]』》")
+
+
+def _split_long_target_into_turns(target: str, max_target_len: int = 88) -> List[str]:
+    """Losslessly split multi-sentence target > max_target_len into sequential turns in [4, max_target_len]."""
+    txt = target or ""
+    max_l = max(8, int(max_target_len))
+    n = len(txt)
+    if n < 4:
+        return []
+    if n <= max_l:
+        return [txt]
+
+    min_seg = max(4, min(12, max_l // 2))
+    segs: List[str] = []
+    pos = 0
+    while pos < n:
+        if n - pos <= max_l:
+            segs.append(txt[pos:n])
+            break
+        end_max = pos + max_l
+        split_end = 0
+        for delims in (_TURN_PRIMARY_DELIMS, _TURN_SECONDARY_DELIMS):
+            for i in range(end_max - 1, pos - 1, -1):
+                if (i + 1 - pos) < min_seg:
+                    break
+                if txt[i] in delims:
+                    end = i + 1
+                    while end < end_max and txt[end] in _TURN_CLOSING_CHARS:
+                        end += 1
+                    split_end = end
+                    break
+            if split_end > 0:
+                break
+        if split_end == 0:
+            split_end = end_max
+        segs.append(txt[pos:split_end])
+        pos = split_end
+
+    if len(segs) >= 2 and len(segs[-1]) < 4:
+        comb = segs[-2] + segs[-1]
+        if len(comb) <= max_l:
+            segs[-2] = comb
+            segs.pop()
+        else:
+            mid = max(4, min(max_l, len(comb) - max(4, min(12, len(comb) // 2))))
+            segs[-2] = comb[:mid]
+            segs[-1] = comb[mid:]
+    return segs
+
+
 class OmniOnlineBeatSampler:
-    """1.6M Omni + 10% 50k online beat sampler with strict Val-1000 exact-string deduplication."""
+    """Grounded Omni JSONL / Parquet + 50k online beat sampler with strict Val-1000 deduplication."""
 
     def __init__(
         self,
@@ -214,7 +272,8 @@ class OmniOnlineBeatSampler:
         max_active_len: int = 192,
         max_train_rows: int = 0,
         seed: int = 42,
-        mix_50k_prob: float = 0.10,
+        mix_50k_prob: float = 0.20,
+        omni_jsonl_path: Optional[str] = None,
     ) -> None:
         self.tokenizer = tokenizer
         self.pad_id = int(tokenizer.pad_token_id)
@@ -230,6 +289,52 @@ class OmniOnlineBeatSampler:
         )
         self.val_recs: List[dict] = list(splits["val"])
         self.val_exclude: set[str] = {str(r.get("target_text", "")).strip() for r in self.val_recs}
+
+        # Bug Fix (#098): Support grounded 8-domain `omni_knowledge_corpus.jsonl` `(prompt, target)` pairs
+        # as primary multi-beat & entity-copying corpus instead of single-clause P0/P1 parquet rows.
+        self.omni_jsonl_pairs: List[Tuple[str, str]] = []
+        self.omni_jsonl_rows_read: int = 0
+        self.dedup_removed_omni_jsonl: int = 0
+        if omni_jsonl_path and os.path.isfile(omni_jsonl_path):
+            with open(omni_jsonl_path, "r", encoding="utf-8") as jf:
+                for raw_line in jf:
+                    line = raw_line.strip()
+                    if not line:
+                        continue
+                    if int(max_train_rows) > 0 and self.omni_jsonl_rows_read >= int(max_train_rows):
+                        break
+                    self.omni_jsonl_rows_read += 1
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    prompt = str(rec.get("prompt", rec.get("ctx_text", rec.get("instruction", ""))) or "")
+                    raw_tgt = str(
+                        rec.get("target", rec.get("target_text", rec.get("output", rec.get("response", ""))))
+                        or ""
+                    )
+                    if not raw_tgt:
+                        continue
+                    if raw_tgt.strip() in self.val_exclude:
+                        self.dedup_removed_omni_jsonl += 1
+                        continue
+                    segs = _split_long_target_into_turns(raw_tgt, self.max_target_len)
+                    clean_priors: List[str] = []
+                    for seg in segs:
+                        if not (4 <= len(seg) <= self.max_target_len):
+                            continue
+                        if seg.strip() in self.val_exclude:
+                            self.dedup_removed_omni_jsonl += 1
+                            continue
+                        prior_turns = "".join(clean_priors)
+                        if prompt and prior_turns:
+                            ctx_m = f"{prompt}\n{prior_turns}".strip()
+                        elif prompt:
+                            ctx_m = prompt
+                        else:
+                            ctx_m = prior_turns
+                        self.omni_jsonl_pairs.append((ctx_m, seg))
+                        clean_priors.append(seg)
 
         self.omni_texts: List[str] = []
         self.parquet_col: str = ""
@@ -256,15 +361,19 @@ class OmniOnlineBeatSampler:
                 continue
             self.train_50k_pairs.append((str(r.get("ctx_text", "")), t_txt))
 
-        self.dedup_removed: int = self.dedup_removed_parquet + self.dedup_removed_50k
-        if not self.valid_omni_indices and not self.train_50k_pairs:
+        self.dedup_removed: int = (
+            self.dedup_removed_omni_jsonl + self.dedup_removed_parquet + self.dedup_removed_50k
+        )
+        if not self.omni_jsonl_pairs and not self.valid_omni_indices and not self.train_50k_pairs:
             raise ValueError("OmniOnlineBeatSampler has zero valid training items after filtering/deduplication.")
 
     def sample_batch(self, batch_size: int, rng: Optional[random.Random] = None) -> Dict[str, Any]:
         """Sample a batch of random micro-chunk beats packed as CPU tensors."""
         gen = rng if rng is not None else random.Random(42)
         bsz = int(batch_size)
-        has_omni = len(self.valid_omni_indices) > 0
+        has_omni_jsonl = len(self.omni_jsonl_pairs) > 0
+        has_omni_pq = len(self.valid_omni_indices) > 0
+        has_omni = has_omni_jsonl or has_omni_pq
         has_50k = len(self.train_50k_pairs) > 0
 
         tgt_seqs: List[List[int]] = []
@@ -280,9 +389,13 @@ class OmniOnlineBeatSampler:
             if use_50k:
                 ctx_text, target_text = self.train_50k_pairs[gen.randrange(len(self.train_50k_pairs))]
             else:
-                i = self.valid_omni_indices[gen.randrange(len(self.valid_omni_indices))]
-                target_text = self.omni_texts[i]
-                ctx_text = "".join(self.omni_texts[max(0, i - 3) : i])
+                use_jsonl = has_omni_jsonl and (not has_omni_pq or gen.random() < 0.90)
+                if use_jsonl:
+                    ctx_text, target_text = self.omni_jsonl_pairs[gen.randrange(len(self.omni_jsonl_pairs))]
+                else:
+                    i = self.valid_omni_indices[gen.randrange(len(self.valid_omni_indices))]
+                    target_text = self.omni_texts[i]
+                    ctx_text = "".join(self.omni_texts[max(0, i - 3) : i])
 
             chunks = split_into_micro_chunks_by_tokens(
                 target_text, self.tokenizer, self.target_chunk_tokens, self.max_chunk_tokens
@@ -300,9 +413,16 @@ class OmniOnlineBeatSampler:
             target_texts.append(target_text)
             chunk_texts.append(ck)
 
+            # Bug Fix (#098): Preserve prompt lead entities with head_keep + tail_keep matching
+            # evaluation's `pack_real_active_ctx_ids` (112 head + 80 tail at max_active_len=192).
             raw_act = self.tokenizer.encode(ctx_text or "", add_special_tokens=False)
             if raw_act:
-                kept = raw_act[-self.max_active_len :]
+                if len(raw_act) <= self.max_active_len:
+                    kept = raw_act
+                else:
+                    head_keep = min(112, (self.max_active_len * 7) // 12)
+                    tail_keep = self.max_active_len - head_keep
+                    kept = raw_act[:head_keep] + (raw_act[-tail_keep:] if tail_keep > 0 else [])
                 active_ids[b, : len(kept)] = torch.tensor(kept, dtype=torch.long)
 
         tgt_ids, tgt_len = pack_id_sequences(tgt_seqs, max_len=self.max_chunk_tokens, pad_id=self.pad_id)
@@ -420,6 +540,7 @@ def build_simplex_1p6m_models(
     n_layers: int,
     n_heads: int,
     device: torch.device,
+    stabilize_bf16: bool = True,
 ) -> Tuple[SimplexFlowBrocaV43, AnchorV4ChunkLengthPredictor]:
     """Instantiate pure-z_god SimplexFlowBrocaV43 (num_sem_slots=0) and length predictor."""
     model = SimplexFlowBrocaV43(
@@ -433,6 +554,7 @@ def build_simplex_1p6m_models(
         vocab_size=encoder.vocab_size,
         max_beats=16,
         tok_emb_unit=tok_emb_unit,
+        stabilize_bf16=bool(stabilize_bf16),
     ).to(device)
     length_predictor = AnchorV4ChunkLengthPredictor(
         d_z=encoder.z_dim,
@@ -532,6 +654,8 @@ def export_safetensors_production(
         "max_beats": int(model.max_beats),
         "simplex_gamma": float(model.simplex_gamma),
         "simplex_tau": float(model.simplex_tau),
+        "stabilize_bf16": bool(model.stabilize_bf16),
+        "mix_50k_prob": float(getattr(args, "mix_50k_prob", 0.20)),
         "target_chunk_tokens": int(args.target_chunk_tokens),
         "max_chunk_tokens": int(args.max_chunk_tokens),
         "max_canvas_len": int(args.max_canvas_len),
@@ -819,7 +943,9 @@ def format_markdown_report_1p6m(
         f"# {title} (Step {step})",
         "",
         f"- **Dedup Removed (exact Val-1000)**: `{eval_payload.get('dedup_removed', 0)}` "
-        f"(parquet={eval_payload.get('dedup_removed_parquet', 0)}, 50k={eval_payload.get('dedup_removed_50k', 0)})",
+        f"(omni_jsonl={eval_payload.get('dedup_removed_omni_jsonl', 0)}, "
+        f"parquet={eval_payload.get('dedup_removed_parquet', 0)}, "
+        f"50k={eval_payload.get('dedup_removed_50k', 0)})",
         f"- **Elapsed**: `{float(eval_payload.get('elapsed_s', 0.0)):.1f}s` | **UTF-8 Viterbi**: `enabled`",
         "",
         "## Headline Comparison (Unseen Val-1000: 1-Sample vs K-Rerank)",
@@ -941,6 +1067,7 @@ def run_milestone_eval(
         "elapsed_s": float(elapsed_s),
         "k_rerank": int(args.k_rerank),
         "dedup_removed": int(sampler.dedup_removed),
+        "dedup_removed_omni_jsonl": int(sampler.dedup_removed_omni_jsonl),
         "dedup_removed_parquet": int(sampler.dedup_removed_parquet),
         "dedup_removed_50k": int(sampler.dedup_removed_50k),
         "val_1sample": _strip_gen_texts(val_1sample),
@@ -986,7 +1113,9 @@ def train_simplex_1p6m(
     pad_id = int(tokenizer.pad_token_id)
     grad_accum = max(1, int(args.grad_accum))
     params = list(model.parameters()) + list(length_predictor.parameters())
-    optimizer = torch.optim.AdamW(params, lr=float(args.lr), weight_decay=1e-2, betas=(0.9, 0.99))
+    optimizer = torch.optim.AdamW(
+        params, lr=float(args.lr), weight_decay=1e-2, betas=(0.9, 0.98), eps=1e-6
+    )
     amp_ctx, _ = get_amp_context(device)
     py_rng = random.Random(int(args.seed))
 
@@ -1064,6 +1193,8 @@ def train_simplex_1p6m(
                     stutter_weight=float(args.stutter_weight),
                     l_ref_jitter_prob=float(args.l_ref_jitter_prob),
                 )
+            if not bool(torch.isfinite(loss)):
+                raise RuntimeError(f"Non-finite loss at step {step}: {float(loss.detach().item())}")
             (loss / float(grad_accum)).backward()
             for mk, mv in metrics.items():
                 acc_metrics[mk] = acc_metrics.get(mk, 0.0) + float(mv) / float(grad_accum)
@@ -1085,7 +1216,9 @@ def train_simplex_1p6m(
                 flush=True,
             )
 
-        if int(args.eval_every) > 0 and (step % int(args.eval_every) == 0):
+        first_ev = int(getattr(args, "first_eval_step", 0))
+        eval_ev = int(args.eval_every)
+        if (first_ev > 0 and step == first_ev) or (eval_ev > 0 and (step % eval_ev == 0)):
             elapsed_now = elapsed_prior_s + float(time.perf_counter() - t0)
             ev_payload, g1, gk = run_milestone_eval(
                 step, model, length_predictor, encoder, tokenizer, val_cache, stats, args, sampler, elapsed_now, device
@@ -1143,11 +1276,15 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         max_active_len=args.max_active_len,
         max_train_rows=args.max_train_rows,
         seed=args.seed,
+        mix_50k_prob=args.mix_50k_prob,
+        omni_jsonl_path=args.omni_jsonl_path,
     )
     print(
-        f"[DATA] omni_valid={len(sampler.valid_omni_indices)} (col={sampler.parquet_col or 'none'}) | "
+        f"[DATA] omni_jsonl={len(sampler.omni_jsonl_pairs)} | "
+        f"omni_parquet={len(sampler.valid_omni_indices)} (col={sampler.parquet_col or 'none'}) | "
         f"train_50k={len(sampler.train_50k_pairs)} | val={len(sampler.val_recs)} | "
-        f"dedup_removed={sampler.dedup_removed} (parquet={sampler.dedup_removed_parquet}, 50k={sampler.dedup_removed_50k})",
+        f"dedup_removed={sampler.dedup_removed} (omni_jsonl={sampler.dedup_removed_omni_jsonl}, "
+        f"parquet={sampler.dedup_removed_parquet}, 50k={sampler.dedup_removed_50k})",
         flush=True,
     )
 
@@ -1161,6 +1298,7 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     model, length_predictor = build_simplex_1p6m_models(
         encoder=encoder, tok_emb_unit=p1_bundle["tok_emb_unit"],
         d_flow=args.d_flow, n_layers=args.n_layers, n_heads=args.n_heads, device=device,
+        stabilize_bf16=bool(args.stabilize_bf16),
     )
 
     tr_res = train_simplex_1p6m(
@@ -1178,12 +1316,15 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         "uses_h_perp_slots": False,
         "device": str(device),
         "val_corpus_source": sampler.val_corpus_source,
+        "omni_jsonl_path": args.omni_jsonl_path,
         "parquet_path": args.parquet_path,
         "parquet_col": sampler.parquet_col,
+        "n_omni_jsonl": len(sampler.omni_jsonl_pairs),
         "n_omni_valid": len(sampler.valid_omni_indices),
         "n_train_50k": len(sampler.train_50k_pairs),
         "n_val": len(sampler.val_recs),
         "dedup_removed": int(sampler.dedup_removed),
+        "dedup_removed_omni_jsonl": int(sampler.dedup_removed_omni_jsonl),
         "dedup_removed_parquet": int(sampler.dedup_removed_parquet),
         "dedup_removed_50k": int(sampler.dedup_removed_50k),
         "args": vars(args),

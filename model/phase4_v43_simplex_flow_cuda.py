@@ -34,6 +34,7 @@ from model.phase4_v43_utf8_utils import decode_simplex_utf8_viterbi
 __all__ = [
     "compute_char_prototypes_32d",
     "ExactSpanPointerSimplex",
+    "StabilizedBidirBrocaBlock",
     "Revisable32DFlowV43",
     "SimplexFlowBrocaV43",
 ]
@@ -727,6 +728,112 @@ class Revisable32DFlowV43(AnchorLockingBrocaFlowV4):
         return out
 
 
+class StabilizedBidirBrocaBlock(nn.Module):
+    """BF16-hardened BidirBrocaBlock (#098) with FP32 per-head QK-Norm & bounded gated AdaLN.
+
+    Eliminates the 6th-order attention-logit blowup (`sa_scores ~ ||W_q||*||W_k||*||W_adaln||^2*||W_cond||^4`)
+    observed past 20k steps at sustained high LR in 8-layer BF16 training while preserving immediate
+    step-0 gradient flow (`gate = sigmoid(0) = 0.5`, `|1 + scale| <= 1.5`).
+    """
+
+    def __init__(self, d_flow: int = 512, n_heads: int = 8, ffn_mult: int = 4) -> None:
+        super().__init__()
+        if d_flow % n_heads != 0:
+            raise ValueError(f"d_flow ({d_flow}) must be divisible by n_heads ({n_heads})")
+        self.d_flow = int(d_flow)
+        self.n_heads = int(n_heads)
+        self.head_dim = self.d_flow // self.n_heads
+
+        self.norm_sa = nn.LayerNorm(self.d_flow, elementwise_affine=False)
+        self.sa_qkv = nn.Linear(self.d_flow, 3 * self.d_flow)
+        self.sa_q_norm = nn.LayerNorm(self.head_dim)
+        self.sa_k_norm = nn.LayerNorm(self.head_dim)
+        self.sa_out = nn.Linear(self.d_flow, self.d_flow)
+
+        self.norm_ca = nn.LayerNorm(self.d_flow)
+        self.ca_q = nn.Linear(self.d_flow, self.d_flow)
+        self.ca_kv = nn.Linear(self.d_flow, 2 * self.d_flow)
+        self.ca_q_norm = nn.LayerNorm(self.head_dim)
+        self.ca_k_norm = nn.LayerNorm(self.head_dim)
+        self.ca_out = nn.Linear(self.d_flow, self.d_flow)
+
+        self.norm_ffn = nn.LayerNorm(self.d_flow, elementwise_affine=False)
+        self.ffn = nn.Sequential(
+            nn.Linear(self.d_flow, self.d_flow * ffn_mult),
+            nn.GELU(),
+            nn.Linear(self.d_flow * ffn_mult, self.d_flow),
+        )
+
+        self.adaln = nn.Sequential(nn.SiLU(), nn.Linear(self.d_flow, 6 * self.d_flow))
+        nn.init.normal_(self.adaln[-1].weight, std=1e-3)
+        nn.init.zeros_(self.adaln[-1].bias)
+
+    def _split(self, x: torch.Tensor) -> torch.Tensor:
+        b, l, _ = x.shape
+        return x.view(b, l, self.n_heads, self.head_dim).transpose(1, 2)
+
+    def _merge(self, x: torch.Tensor) -> torch.Tensor:
+        b, _, l, _ = x.shape
+        return x.transpose(1, 2).contiguous().view(b, l, self.d_flow)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        cond_vec: torch.Tensor,
+        canvas_mask: torch.Tensor,
+        kv_bank: torch.Tensor,
+        kv_valid: torch.Tensor,
+    ) -> torch.Tensor:
+        shift_sa, raw_scale_sa, raw_gate_sa, shift_ffn, raw_scale_ffn, raw_gate_ffn = (
+            self.adaln(cond_vec).unsqueeze(1).chunk(6, dim=-1)
+        )
+        scale_sa = 0.5 * torch.tanh(raw_scale_sa)
+        gate_sa = torch.sigmoid(raw_gate_sa)
+        scale_ffn = 0.5 * torch.tanh(raw_scale_ffn)
+        gate_ffn = torch.sigmoid(raw_gate_ffn)
+
+        scale = self.head_dim ** -0.5
+        valid_canvas = canvas_mask > 0.5
+        mask_3d = valid_canvas.unsqueeze(-1).to(dtype=x.dtype)
+
+        # 1. FP32 QK-normalized masked bidirectional self-attention
+        h_sa = self.norm_sa(x) * (1.0 + scale_sa) + shift_sa
+        q, k, v = self.sa_qkv(h_sa).chunk(3, dim=-1)
+        q, k, v = self._split(q), self._split(k), self._split(v)
+        q_f = F.layer_norm(
+            q.float(), (self.head_dim,),
+            self.sa_q_norm.weight.float(), self.sa_q_norm.bias.float(), self.sa_q_norm.eps,
+        )
+        k_f = F.layer_norm(
+            k.float(), (self.head_dim,),
+            self.sa_k_norm.weight.float(), self.sa_k_norm.bias.float(), self.sa_k_norm.eps,
+        )
+        sa_scores = torch.matmul(q_f, k_f.transpose(-2, -1)) * scale
+        sa_scores = sa_scores.masked_fill((~valid_canvas).unsqueeze(1).unsqueeze(2), -1e9)
+        sa_attn = torch.matmul(F.softmax(sa_scores, dim=-1).to(v.dtype), v)
+        x = (x + gate_sa.to(dtype=x.dtype) * self.sa_out(self._merge(sa_attn))) * mask_3d
+
+        # 2. FP32 QK-normalized cross-attention to conditioning kv_bank
+        cq = self._split(self.ca_q(self.norm_ca(x)))
+        ck, cv = self.ca_kv(kv_bank).chunk(2, dim=-1)
+        cq_f = F.layer_norm(
+            cq.float(), (self.head_dim,),
+            self.ca_q_norm.weight.float(), self.ca_q_norm.bias.float(), self.ca_q_norm.eps,
+        )
+        ck_f = F.layer_norm(
+            self._split(ck).float(), (self.head_dim,),
+            self.ca_k_norm.weight.float(), self.ca_k_norm.bias.float(), self.ca_k_norm.eps,
+        )
+        ca_scores = torch.matmul(cq_f, ck_f.transpose(-2, -1)) * scale
+        ca_scores = ca_scores.masked_fill((~kv_valid.bool()).unsqueeze(1).unsqueeze(2), -1e9)
+        ca_attn = torch.matmul(F.softmax(ca_scores, dim=-1).to(cv.dtype), self._split(cv))
+        x = (x + self.ca_out(self._merge(ca_attn))) * mask_3d
+
+        # 3. Pre-norm bounded-AdaLN gated residual GELU FFN
+        h_ffn = self.norm_ffn(x) * (1.0 + scale_ffn) + shift_ffn
+        return (x + gate_ffn.to(dtype=x.dtype) * self.ffn(h_ffn)) * mask_3d
+
+
 class SimplexFlowBrocaV43(nn.Module):
     """Arm B (v43_simplex_flow): Continuous Flow Matching directly on the V-way simplex Delta^{V-1}."""
 
@@ -746,6 +853,7 @@ class SimplexFlowBrocaV43(nn.Module):
         simplex_gamma: float = 4.0,
         simplex_tau: float = 0.20,
         tok_emb_unit: Optional[torch.Tensor] = None,
+        stabilize_bf16: bool = False,
     ) -> None:
         super().__init__()
         self.d_z = int(d_z)
@@ -761,6 +869,7 @@ class SimplexFlowBrocaV43(nn.Module):
         self.num_sem_slots = 0
         self.simplex_gamma = float(simplex_gamma)
         self.simplex_tau = float(simplex_tau)
+        self.stabilize_bf16 = bool(stabilize_bf16)
 
         tok_buf = (
             F.normalize(torch.randn(self.vocab_size, self.d_model, dtype=torch.float32), dim=-1)
@@ -806,9 +915,16 @@ class SimplexFlowBrocaV43(nn.Module):
         self.macro_kv_proj = nn.Linear(self.d_flow, 2 * self.d_flow)
         self.ctx_proj = nn.Linear(self.d_ctx, self.d_flow)
 
+        block_cls = StabilizedBidirBrocaBlock if self.stabilize_bf16 else BidirBrocaBlock
         self.blocks = nn.ModuleList(
-            [BidirBrocaBlock(self.d_flow, self.n_heads, ffn_mult) for _ in range(self.n_layers)]
+            [block_cls(self.d_flow, self.n_heads, ffn_mult) for _ in range(self.n_layers)]
         )
+        if self.stabilize_bf16:
+            self.cond_norm: Optional[nn.LayerNorm] = nn.LayerNorm(self.d_flow)
+            self.kv_norm: Optional[nn.LayerNorm] = nn.LayerNorm(self.d_flow)
+        else:
+            self.cond_norm = None
+            self.kv_norm = None
         self.final_norm = nn.LayerNorm(self.d_flow)
 
         # Simplex vocab readout + valid gate + ExactSpanPointerSimplex
@@ -890,7 +1006,12 @@ class SimplexFlowBrocaV43(nn.Module):
                 if ctx_mask is None
                 else (ctx_mask.to(device=device) > 0.5)
             )
-        return cond_vec, torch.cat(kv_list, dim=1), torch.cat(valid_list, dim=1)
+        kv_bank = torch.cat(kv_list, dim=1)
+        kv_valid = torch.cat(valid_list, dim=1)
+        if self.stabilize_bf16 and self.cond_norm is not None and self.kv_norm is not None:
+            cond_vec = self.cond_norm(cond_vec)
+            kv_bank = self.kv_norm(kv_bank)
+        return cond_vec, kv_bank, kv_valid
 
     def forward(
         self,
@@ -959,20 +1080,37 @@ class SimplexFlowBrocaV43(nn.Module):
 
         h_f32 = self.final_norm(h).float()
         vocab_logits = F.linear(h_f32, self.vocab_head.weight.float(), self.vocab_head.bias.float())
-        p_gen = F.softmax(vocab_logits, dim=-1)
+        # Bug Fix (#098): Compute pointer-generator mixture log-probabilities directly in FP32
+        # log-space (`log_softmax` + `logaddexp`) instead of `log(p1_hat.clamp(min=1e-7))`,
+        # eliminating the -16.12 nats zero-gradient cliff on low-probability target tokens.
+        log_p_gen = F.log_softmax(vocab_logits, dim=-1)
+        p_gen = torch.exp(log_p_gen)
 
         if a_tokens is not None and a_ids is not None and a_mask is not None:
             p_ptr, p_copy, ptr_details = self.span_pointer(h_f32, a_tokens, a_ids, a_mask, return_details=True)
             p1_hat = self.span_pointer.fuse(p_gen, p_ptr, p_copy)
             ptr_w_cond = ptr_details["w_cond"]
+            if p_ptr.numel() > 0:
+                p_c = p_copy.float().clamp(0.0, 1.0 - 1e-6)
+                log_gen_term = torch.log1p(-p_c) + log_p_gen
+                has_ptr_mass = (p_c > 1e-12) & (p_ptr.float() > 1e-12)
+                log_ptr_term = torch.log(p_c.clamp(min=1e-12)) + torch.log(p_ptr.float().clamp(min=1e-12))
+                log_p1 = torch.where(has_ptr_mass, torch.logaddexp(log_gen_term, log_ptr_term), log_gen_term)
+            else:
+                log_p1 = log_p_gen
         else:
             p1_hat = p_gen
+            log_p1 = log_p_gen
             p_copy = torch.zeros((bsz, seq_len, 1), device=device, dtype=torch.float32)
             ptr_w_cond = torch.zeros((bsz, seq_len, 0), device=device, dtype=torch.float32)
 
         valid_gate_logits = F.linear(h_f32, self.valid_gate_head.weight.float(), self.valid_gate_head.bias.float()).squeeze(-1)
         return p1_hat, valid_gate_logits, {
-            "vocab_logits": vocab_logits, "p_gen": p_gen, "p_copy": p_copy, "ptr_w_cond": ptr_w_cond,
+            "vocab_logits": vocab_logits,
+            "p_gen": p_gen,
+            "log_p1": log_p1,
+            "p_copy": p_copy,
+            "ptr_w_cond": ptr_w_cond,
         }
 
     def compute_loss(
@@ -1081,7 +1219,7 @@ class SimplexFlowBrocaV43(nn.Module):
         clean_locked = locked_bool & (~corrupt_bool)
         active_valid = unlocked_valid | corrupt_bool
 
-        log_p1 = torch.log(p1_hat.float().clamp(min=1e-7))
+        log_p1 = aux["log_p1"].float()
         loss_ce_valid = F.nll_loss(log_p1[active_valid], tgt_ids[active_valid]) if bool(active_valid.any()) else torch.zeros((), device=device, dtype=torch.float32)
         loss_ce_tail = F.nll_loss(log_p1[unlocked_tail], tgt_ids[unlocked_tail]) if bool(unlocked_tail.any()) else torch.zeros((), device=device, dtype=torch.float32)
         loss_ce_clean_lock = F.nll_loss(log_p1[clean_locked], tgt_ids[clean_locked]) if bool(clean_locked.any()) else torch.zeros((), device=device, dtype=torch.float32)
@@ -1307,13 +1445,14 @@ class SimplexFlowBrocaV43(nn.Module):
                 p1_eff = torch.where(keep_locked.unsqueeze(-1), 0.95 * lock_oh + 0.05 * last_p1, last_p1)
             else:
                 p1_eff = last_p1
-            sel_ids, n_utf8_repairs = decode_simplex_utf8_viterbi(
-                p1_eff, gen_lens, pad_token_id=int(pad_token_id)
+            sel_ids, n_utf8_repairs, per_row_repairs = decode_simplex_utf8_viterbi(
+                p1_eff, gen_lens, pad_token_id=int(pad_token_id), return_per_row=True
             )
             sel_confs = last_p1.gather(-1, sel_ids.clamp(0, self.vocab_size - 1).unsqueeze(-1)).squeeze(-1)
         else:
             sel_ids = raw_ids
             sel_confs = raw_confs
+            per_row_repairs = torch.zeros((bsz,), device=device, dtype=torch.long)
 
         gen_texts: List[str] = []
         for i in range(bsz):
@@ -1328,6 +1467,7 @@ class SimplexFlowBrocaV43(nn.Module):
             "mean_p_copy": p_copy_sum / max(1, p_copy_cnt),
             "mean_revisions_per_beat": float(total_revisions) / float(max(1, bsz)),
             "n_utf8_repairs": int(n_utf8_repairs),
+            "n_utf8_repairs_per_row": per_row_repairs,
         }
         if return_round_trace:
             out["round_trace"] = round_trace
