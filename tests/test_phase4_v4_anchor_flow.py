@@ -9,7 +9,7 @@ import torch
 from model.phase2_translator_v3_cuda import ContinuousToTextTranslator32DCUDA
 
 try:
-    import model.phase4_v4_anchor_flow_cuda_task_095 as v4_mod
+    import model.phase4_v4_anchor_flow_cuda_task_096 as v4_mod
 except ModuleNotFoundError:
     import model.phase4_v4_anchor_flow_cuda as v4_mod
 
@@ -365,6 +365,117 @@ class TestAnchorLockingBrocaFlowV4(unittest.TestCase):
 
         expected_phys_r0 = flow.unwhiten_sub(x_lock_r0)
         self.assertLess((res["h_phys_gen"][lock_r0] - expected_phys_r0[lock_r0]).abs().max().item(), 1e-6)
+
+    def test_pure_zgod_mode_internal_phrase_expansion_and_clean_len_head(self) -> None:
+        torch.manual_seed(96)
+        vocab_size, d_model = 64, 64
+        flow = v4_mod.AnchorLockingBrocaFlowV4(
+            d_sub=32, d_z=64, d_model=d_model, d_macro=64, d_ctx=64, d_flow=64,
+            num_sem_slots=0, d_ptr=32, n_layers=2, n_heads=4, ffn_mult=2,
+            vocab_size=vocab_size, max_beats=8,
+        )
+        len_pred = v4_mod.AnchorV4ChunkLengthPredictor(
+            d_z=64, d_model=d_model, d_macro=64, d_ctx=64, d_beat=16, hidden_dim=64, max_beats=8,
+        )
+        translator = ContinuousToTextTranslator32DCUDA(d_sub=32, hidden_dim=64, vocab_size=vocab_size)
+        for p in translator.parameters():
+            p.requires_grad_(False)
+        translator.eval()
+
+        # Verify pure z_god architecture: no external sem_slot modules, has internal 4-phrase expander
+        self.assertIsNone(flow.sem_slot_bottleneck)
+        self.assertIsNone(flow.sem_slot_order_emb)
+        self.assertIsNone(flow.sem_slot_summary_proj)
+        self.assertIsNotNone(flow.z_internal_phrase_proj)
+        self.assertIsNotNone(flow.z_internal_phrase_order)
+        self.assertIsNotNone(flow.z_internal_phrase_summary)
+
+        bsz, l_max = 2, 6
+        z_clean = torch.randn(bsz, 64)
+        z_noisy = z_clean + 2.5 * torch.randn(bsz, 64)
+        t_glob = torch.tensor([0.3, 0.7])
+        cond_a, kv_a, valid_a = flow.build_conditioning(t_glob, z_clean, sem_slots=None, sem_slot_valid=None)
+        cond_b, kv_b, valid_b = flow.build_conditioning(
+            t_glob, z_clean, sem_slots=torch.randn(bsz, 4, d_model) * 100.0, sem_slot_valid=torch.ones(bsz, 4)
+        )
+        # Strictly zero external sem_slots/h_perp read in pure z_god mode
+        self.assertEqual(tuple(kv_a.shape), (bsz, 10, 64))
+        self.assertTrue(torch.equal(valid_a[:, 4:8], torch.ones((bsz, 4), dtype=torch.bool)))
+        self.assertEqual((cond_a - cond_b).abs().max().item(), 0.0)
+        self.assertEqual((kv_a - kv_b).abs().max().item(), 0.0)
+
+        target_ids = torch.tensor([[1, 2, 3, 4, 5, 6], [10, 11, 12, 13, 14, 15]], dtype=torch.long)
+        target_h_sub = torch.randn(bsz, l_max, 32)
+        valid_len = torch.tensor([6, 5])
+        a_ids = torch.tensor([[1, 2, 50, 63], [10, 11, 51, 63]], dtype=torch.long)
+        a_tokens = torch.randn(bsz, 4, 64)
+        a_h_sub = torch.randn(bsz, 4, 32)
+        a_mask = torch.tensor([[1, 1, 1, 0], [1, 1, 1, 0]], dtype=torch.bool)
+
+        # Clean length-head conditioning matches un-noised z_clean exactly
+        expected_len_loss = float(
+            torch.nn.functional.smooth_l1_loss(
+                len_pred(z_clean, sem_slots=None, sem_slot_valid=None).float(),
+                valid_len.float(),
+                beta=1.5,
+            ).item()
+        )
+        torch.manual_seed(777)
+        loss_05, m_05 = flow.compute_loss(
+            target_ids=target_ids, target_h_sub=target_h_sub, valid_len=valid_len,
+            z_chunk_wht=z_noisy, sem_slots=None, sem_slot_valid=None, translator=translator,
+            a_tokens=a_tokens, a_h_sub=a_h_sub, a_mask=a_mask, a_ids=a_ids,
+            length_predictor=len_pred, full_mask_prob=1.0, sc_prob=0.0,
+            canvas_margin=2, max_canvas_len=10, pad_token_id=63,
+            z_chunk_clean_wht=z_clean, stutter_weight=0.50,
+        )
+        torch.manual_seed(777)
+        loss_15, m_15 = flow.compute_loss(
+            target_ids=target_ids, target_h_sub=target_h_sub, valid_len=valid_len,
+            z_chunk_wht=z_noisy, sem_slots=None, sem_slot_valid=None, translator=translator,
+            a_tokens=a_tokens, a_h_sub=a_h_sub, a_mask=a_mask, a_ids=a_ids,
+            length_predictor=len_pred, full_mask_prob=1.0, sc_prob=0.0,
+            canvas_margin=2, max_canvas_len=10, pad_token_id=63,
+            z_chunk_clean_wht=z_clean, stutter_weight=15.0,
+        )
+        self.assertAlmostEqual(m_15["loss_len"], expected_len_loss, places=5)
+        self.assertGreater(m_15["loss_stutter"], 0.0)
+        self.assertAlmostEqual(
+            float((loss_15 - loss_05).item()),
+            14.5 * m_15["loss_stutter"],
+            places=4,
+        )
+
+        flow.zero_grad(set_to_none=True)
+        len_pred.zero_grad(set_to_none=True)
+        loss_15.backward()
+        for p in translator.parameters():
+            self.assertIsNone(p.grad)
+        for name, tensor in (
+            ("z_internal_phrase_proj", flow.z_internal_phrase_proj[0].weight),
+            ("z_internal_phrase_order", flow.z_internal_phrase_order),
+            ("z_internal_phrase_summary", flow.z_internal_phrase_summary.weight),
+            ("out_32", flow.out_32.weight),
+            ("span_pointer", flow.span_pointer.q_proj.weight),
+            ("len_pred", len_pred.mlp[0].weight),
+        ):
+            self.assertIsNotNone(tensor.grad, f"Missing grad for {name}")
+            self.assertTrue(torch.isfinite(tensor.grad).all())
+            self.assertGreater(tensor.grad.abs().sum().item(), 0.0)
+
+        # 4-round sampling with zero h_perp / sem_slots=None
+        flow.eval()
+        len_pred.eval()
+        res = flow.sample_batch_anchor_lock(
+            z_chunk_wht=z_clean, sem_slots=None, sem_slot_valid=None, translator=translator,
+            a_tokens=a_tokens, a_h_sub=a_h_sub, a_mask=a_mask, length_predictor=len_pred,
+            num_rounds=4, ode_steps_per_round=2, canvas_margin=4, max_canvas_len=16,
+            pad_token_id=63, tokenizer=_DummyTokenizer(), generator=torch.Generator().manual_seed(96),
+        )
+        self.assertEqual(tuple(res["h_phys_gen"].shape[:1]) + tuple(res["h_phys_gen"].shape[2:]), (bsz, 32))
+        self.assertTrue(torch.isfinite(res["h_phys_gen"]).all())
+        self.assertEqual(len(res["gen_texts"]), bsz)
+        self.assertTrue(all(len(s) >= 1 for s in res["gen_texts"]))
 
 
 if __name__ == "__main__":

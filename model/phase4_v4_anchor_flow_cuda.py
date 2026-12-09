@@ -312,6 +312,8 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         self.d_flow = int(d_flow)
         self.slot_bottleneck_dim = int(slot_bottleneck_dim)
         self.num_sem_slots = int(num_sem_slots)
+        if self.num_sem_slots < 0:
+            raise ValueError(f"num_sem_slots must be >= 0, got {self.num_sem_slots}")
         self.d_ptr = int(d_ptr)
         self.n_layers = int(n_layers)
         self.n_heads = int(n_heads)
@@ -338,15 +340,31 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         self.register_buffer("tok_emb_unit", tok_buf)
         self.register_buffer("pos_freqs", pos_freqs, persistent=False)
 
-        # Compact K=4 semantic slot bottleneck (4 x 256 = 1024-D total)
-        self.sem_slot_bottleneck = nn.Sequential(
-            nn.Linear(self.d_model, self.slot_bottleneck_dim),
-            nn.LayerNorm(self.slot_bottleneck_dim),
-            nn.SiLU(),
-            nn.Linear(self.slot_bottleneck_dim, self.d_flow),
-        )
-        self.sem_slot_order_emb = nn.Parameter(torch.randn(1, self.num_sem_slots, self.d_flow) * 0.02)
-        self.sem_slot_summary_proj = nn.Linear(self.d_flow, self.d_flow)
+        # Compact K>0 semantic slot bottleneck OR pure z_god decoder-internal 4-phrase expansion
+        if self.num_sem_slots > 0:
+            self.sem_slot_bottleneck = nn.Sequential(
+                nn.Linear(self.d_model, self.slot_bottleneck_dim),
+                nn.LayerNorm(self.slot_bottleneck_dim),
+                nn.SiLU(),
+                nn.Linear(self.slot_bottleneck_dim, self.d_flow),
+            )
+            self.sem_slot_order_emb = nn.Parameter(torch.randn(1, self.num_sem_slots, self.d_flow) * 0.02)
+            self.sem_slot_summary_proj = nn.Linear(self.d_flow, self.d_flow)
+            self.z_internal_phrase_proj = None
+            self.z_internal_phrase_order = None
+            self.z_internal_phrase_summary = None
+        else:
+            self.sem_slot_bottleneck = None
+            self.sem_slot_order_emb = None
+            self.sem_slot_summary_proj = None
+            self.z_internal_phrase_proj = nn.Sequential(
+                nn.Linear(self.d_z, self.d_flow),
+                nn.LayerNorm(self.d_flow),
+                nn.SiLU(),
+                nn.Linear(self.d_flow, 4 * self.d_flow),
+            )
+            self.z_internal_phrase_order = nn.Parameter(torch.randn(1, 4, self.d_flow) * 0.02)
+            self.z_internal_phrase_summary = nn.Linear(self.d_flow, self.d_flow)
 
         # Canvas slot inputs + anchor conditioning + per-slot time conditioning
         self.slot_in_proj = nn.Linear(2 * self.d_sub + 3, self.d_flow)
@@ -418,7 +436,15 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         chunk_tokens = self.chunk_intent_proj(z_chunk_wht).view(bsz, 4, self.d_flow)
         chunk_feat = self.chunk_feat_proj(z_chunk_wht)
 
-        if sem_slots is not None and sem_slots.size(1) > 0:
+        if self.num_sem_slots == 0:
+            internal_toks = (
+                self.z_internal_phrase_proj(z_chunk_wht).view(bsz, 4, self.d_flow)
+                + self.z_internal_phrase_order.to(dtype=dtype)
+            )
+            sem_toks = internal_toks
+            s_valid = torch.ones((bsz, 4), device=device, dtype=torch.bool)
+            sem_summary = self.z_internal_phrase_summary(internal_toks.mean(dim=1))
+        elif sem_slots is not None and sem_slots.size(1) > 0:
             k_in = sem_slots.size(1)
             s_valid = (
                 torch.ones((bsz, k_in), device=device, dtype=torch.bool)
@@ -568,9 +594,9 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         target_h_sub: torch.Tensor,
         valid_len: torch.Tensor,
         z_chunk_wht: torch.Tensor,
-        sem_slots: torch.Tensor,
-        sem_slot_valid: torch.Tensor,
-        translator: ContinuousToTextTranslator32DCUDA,
+        sem_slots: Optional[torch.Tensor] = None,
+        sem_slot_valid: Optional[torch.Tensor] = None,
+        translator: Optional[ContinuousToTextTranslator32DCUDA] = None,
         z_macro_wht: Optional[torch.Tensor] = None,
         has_macro: Optional[torch.Tensor] = None,
         beat_idx: Optional[torch.Tensor] = None,
@@ -586,7 +612,16 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         max_canvas_len: int = 28,
         pad_token_id: int = 256,
         a_ids: Optional[torch.Tensor] = None,
+        z_chunk_clean_wht: Optional[torch.Tensor] = None,
+        sem_slots_clean: Optional[torch.Tensor] = None,
+        stutter_weight: float = 0.50,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
+        if translator is None:
+            raise ValueError("translator must be provided")
+        if self.num_sem_slots == 0:
+            sem_slots = None
+            sem_slot_valid = None
+            sem_slots_clean = None
         bsz = z_chunk_wht.size(0)
         device = z_chunk_wht.device
         v_len = valid_len.to(device=device, dtype=torch.long).clamp(min=1, max=max_canvas_len)
@@ -750,8 +785,10 @@ class AnchorLockingBrocaFlowV4(nn.Module):
 
         loss_gate = F.binary_cross_entropy_with_logits(valid_gate_logits.float()[unlocked_canvas], valid_slot.float()[unlocked_canvas]) if bool(unlocked_canvas.any()) else torch.zeros((), device=device, dtype=torch.float32)
         if length_predictor is not None:
+            z_len_in = z_chunk_clean_wht if z_chunk_clean_wht is not None else z_chunk_wht
+            sem_len_in = sem_slots_clean if sem_slots_clean is not None else sem_slots
             pred_len = length_predictor(
-                z_chunk_wht, sem_slots=sem_slots, sem_slot_valid=sem_slot_valid,
+                z_len_in, sem_slots=sem_len_in, sem_slot_valid=sem_slot_valid,
                 z_macro_wht=z_macro_wht, has_macro=has_macro, beat_idx=beat_idx, ctx_tokens=ctx_tokens, ctx_mask=ctx_mask,
             )
             loss_len = F.smooth_l1_loss(pred_len.float(), v_len.float(), beta=1.5)
@@ -765,7 +802,7 @@ class AnchorLockingBrocaFlowV4(nn.Module):
             + 0.75 * loss_trans_ce
             + 0.5 * loss_gate
             + 0.1 * loss_len
-            + 0.50 * loss_stutter
+            + float(stutter_weight) * loss_stutter
             + loss_ptr
         )
         mean_p_copy = float(p_copy[unlocked_valid].mean().detach().item()) if bool(unlocked_valid.any()) else 0.0
@@ -794,9 +831,9 @@ class AnchorLockingBrocaFlowV4(nn.Module):
     def sample_batch_anchor_lock(
         self,
         z_chunk_wht: torch.Tensor,
-        sem_slots: torch.Tensor,
-        sem_slot_valid: torch.Tensor,
-        translator: ContinuousToTextTranslator32DCUDA,
+        sem_slots: Optional[torch.Tensor] = None,
+        sem_slot_valid: Optional[torch.Tensor] = None,
+        translator: Optional[ContinuousToTextTranslator32DCUDA] = None,
         z_macro_wht: Optional[torch.Tensor] = None,
         has_macro: Optional[torch.Tensor] = None,
         beat_idx: Optional[torch.Tensor] = None,
@@ -818,6 +855,11 @@ class AnchorLockingBrocaFlowV4(nn.Module):
         generator: Optional[torch.Generator] = None,
         return_round_trace: bool = False,
     ) -> Dict[str, Any]:
+        if translator is None:
+            raise ValueError("translator must be provided")
+        if self.num_sem_slots == 0:
+            sem_slots = None
+            sem_slot_valid = None
         bsz = z_chunk_wht.size(0)
         device = z_chunk_wht.device
         max_ref = max(1, int(max_canvas_len) - int(canvas_margin))
