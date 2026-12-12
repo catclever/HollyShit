@@ -70,6 +70,8 @@ __all__ = [
     "DualRateMambaPlannerV5",
     "Phase5V5RightBrain",
     "load_frozen_simplex_broca_v43",
+    "export_phase5_v5_safetensors",
+    "load_phase5_v5_right_brain",
 ]
 
 
@@ -186,16 +188,27 @@ class ClauseMambaBlockV5(nn.Module):
         dt_raw, b_t, c_t = torch.split(
             ssm_params, [self.dt_rank, self.d_state, self.d_state], dim=-1
         )
-        dt = F.softplus(self.dt_proj(dt_raw)).float()
+        # Bug Fix / 100k BF16 Stability Hardening (#101):
+        # (1) Problem: Unbounded softplus `dt` and `exp(A_log)` can overflow or underflow the
+        #     recurrent SSM state across 100,000 BF16 steps.
+        # (2) Resolution: Execute `dt` clamping (`max=5.0`), `A_log` clamping (`[-6.0, 4.0]`),
+        #     and the entire state update strictly in FP32 inside `_fp32_guard`.
+        # (3) Caveat: Keep `step` and `forward` clamping identical so autoregressive inference
+        #     matches parallel sequence training bit-for-bit.
+        with _fp32_guard(s_t.device):
+            dt = (
+                F.softplus(self.dt_proj(dt_raw.to(dtype=self.dt_proj.weight.dtype)))
+                .float()
+                .clamp(max=5.0)
+            )
+            a_neg = -torch.exp(self.A_log.float().clamp(min=-6.0, max=4.0))
+            d_a = torch.exp(dt.unsqueeze(-1) * a_neg.unsqueeze(0))
+            d_b_u = (dt * u_act.float()).unsqueeze(-1) * b_t.float().unsqueeze(1)
 
-        a_neg = -torch.exp(self.A_log.float())
-        d_a = torch.exp(dt.unsqueeze(-1) * a_neg.unsqueeze(0))
-        d_b_u = (dt * u_act.float()).unsqueeze(-1) * b_t.float().unsqueeze(1)
-
-        new_state = d_a * curr_state + d_b_u
-        y_t = (new_state * c_t.float().unsqueeze(1)).sum(dim=-1) + (
-            self.D_skip.float().unsqueeze(0) * u_act.float()
-        )
+            new_state = d_a * curr_state + d_b_u
+            y_t = (new_state * c_t.float().unsqueeze(1)).sum(dim=-1) + (
+                self.D_skip.float().unsqueeze(0) * u_act.float()
+            )
         y_gated = y_t.to(dtype=s_t.dtype) * F.silu(z_t)
         h_t = s_t + self.out_proj(y_gated)
         return h_t, new_state
@@ -221,23 +234,27 @@ class ClauseMambaBlockV5(nn.Module):
         dt_raw, b_seq, c_seq = torch.split(
             ssm_params, [self.dt_rank, self.d_state, self.d_state], dim=-1
         )
-        dt_seq = F.softplus(self.dt_proj(dt_raw)).float()
+        with _fp32_guard(s_seq.device):
+            dt_seq = (
+                F.softplus(self.dt_proj(dt_raw.to(dtype=self.dt_proj.weight.dtype)))
+                .float()
+                .clamp(max=5.0)
+            )
+            a_neg = -torch.exp(self.A_log.float().clamp(min=-6.0, max=4.0))
+            d_skip_f = self.D_skip.float().unsqueeze(0)
 
-        a_neg = -torch.exp(self.A_log.float())
-        d_skip_f = self.D_skip.float().unsqueeze(0)
+            ys: List[torch.Tensor] = []
+            for t in range(seq_len):
+                dt_t = dt_seq[:, t, :]
+                u_t = u_act[:, t, :].float()
+                b_t = b_seq[:, t, :].float()
+                c_t = c_seq[:, t, :].float()
 
-        ys: List[torch.Tensor] = []
-        for t in range(seq_len):
-            dt_t = dt_seq[:, t, :]
-            u_t = u_act[:, t, :].float()
-            b_t = b_seq[:, t, :].float()
-            c_t = c_seq[:, t, :].float()
-
-            d_a = torch.exp(dt_t.unsqueeze(-1) * a_neg.unsqueeze(0))
-            d_b_u = (dt_t * u_t).unsqueeze(-1) * b_t.unsqueeze(1)
-            curr_state = d_a * curr_state + d_b_u
-            y_t = (curr_state * c_t.unsqueeze(1)).sum(dim=-1) + d_skip_f * u_t
-            ys.append(y_t.to(dtype=s_seq.dtype))
+                d_a = torch.exp(dt_t.unsqueeze(-1) * a_neg.unsqueeze(0))
+                d_b_u = (dt_t * u_t).unsqueeze(-1) * b_t.unsqueeze(1)
+                curr_state = d_a * curr_state + d_b_u
+                y_t = (curr_state * c_t.unsqueeze(1)).sum(dim=-1) + d_skip_f * u_t
+                ys.append(y_t.to(dtype=s_seq.dtype))
 
         y_seq = torch.stack(ys, dim=1)
         y_gated = y_seq * F.silu(z_seq)
@@ -716,10 +733,27 @@ class AdaLNFlowResBlockV5(nn.Module):
         nn.init.normal_(self.mlp[-1].weight, mean=0.0, std=0.02)
         nn.init.zeros_(self.mlp[-1].bias)
 
+    # Bug Fix / 100k BF16 AdaLN Stability Hardening (#101, applying #098 Lesson 1):
+    # (1) Problem: Unbounded linear AdaLN `scale` and `0.25 + tanh(gate)` (which can flip
+    #     negative down to `-0.75`), combined with unnormalized `c_ada`, can destabilize
+    #     stacked 4-layer velocity fields past ~20k steps in 100k BF16 runs.
+    # (2) Resolution: Bound `scale = 0.5 * tanh(raw_scale)` (`0.0` at zero-init, effective
+    #     multiplier `1.0 + scale` in `[0.5, 1.5]`), bound `gate = 0.25 + 0.75 * sigmoid(raw_gate)`
+    #     (`0.625` at zero-init, strictly positive in `(0.25, 1.0)`), and normalize `c_ada`
+    #     via `self.c_out_norm = MPSafeLayerNorm(self.hidden_dim)` in `_SharedVelocityFieldV5`.
+    # (3) Caveat: Keep zero-init on `ada_mod` so residual blocks start well-conditioned.
+    def compute_modulation(
+        self, c_ada: torch.Tensor
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        raw_shift, raw_scale, raw_gate = self.ada_mod(c_ada).chunk(3, dim=-1)
+        scale = 0.5 * torch.tanh(raw_scale)
+        gate = 0.25 + 0.75 * torch.sigmoid(raw_gate)
+        return raw_shift, scale, gate
+
     def forward(self, h: torch.Tensor, c_ada: torch.Tensor) -> torch.Tensor:
-        shift, scale, gate = self.ada_mod(c_ada).chunk(3, dim=-1)
-        h_mod = self.norm(h) * (1.0 + scale) + shift
-        return h + (0.25 + torch.tanh(gate)) * self.mlp(h_mod)
+        raw_shift, scale, gate = self.compute_modulation(c_ada)
+        h_mod = self.norm(h) * (1.0 + scale) + raw_shift
+        return h + gate * self.mlp(h_mod)
 
 
 class _SharedVelocityFieldV5(nn.Module):
@@ -747,6 +781,7 @@ class _SharedVelocityFieldV5(nn.Module):
             nn.SiLU(),
             nn.Linear(self.hidden_dim, self.hidden_dim),
         )
+        self.c_out_norm = MPSafeLayerNorm(self.hidden_dim)
         self.blocks = nn.ModuleList(
             [AdaLNFlowResBlockV5(self.hidden_dim, mlp_ratio=2) for _ in range(num_layers)]
         )
@@ -773,7 +808,7 @@ class _SharedVelocityFieldV5(nn.Module):
             c = c + self.macro_in(u_macro.float())
         if extra_cond is not None:
             c = c + extra_cond.float()
-        c_ada = self.c_fuse(c)
+        c_ada = self.c_out_norm(self.c_fuse(c))
 
         h = self.x_in(x_tau.float()) + c_ada
         for blk in self.blocks:
@@ -1382,7 +1417,7 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
         self.register_buffer(
             "branch_load_ema",
             torch.full((self.num_modes,), 1.0 / float(self.num_modes), dtype=torch.float32),
-            persistent=False,
+            persistent=True,
         )
 
     def predict_prior(
@@ -2170,9 +2205,14 @@ class DualRateMambaPlannerV5(nn.Module):
         self.cond_dim = int(cond_dim)
         self.principal_rank = min(int(principal_rank), self.d_z)
         self.num_modes = int(num_modes)
+        self.num_macro_layers = int(num_macro_layers)
+        self.num_micro_layers = int(num_micro_layers)
+        self.num_flow_layers = int(num_flow_layers)
+        self.train_ode_steps = int(train_ode_steps)
         self.max_beats_per_sent = int(max_beats_per_sent)
         self.use_fuel_gauge = bool(use_fuel_gauge)
         self.flat_single_rate = bool(flat_single_rate)
+        self.d_sel = int(d_sel)
 
         self.whitener = PureZGodWhitenerV5(d_z=self.d_z, principal_rank=self.principal_rank)
 
@@ -2248,6 +2288,26 @@ class DualRateMambaPlannerV5(nn.Module):
 
         self.anti_stag_nce = AntiStagnationInfoNCELossV5()
         self.knowledge_selector = KnowledgeSelectorV5(d_z=self.d_z, d_sel=d_sel)
+
+    def get_config(self) -> Dict[str, Any]:
+        return {
+            "model_kind": "phase5_v5_pure_zgod_right_brain",
+            "uses_h_perp_slots": False,
+            "num_sem_slots": 0,
+            "d_z": int(self.d_z),
+            "d_mamba": int(self.d_mamba),
+            "cond_dim": int(self.cond_dim),
+            "principal_rank": int(self.principal_rank),
+            "num_modes": int(self.num_modes),
+            "num_macro_layers": int(self.num_macro_layers),
+            "num_micro_layers": int(self.num_micro_layers),
+            "num_flow_layers": int(self.num_flow_layers),
+            "train_ode_steps": int(self.train_ode_steps),
+            "max_beats_per_sent": int(self.max_beats_per_sent),
+            "use_fuel_gauge": bool(self.use_fuel_gauge),
+            "flat_single_rate": bool(self.flat_single_rate),
+            "d_sel": int(self.d_sel),
+        }
 
     def _encode_ctx_summary(
         self,
@@ -2421,12 +2481,31 @@ class DualRateMambaPlannerV5(nn.Module):
         beat_target_mask: Optional[torch.Tensor] = None,
         scheduled_cavity_rollout_prob: float = 0.0,
         vocab_size: int = 8000,
+        turn_ends_at_last_sent: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Jointly train macro/micro Mamba streams, geodesic heads, anti-stagnation NCE, stop heads & KB selector."""
         device = ctx_z_raw.device
         bsz, s_max, m_max, _ = beat_z_raw.shape
         s_val = sent_valid.to(device=device).bool()
         b_val = beat_valid.to(device=device).bool() & s_val.unsqueeze(-1)
+
+        # Bug Fix / Turn-Completion Supervision Mask (#101):
+        # (1) Problem: When training on a truncated prefix window (`s_start .. s_start + S_max < N_s`)
+        #     of a >4-sentence answer, supervising `sent_counts == s + 1` as positive teaches
+        #     `turn_stop_head` a spurious "always stop at sentence index 3" shortcut.
+        # (2) Resolution: Gate positive `turn_stop` targets by `turn_ends_at_last_sent[b]` (defaulting
+        #     to all-True when `None` for 100% backward compatibility) so non-terminal windows receive
+        #     `0.0` `turn_stop` targets across all 4 sentences in the window.
+        # (3) Caveat: Samplers slicing sliding windows from multi-sentence responses MUST pass
+        #     `turn_ends_at_last_sent=(s_end == len(all_sents))`.
+        if turn_ends_at_last_sent is None:
+            turn_ends_b = torch.ones((bsz,), device=device, dtype=torch.bool)
+        elif turn_ends_at_last_sent.dtype == torch.bool:
+            turn_ends_b = turn_ends_at_last_sent.to(device=device).reshape(bsz)
+        else:
+            turn_ends_b = (
+                turn_ends_at_last_sent.to(device=device, dtype=torch.float32).reshape(bsz) > 0.5
+            )
 
         sent_counts = s_val.long().sum(dim=1)  # (B,)
         beat_counts = b_val.long().sum(dim=2)  # (B, S)
@@ -2529,7 +2608,7 @@ class DualRateMambaPlannerV5(nn.Module):
                 ts_logits = self.predict_turn_stop_logit(
                     h_macro_s[idx_s], u_macro_for_micro[idx_s], u_ctx[idx_s], u_prev_macro[idx_s], s
                 )
-                ts_targets = (sent_counts[idx_s] == (s + 1)).float()
+                ts_targets = ((sent_counts[idx_s] == (s + 1)) & turn_ends_b[idx_s]).float()
                 turn_stop_logits_list.append(ts_logits)
                 turn_stop_targets_list.append(ts_targets)
             else:
@@ -2644,7 +2723,9 @@ class DualRateMambaPlannerV5(nn.Module):
                             s,
                         )
                         turn_stop_logits_list.append(ts_flat)
-                        turn_stop_targets_list.append((sent_counts[idx_e] == (s + 1)).float())
+                        turn_stop_targets_list.append(
+                            ((sent_counts[idx_e] == (s + 1)) & turn_ends_b[idx_e]).float()
+                        )
 
                 if (
                     knowledge_pool is not None
@@ -2701,14 +2782,14 @@ class DualRateMambaPlannerV5(nn.Module):
             if beat_stop_logits_list
             else zero
         )
-        loss_turn_stop = (
-            _balanced_bce_with_logits(
-                torch.cat(turn_stop_logits_list, dim=0),
-                torch.cat(turn_stop_targets_list, dim=0),
-            )
-            if turn_stop_logits_list
-            else zero
-        )
+        if turn_stop_logits_list:
+            ts_all_logits = torch.cat(turn_stop_logits_list, dim=0)
+            ts_all_targets = torch.cat(turn_stop_targets_list, dim=0)
+            loss_turn_stop = _balanced_bce_with_logits(ts_all_logits, ts_all_targets)
+            ts_pos_targets = float(ts_all_targets.detach().sum().item())
+        else:
+            loss_turn_stop = zero
+            ts_pos_targets = 0.0
         loss_selector = torch.stack(selector_losses).mean() if selector_losses else zero
 
         total = (
@@ -2729,6 +2810,7 @@ class DualRateMambaPlannerV5(nn.Module):
             "loss_beat_stop": float(loss_beat_stop.detach().item()),
             "loss_turn_stop": float(loss_turn_stop.detach().item()),
             "loss_selector": float(loss_selector.detach().item()),
+            "turn_stop_pos_targets": ts_pos_targets,
         }
 
     @torch.no_grad()
@@ -3160,9 +3242,21 @@ def load_frozen_simplex_broca_v43(
             int(k.split(".")[1]) for k in model_sd.keys() if k.startswith("blocks.")
         }
         n_layers = int(cfg.get("n_layers", (max(block_idxs) + 1) if block_idxs else 6))
-        n_heads = int(cfg.get("n_heads", 8 if d_flow % 8 == 0 else max(1, d_flow // 32)))
+        if "n_heads" in cfg:
+            n_heads = int(cfg["n_heads"])
+        elif "blocks.0.sa_q_norm.weight" in model_sd:
+            head_dim = int(model_sd["blocks.0.sa_q_norm.weight"].shape[0])
+            n_heads = max(1, d_flow // max(head_dim, 1))
+        else:
+            n_heads = 8 if d_flow % 8 == 0 else max(1, d_flow // 32)
         simplex_gamma = float(cfg.get("simplex_gamma", 4.0))
         simplex_tau = float(cfg.get("simplex_tau", 0.20))
+        inferred_stabilize_bf16 = (
+            ("cond_norm.weight" in model_sd)
+            or ("kv_norm.weight" in model_sd)
+            or any(".sa_q_norm." in k for k in model_sd.keys())
+        )
+        stabilize_bf16 = bool(cfg.get("stabilize_bf16", inferred_stabilize_bf16))
         ckpt_format = "safetensors"
     elif pt_path is not None:
         raw = torch.load(pt_path, map_location="cpu", weights_only=False)
@@ -3183,9 +3277,17 @@ def load_frozen_simplex_broca_v43(
         n_heads = int(cfg.get("n_heads", 8 if d_flow % 8 == 0 else max(1, d_flow // 32)))
         simplex_gamma = float(cfg.get("simplex_gamma", 4.0))
         simplex_tau = float(cfg.get("simplex_tau", 0.20))
+        inferred_stabilize_bf16 = (
+            ("cond_norm.weight" in model_sd)
+            or ("kv_norm.weight" in model_sd)
+            or any(".sa_q_norm." in k for k in model_sd.keys())
+        )
+        stabilize_bf16 = bool(cfg.get("stabilize_bf16", inferred_stabilize_bf16))
         ckpt_format = "pt"
     else:
         raise FileNotFoundError(f"No valid .pt or .safetensors checkpoint found in: {p4_ckpt}")
+
+    cfg.setdefault("stabilize_bf16", stabilize_bf16)
 
     broca = SimplexFlowBrocaV43(
         d_z=d_z,
@@ -3201,6 +3303,7 @@ def load_frozen_simplex_broca_v43(
         simplex_gamma=simplex_gamma,
         simplex_tau=simplex_tau,
         tok_emb_unit=tok_emb_unit,
+        stabilize_bf16=stabilize_bf16,
     )
     broca.load_state_dict(model_sd, strict=True)
     broca = broca.float().to(dev).eval()
@@ -3235,5 +3338,215 @@ def load_frozen_simplex_broca_v43(
         "length_predictor": len_pred,
         "stats": stats,
         "config": cfg,
+        "format": ckpt_format,
+    }
+
+
+def export_phase5_v5_safetensors(
+    out_dir: str,
+    planner: DualRateMambaPlannerV5,
+    config_extra: Optional[Dict[str, Any]] = None,
+    filename_stem: str = "phase5_v5_right_brain_1p6m",
+) -> Tuple[str, str]:
+    """Atomically export `DualRateMambaPlannerV5` (`planner.*` parameters & buffers) to `.safetensors` + `_config.json`."""
+    from safetensors.torch import save_file
+
+    os.makedirs(out_dir, exist_ok=True)
+    sf_path = os.path.join(out_dir, f"{filename_stem}.safetensors")
+    cfg_path = os.path.join(out_dir, f"{filename_stem}_config.json")
+
+    tensors: Dict[str, torch.Tensor] = {}
+    for k, v in planner.state_dict().items():
+        tensors[f"planner.{k}"] = v.detach().cpu().clone().contiguous()
+
+    # Explicitly guarantee critical whitener & mode-balancing buffers are present
+    required_buffers = {
+        "planner.whitener.g_mean": planner.whitener.g_mean,
+        "planner.whitener.g_std": planner.whitener.g_std,
+        "planner.whitener.principal_basis": planner.whitener.principal_basis,
+        "planner.macro_flow_head.branch_load_ema": planner.macro_flow_head.branch_load_ema,
+        "planner.micro_flow_head.branch_load_ema": planner.micro_flow_head.branch_load_ema,
+    }
+    for req_k, req_buf in required_buffers.items():
+        if req_k not in tensors:
+            tensors[req_k] = req_buf.detach().cpu().clone().contiguous()
+
+    tmp_sf = f"{sf_path}.tmp"
+    save_file(tensors, tmp_sf)
+    os.replace(tmp_sf, sf_path)
+
+    cfg: Dict[str, Any] = planner.get_config()
+    cfg.setdefault("beat_stop_threshold", 0.50)
+    cfg.setdefault("turn_stop_threshold", 0.50)
+    if config_extra is not None:
+        cfg.update(dict(config_extra))
+
+    tmp_cfg = f"{cfg_path}.tmp"
+    with open(tmp_cfg, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_cfg, cfg_path)
+
+    return sf_path, cfg_path
+
+
+def load_phase5_v5_right_brain(
+    ckpt_path: str,
+    device: Union[str, torch.device] = "cpu",
+) -> Dict[str, Any]:
+    """Load `Phase5V5RightBrain` (`DualRateMambaPlannerV5`) from `.safetensors` (+ `_config.json`) or `.pt` resume checkpoint."""
+    dev = torch.device(device)
+    if not ckpt_path or not os.path.exists(ckpt_path):
+        raise FileNotFoundError(f"Phase 5 v5 checkpoint not found: {ckpt_path}")
+
+    sf_path: Optional[str] = None
+    cfg_path: Optional[str] = None
+    pt_path: Optional[str] = None
+
+    if os.path.isdir(ckpt_path):
+        for fn in sorted(os.listdir(ckpt_path)):
+            full = os.path.join(ckpt_path, fn)
+            if fn.endswith(".safetensors") and os.path.isfile(full):
+                sf_path = full
+            elif (fn.endswith("_config.json") or fn == "config.json") and os.path.isfile(full):
+                cfg_path = full
+            elif fn.endswith(".pt") and ("resume" in fn or "phase5" in fn) and os.path.isfile(full):
+                pt_path = full
+        if sf_path is not None:
+            stem = sf_path[: -len(".safetensors")]
+            exact_cfg = f"{stem}_config.json"
+            if os.path.isfile(exact_cfg):
+                cfg_path = exact_cfg
+    elif ckpt_path.endswith(".safetensors"):
+        sf_path = ckpt_path
+        stem = ckpt_path[: -len(".safetensors")]
+        for cand in (f"{stem}_config.json", os.path.join(os.path.dirname(ckpt_path), "config.json")):
+            if os.path.isfile(cand):
+                cfg_path = cand
+                break
+    else:
+        pt_path = ckpt_path
+
+    cfg: Dict[str, Any] = {}
+    beat_stop_thr: float = 0.50
+    turn_stop_thr: float = 0.50
+
+    if sf_path is not None:
+        from safetensors.torch import load_file as load_safetensors_file
+
+        tensors = load_safetensors_file(sf_path)
+        if cfg_path is not None and os.path.isfile(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = dict(json.load(f))
+        if any(k.startswith("planner.") for k in tensors.keys()):
+            planner_sd = {
+                k[len("planner.") :]: v.float()
+                for k, v in tensors.items()
+                if k.startswith("planner.")
+            }
+        else:
+            planner_sd = {k: v.float() for k, v in tensors.items()}
+        beat_stop_thr = float(cfg.get("beat_stop_threshold", 0.50))
+        turn_stop_thr = float(cfg.get("turn_stop_threshold", 0.50))
+        ckpt_format = "safetensors"
+    elif pt_path is not None:
+        raw = torch.load(pt_path, map_location="cpu", weights_only=False)
+        if isinstance(raw, dict):
+            if isinstance(raw.get("config"), dict):
+                cfg = dict(raw["config"])
+            raw_sd = (
+                raw.get("planner_state_dict")
+                or raw.get("model_state_dict")
+                or raw.get("state_dict")
+                or raw
+            )
+            beat_stop_thr = float(
+                raw.get("beat_stop_threshold", cfg.get("beat_stop_threshold", 0.50))
+            )
+            turn_stop_thr = float(
+                raw.get("turn_stop_threshold", cfg.get("turn_stop_threshold", 0.50))
+            )
+        else:
+            raise ValueError(f"Unsupported checkpoint payload in {pt_path}: {type(raw)!r}")
+        planner_sd = {
+            (k[len("planner.") :] if k.startswith("planner.") else k): v.float()
+            for k, v in raw_sd.items()
+        }
+        ckpt_format = "pt"
+    else:
+        raise FileNotFoundError(f"No valid .safetensors or .pt checkpoint found in: {ckpt_path}")
+
+    # Infer architectural parameters cleanly if sidecar config JSON is omitted
+    d_z = int(cfg.get("d_z", planner_sd["whitener.g_mean"].shape[0]))
+    principal_rank = int(cfg.get("principal_rank", planner_sd["whitener.principal_basis"].shape[1]))
+    d_mamba = int(cfg.get("d_mamba", planner_sd["ctx_proj.1.weight"].shape[0]))
+    cond_dim = int(cfg.get("cond_dim", planner_sd["micro_cond_proj.1.weight"].shape[0]))
+    num_modes = int(cfg.get("num_modes", planner_sd["micro_flow_head.mode_queries"].shape[0]))
+    macro_layer_idxs = {
+        int(k.split(".")[2]) for k in planner_sd.keys() if k.startswith("macro_stream.layers.")
+    }
+    micro_layer_idxs = {
+        int(k.split(".")[2]) for k in planner_sd.keys() if k.startswith("micro_stream.layers.")
+    }
+    flow_layer_idxs = {
+        int(k.split(".")[3])
+        for k in planner_sd.keys()
+        if k.startswith("micro_flow_head.vel_net.blocks.")
+    }
+    num_macro_layers = int(
+        cfg.get("num_macro_layers", (max(macro_layer_idxs) + 1) if macro_layer_idxs else 4)
+    )
+    num_micro_layers = int(
+        cfg.get("num_micro_layers", (max(micro_layer_idxs) + 1) if micro_layer_idxs else 4)
+    )
+    num_flow_layers = int(
+        cfg.get("num_flow_layers", (max(flow_layer_idxs) + 1) if flow_layer_idxs else 4)
+    )
+    train_ode_steps = int(cfg.get("train_ode_steps", 4))
+    max_beats_per_sent = int(
+        cfg.get("max_beats_per_sent", planner_sd["beat_emb.weight"].shape[0])
+    )
+    use_fuel_gauge = bool(cfg.get("use_fuel_gauge", True))
+    flat_single_rate = bool(cfg.get("flat_single_rate", False))
+    d_sel = int(cfg.get("d_sel", planner_sd["knowledge_selector.q_proj.weight"].shape[0]))
+
+    planner = DualRateMambaPlannerV5(
+        d_z=d_z,
+        d_mamba=d_mamba,
+        cond_dim=cond_dim,
+        principal_rank=principal_rank,
+        num_modes=num_modes,
+        num_macro_layers=num_macro_layers,
+        num_micro_layers=num_micro_layers,
+        num_flow_layers=num_flow_layers,
+        train_ode_steps=train_ode_steps,
+        max_beats_per_sent=max_beats_per_sent,
+        use_fuel_gauge=use_fuel_gauge,
+        flat_single_rate=flat_single_rate,
+        d_sel=d_sel,
+    )
+    planner.load_state_dict(planner_sd, strict=True)
+    planner = planner.float().to(dev).eval()
+
+    cfg.setdefault("d_z", d_z)
+    cfg.setdefault("d_mamba", d_mamba)
+    cfg.setdefault("cond_dim", cond_dim)
+    cfg.setdefault("principal_rank", principal_rank)
+    cfg.setdefault("num_modes", num_modes)
+    cfg.setdefault("num_macro_layers", num_macro_layers)
+    cfg.setdefault("num_micro_layers", num_micro_layers)
+    cfg.setdefault("num_flow_layers", num_flow_layers)
+    cfg.setdefault("train_ode_steps", train_ode_steps)
+    cfg.setdefault("max_beats_per_sent", max_beats_per_sent)
+    cfg.setdefault("use_fuel_gauge", use_fuel_gauge)
+    cfg.setdefault("flat_single_rate", flat_single_rate)
+    cfg.setdefault("d_sel", d_sel)
+    cfg.setdefault("beat_stop_threshold", beat_stop_thr)
+    cfg.setdefault("turn_stop_threshold", turn_stop_thr)
+
+    return {
+        "planner": planner,
+        "config": cfg,
+        "beat_stop_threshold": float(beat_stop_thr),
+        "turn_stop_threshold": float(turn_stop_thr),
         "format": ckpt_format,
     }

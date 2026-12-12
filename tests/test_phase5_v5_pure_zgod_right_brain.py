@@ -516,11 +516,62 @@ class TestPhase5V5PureZGodRightBrain(unittest.TestCase):
                     )
                 )
 
+            # Verify #098 BF16-stabilized .safetensors loading (both with config JSON and bare fallback)
+            broca_stab = SimplexFlowBrocaV43(
+                d_z=d_z,
+                d_model=d_z,
+                d_macro=d_z,
+                d_ctx=d_z,
+                d_flow=32,
+                d_ptr=16,
+                n_layers=1,
+                n_heads=2,
+                vocab_size=vocab_size,
+                max_beats=16,
+                tok_emb_unit=tok_unit,
+                stabilize_bf16=True,
+            )
+            sf_stab_dir = os.path.join(tmpdir, "sf_1p6m_stab")
+            os.makedirs(sf_stab_dir, exist_ok=True)
+            sf_stab_file = os.path.join(sf_stab_dir, "phase4_v43_simplex_1p6m.safetensors")
+            cfg_stab_file = os.path.join(sf_stab_dir, "phase4_v43_simplex_1p6m_config.json")
+            stab_tensors: Dict[str, torch.Tensor] = {}
+            for k, v in broca_stab.state_dict().items():
+                stab_tensors[f"model.{k}"] = v.detach().cpu().clone().contiguous()
+            for k, v in lp_orig.state_dict().items():
+                stab_tensors[f"len_pred.{k}"] = v.detach().cpu().clone().contiguous()
+            stab_tensors["stats.g_mean"] = stats_orig["g_mean"].detach().cpu().clone().contiguous()
+            stab_tensors["stats.g_std"] = stats_orig["g_std"].detach().cpu().clone().contiguous()
+            save_file(stab_tensors, sf_stab_file)
+            cfg_stab = dict(cfg_orig)
+            cfg_stab["stabilize_bf16"] = True
+            with open(cfg_stab_file, "w", encoding="utf-8") as f:
+                json.dump(cfg_stab, f)
+
+            b_sf_stab = load_frozen_simplex_broca_v43(sf_stab_file, p1_bundle={"tok_emb_unit": tok_unit})
+            self.assertTrue(b_sf_stab["broca"].stabilize_bf16)
+            self.assertTrue(bool(b_sf_stab["config"].get("stabilize_bf16")))
+            for k_sd in broca_stab.state_dict():
+                self.assertTrue(
+                    torch.allclose(
+                        broca_stab.state_dict()[k_sd],
+                        b_sf_stab["broca"].state_dict()[k_sd],
+                        atol=1e-6,
+                    )
+                )
+
+            # Bare .safetensors without sidecar config JSON must auto-infer stabilize_bf16=True
+            bare_stab_file = os.path.join(tmpdir, "bare_stab.safetensors")
+            save_file(stab_tensors, bare_stab_file)
+            b_sf_bare = load_frozen_simplex_broca_v43(bare_stab_file, p1_bundle={"tok_emb_unit": tok_unit})
+            self.assertTrue(b_sf_bare["broca"].stabilize_bf16)
+            self.assertTrue(bool(b_sf_bare["config"].get("stabilize_bf16")))
+
             # Closed-loop bicameral rollout verification in both p1_reencode and latent_direct modes
             for fb_mode in ("p1_reencode", "latent_direct"):
                 roll = planner.rollout_bicameral_closed_loop(
                     prompt_texts=["hello world", "test python code"],
-                    left_brain_bundle=b_sf,
+                    left_brain_bundle=b_sf_stab,
                     encoder=enc,
                     tokenizer=tok,
                     max_total_beats=4,
