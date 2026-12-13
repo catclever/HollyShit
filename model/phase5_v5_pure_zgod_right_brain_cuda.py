@@ -87,6 +87,13 @@ def _fp32_guard(device: torch.device):
     return nullcontext()
 
 
+def _cast_for_mod(x: torch.Tensor, ref_weight: torch.Tensor) -> torch.Tensor:
+    """Keep active AMP dtype when autocast is enabled; otherwise match module weight dtype."""
+    if x.device.type in ("cuda", "cpu", "mps", "xpu") and torch.is_autocast_enabled(x.device.type):
+        return x
+    return x.to(dtype=ref_weight.dtype)
+
+
 class MPSafeLayerNorm(nn.LayerNorm):
     """LayerNorm protected against PyTorch 2.10 MPS frozen-input backward corruption.
 
@@ -572,15 +579,19 @@ def spherical_tangent_advance(
     return_tangent: bool = False,
 ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
     """Advance from `u_prev` on $S^{D-1}$ along orthogonal tangent direction by `step_angle` in `(0.02, pi - 0.02)`."""
+    # Bug Fix / GPU-CPU Sync Elimination (#103):
+    # (1) Problem: `if bool((v_norm < 1e-5).any()):` forced a per-step GPU->CPU stream sync
+    #     inside every `predict_prior` call when `u_prev` was present.
+    # (2) Resolution: Compute the deterministic orthogonal roll fallback purely on device and
+    #     select via `torch.where(v_norm < 1e-5, fallback_perp, v_perp)` with zero host sync.
+    # (3) Caveat: Keep the entire tangent projection and `spherical_exp_map` inside `_fp32_guard`.
     with _fp32_guard(u_prev.device):
         u = F.normalize(u_prev.float(), p=2, dim=-1, eps=1e-6)
         v_perp = project_tangent(u, raw_dir.float())
         v_norm = v_perp.norm(p=2, dim=-1, keepdim=True)
-        if bool((v_norm < 1e-5).any()):
-            fallback = torch.roll(u, shifts=1, dims=-1)
-            fallback[..., 0] = -fallback[..., 0]
-            fallback_perp = project_tangent(u, fallback)
-            v_perp = torch.where(v_norm < 1e-5, fallback_perp, v_perp)
+        fallback = torch.cat([-u[..., -1:], u[..., :-1]], dim=-1)
+        fallback_perp = project_tangent(u, fallback)
+        v_perp = torch.where(v_norm < 1e-5, fallback_perp, v_perp)
 
         v_hat = F.normalize(v_perp, p=2, dim=-1, eps=1e-6)
         v_hat = F.normalize(project_tangent(u, v_hat), p=2, dim=-1, eps=1e-6)
@@ -637,8 +648,7 @@ class AntiStagnationInfoNCELossV5(nn.Module):
             gt_sim = torch.matmul(u_gt, u_gt.transpose(0, 1))
             eye_b = torch.eye(bsz, device=device, dtype=torch.bool)
             dup_mask = (gt_sim > 0.9995) & (~eye_b)
-            if bool(dup_mask.any()):
-                logits_batch = logits_batch.masked_fill(dup_mask, float("-inf"))
+            logits_batch = logits_batch.masked_fill(dup_mask, float("-inf"))
 
             if u_hist is not None and u_hist.size(1) > 0:
                 u_h = F.normalize(u_hist.float(), p=2, dim=-1, eps=1e-6)
@@ -688,16 +698,24 @@ class AntiStagnationInfoNCELossV5(nn.Module):
                 ).squeeze(1)
                 u_prev_cand = F.normalize(gathered.float(), p=2, dim=-1, eps=1e-6)
 
-            if u_prev_cand is not None and prev_valid is not None and bool(prev_valid.any()):
+            # Bug Fix / Sync-Free Progression Margin (#103):
+            # (1) Problem: `bool(prev_valid.any())` and `bool(eff_mask.any())` caused 2 GPU->CPU
+            #     synchronizations on every macro sentence and micro beat step.
+            # (2) Resolution: Compute masked hinge sum divided by `eff_mask.float().sum().clamp(min=1.0)`
+            #     entirely on device (exact 0.0 when `eff_mask` is all-False, exact mean otherwise).
+            # (3) Caveat: Keep `torch.where(eff_mask, hinge, 0.0)` so masked rows receive zero grad.
+            if u_prev_cand is not None and prev_valid is not None:
                 cos_hat_prev = (u_hat * u_prev_cand).sum(dim=-1)
                 cos_gt_prev = (u_gt * u_prev_cand).sum(dim=-1).detach()
                 not_ident = cos_gt_prev < 0.999
                 eff_mask = prev_valid & not_ident
-                if bool(eff_mask.any()):
-                    hinge = F.relu(cos_hat_prev - cos_gt_prev + self.progression_margin)
-                    loss_prog = hinge[eff_mask].mean()
-                else:
-                    loss_prog = torch.zeros((), device=device, dtype=torch.float32)
+                hinge = torch.where(
+                    eff_mask,
+                    F.relu(cos_hat_prev - cos_gt_prev + self.progression_margin),
+                    torch.zeros_like(cos_hat_prev),
+                )
+                eff_f = eff_mask.float()
+                loss_prog = hinge.sum() / eff_f.sum().clamp(min=1.0)
             else:
                 loss_prog = torch.zeros((), device=device, dtype=torch.float32)
 
@@ -799,18 +817,27 @@ class _SharedVelocityFieldV5(nn.Module):
         u_macro: Optional[torch.Tensor] = None,
         extra_cond: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        # Bug Fix / BF16 Tensor-Core Precision Boundary (#103):
+        # (1) Problem: Outer `_fp32_guard` and unconditional `.float()` casts forced the 4-layer
+        #     AdaLN MLP velocity field into 30-TFLOPS FP32 instead of 121-TFLOPS BF16 Tensor Cores.
+        # (2) Resolution: Allow all Linear/AdaLN projections inside `_SharedVelocityFieldV5` to
+        #     execute under the caller's active `autocast` context via `_cast_for_mod`, promoting
+        #     only the final output velocity `.float()` before Riemannian tangent projection.
+        # (3) Caveat: `AdaLNFlowResBlockV5` uses bounded `0.5*tanh` scale and `0.25+0.75*sigmoid`
+        #     gate + `c_out_norm` (`#098/#101`), making BF16 GEMMs numerically rock-solid.
+        ref_w = self.x_in.weight
         n = x_tau.size(0)
         t_vec = tau.reshape(n) if tau.numel() == n else tau.reshape(1).expand(n)
-        c = self.cond_in(cond.float()) + self.t_embed(t_vec.float()).float()
+        c = self.cond_in(_cast_for_mod(cond, ref_w)) + self.t_embed(t_vec)
         if u_prev is not None:
-            c = c + self.prev_in(u_prev.float())
+            c = c + self.prev_in(_cast_for_mod(u_prev, ref_w))
         if u_macro is not None:
-            c = c + self.macro_in(u_macro.float())
+            c = c + self.macro_in(_cast_for_mod(u_macro, ref_w))
         if extra_cond is not None:
-            c = c + extra_cond.float()
+            c = c + extra_cond.to(dtype=c.dtype)
         c_ada = self.c_out_norm(self.c_fuse(c))
 
-        h = self.x_in(x_tau.float()) + c_ada
+        h = self.x_in(_cast_for_mod(x_tau, ref_w)) + c_ada
         for blk in self.blocks:
             h = blk(h, c_ada)
         return self.out_proj(self.final_norm(h)).float()
@@ -1326,19 +1353,22 @@ class ProgressionEnergyScorerV5(nn.Module):
 
         with _fp32_guard(u_cands.device):
             u_c = F.normalize(u_cands.float(), p=2, dim=-1, eps=1e-6)
-            h_ctx = self.ctx_proj(cond.float())
-            if u_macro is not None:
-                h_ctx = h_ctx + self.macro_proj(u_macro.float())
-            if u_prev is not None:
-                h_ctx = h_ctx + self.prev_proj(u_prev.float())
-            h_ctx_u = F.normalize(h_ctx, p=2, dim=-1, eps=1e-6).unsqueeze(1)  # (B, 1, d_e)
 
-            h_cand = F.normalize(
-                self.cand_proj(u_c.reshape(bsz * k, self.d_z)).view(bsz, k, self.d_energy),
-                p=2,
-                dim=-1,
-                eps=1e-6,
-            )
+        ctx_ref_w = self.ctx_proj[1].weight
+        h_ctx = self.ctx_proj(_cast_for_mod(cond, ctx_ref_w))
+        if u_macro is not None:
+            h_ctx = h_ctx + self.macro_proj(_cast_for_mod(u_macro, self.macro_proj.weight))
+        if u_prev is not None:
+            h_ctx = h_ctx + self.prev_proj(_cast_for_mod(u_prev, self.prev_proj.weight))
+
+        cand_ref_w = self.cand_proj[1].weight
+        h_cand_raw = self.cand_proj(
+            _cast_for_mod(u_c.reshape(bsz * k, self.d_z), cand_ref_w)
+        ).view(bsz, k, self.d_energy)
+
+        with _fp32_guard(u_cands.device):
+            h_ctx_u = F.normalize(h_ctx.float(), p=2, dim=-1, eps=1e-6).unsqueeze(1)  # (B, 1, d_e)
+            h_cand = F.normalize(h_cand_raw.float(), p=2, dim=-1, eps=1e-6)
             bilin = (h_cand * h_ctx_u).sum(dim=-1, keepdim=True) * 4.0
 
             if mu_u is not None:
@@ -1426,27 +1456,48 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
         u_prev: Optional[torch.Tensor] = None,
         u_macro: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        with _fp32_guard(cond.device):
-            h = self.prior_in(cond.float())
-            if u_prev is not None:
-                h = h + F.silu(self.prev_gate_proj(u_prev.float()))
-            if u_macro is not None:
-                h = h + F.silu(self.macro_gate_proj(u_macro.float()))
+        # Bug Fix / BF16 Tensor-Core Precision Split in Prior Head (#103):
+        # (1) Problem: Wrapping all `prior_in`, `prev_gate_proj`, `macro_gate_proj`, and 1024-D
+        #     `direct_mu_head`/`tangent_dir_head` Linear projections inside `_fp32_guard` disabled
+        #     BF16 Tensor Cores even when called inside an active `autocast` block.
+        # (2) Resolution: Execute Linear/MLP projections in the caller's active `autocast` context,
+        #     then immediately switch into `_fp32_guard` for `F.normalize`, `spherical_tangent_advance`,
+        #     and `sigma_128` cone scaling.
+        # (3) Caveat: Always return `(mu_u, sigma_128)` as FP32 unit-sphere / subspace-std tensors.
+        ref_w = self.direct_mu_head.weight
+        h = self.prior_in(_cast_for_mod(cond, ref_w))
+        if u_prev is not None:
+            h = h + F.silu(self.prev_gate_proj(_cast_for_mod(u_prev, self.prev_gate_proj.weight)))
+        if u_macro is not None:
+            h = h + F.silu(self.macro_gate_proj(_cast_for_mod(u_macro, self.macro_gate_proj.weight)))
 
-            mu_direct = F.normalize(self.direct_mu_head(h).float(), p=2, dim=-1, eps=1e-6)
-            if u_prev is not None:
-                prev_valid = (u_prev.float().norm(p=2, dim=-1, keepdim=True) > 1e-4)
-                step_angle = 0.08 + (math.pi * 0.72) * torch.sigmoid(self.step_angle_head(h).float())
-                mu_tan = spherical_tangent_advance(
-                    u_prev.float(), self.tangent_dir_head(h).float(), step_angle
+        raw_direct_mu = self.direct_mu_head(h)
+        raw_sigma_128 = self.sigma_128_head(h)
+        if u_prev is not None:
+            raw_step_angle = self.step_angle_head(h)
+            raw_tan_dir = self.tangent_dir_head(h)
+        else:
+            raw_step_angle = None
+            raw_tan_dir = None
+
+        with _fp32_guard(cond.device):
+            mu_direct = F.normalize(raw_direct_mu.float(), p=2, dim=-1, eps=1e-6)
+            if u_prev is not None and raw_step_angle is not None and raw_tan_dir is not None:
+                u_prev_f = u_prev.float()
+                prev_valid = u_prev_f.norm(p=2, dim=-1, keepdim=True) > 1e-4
+                step_angle = 0.08 + (math.pi * 0.72) * torch.sigmoid(raw_step_angle.float())
+                mu_tan = spherical_tangent_advance(u_prev_f, raw_tan_dir.float(), step_angle)
+                mu_u = torch.where(
+                    prev_valid,
+                    F.normalize(0.65 * mu_tan + 0.35 * mu_direct, dim=-1, eps=1e-6),
+                    mu_direct,
                 )
-                mu_u = torch.where(prev_valid, F.normalize(0.65 * mu_tan + 0.35 * mu_direct, dim=-1, eps=1e-6), mu_direct)
             else:
                 mu_u = mu_direct
 
             # Per-axis std in Principal-128 scaled by 1/sqrt(r) so total cone angle is ~0.10..0.38 rad
             inv_sqrt_r = 1.0 / math.sqrt(float(max(self.principal_rank, 1)))
-            sigma_128 = (0.08 + 0.30 * torch.sigmoid(self.sigma_128_head(h).float())) * inv_sqrt_r
+            sigma_128 = (0.08 + 0.30 * torch.sigmoid(raw_sigma_128.float())) * inv_sqrt_r
             return mu_u, sigma_128
 
     def _build_k_initial_points(
@@ -1458,24 +1509,27 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
         generator: Optional[torch.Generator] = None,
     ) -> torch.Tensor:
         """Construct `u_0: (K, B, D)` on $S^{1023}$ strictly via Principal-128 subspace + mode queries."""
-        bsz = mu_u.size(0)
-        k = self.num_modes
-        q_k = self.mode_queries.float().unsqueeze(1).expand(k, bsz, self.principal_rank)
-        if deterministic:
-            sub_k = q_k
-        else:
-            eps_k = torch.randn(
-                (k, bsz, self.principal_rank),
-                device=mu_u.device,
-                dtype=torch.float32,
-                generator=generator,
-            )
-            sub_k = q_k + self.prior_noise_scale * sigma_128.unsqueeze(0) * eps_k
+        with _fp32_guard(mu_u.device):
+            mu_f = mu_u.float()
+            sig_f = sigma_128.float()
+            bsz = mu_f.size(0)
+            k = self.num_modes
+            q_k = self.mode_queries.float().unsqueeze(1).expand(k, bsz, self.principal_rank)
+            if deterministic or self.prior_noise_scale == 0.0:
+                sub_k = q_k
+            else:
+                eps_k = torch.randn(
+                    (k, bsz, self.principal_rank),
+                    device=mu_f.device,
+                    dtype=torch.float32,
+                    generator=generator,
+                )
+                sub_k = q_k + self.prior_noise_scale * sig_f.unsqueeze(0) * eps_k
 
-        lifted = whitener.lift_principal(sub_k.reshape(k * bsz, self.principal_rank))
-        mu_rep = mu_u.unsqueeze(0).expand(k, bsz, self.d_z).reshape(k * bsz, self.d_z)
-        tan_k = project_tangent(mu_rep, lifted)
-        return spherical_exp_map(mu_rep, tan_k).view(k, bsz, self.d_z)
+            lifted = whitener.lift_principal(sub_k.reshape(k * bsz, self.principal_rank))
+            mu_rep = mu_f.unsqueeze(0).expand(k, bsz, self.d_z).reshape(k * bsz, self.d_z)
+            tan_k = project_tangent(mu_rep, lifted)
+            return spherical_exp_map(mu_rep, tan_k).view(k, bsz, self.d_z)
 
     def _unroll_k_geodesic(
         self,
@@ -1488,21 +1542,21 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
         """Evolve all `K` branches in parallel across `steps` geodesic steps on $S^{1023}$."""
         k, bsz, _ = u0_k.shape
         device = u0_k.device
-        u_flat = u0_k.reshape(k * bsz, self.d_z)
-        cond_flat = cond.float().unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
+        ref_w = self.mode_to_vel_cond.weight
+        u_flat = u0_k.float().reshape(k * bsz, self.d_z)
+        cond_flat = _cast_for_mod(cond, ref_w).unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
         prev_flat = (
-            u_prev.float().unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
+            _cast_for_mod(u_prev, ref_w).unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
             if u_prev is not None
             else None
         )
         macro_flat = (
-            u_macro.float().unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
+            _cast_for_mod(u_macro, ref_w).unsqueeze(0).expand(k, bsz, -1).reshape(k * bsz, -1)
             if u_macro is not None
             else None
         )
         mode_c = (
-            self.mode_to_vel_cond(self.mode_queries.to(dtype=self.mode_to_vel_cond.weight.dtype))
-            .float()
+            self.mode_to_vel_cond(_cast_for_mod(self.mode_queries, ref_w))
             .unsqueeze(1)
             .expand(k, bsz, self.hidden_dim)
             .reshape(k * bsz, self.hidden_dim)
@@ -1517,10 +1571,11 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
             raw_v = self.vel_net(
                 u_flat, tau, cond_flat, u_prev=prev_flat, u_macro=macro_flat, extra_cond=mode_c
             )
-            v_tan = project_tangent(u_flat, raw_v)
-            traj_u.append(u_flat.view(k, bsz, self.d_z))
-            traj_v.append(v_tan.view(k, bsz, self.d_z))
-            u_flat = spherical_exp_map(u_flat, dt * v_tan)
+            with _fp32_guard(device):
+                v_tan = project_tangent(u_flat, raw_v)
+                traj_u.append(u_flat.view(k, bsz, self.d_z))
+                traj_v.append(v_tan.view(k, bsz, self.d_z))
+                u_flat = spherical_exp_map(u_flat, dt * v_tan)
 
         return u_flat.view(k, bsz, self.d_z), traj_u, traj_v
 
@@ -1532,13 +1587,14 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
         u_prev: Optional[torch.Tensor] = None,
         u_macro: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
-        with _fp32_guard(z1_wht.device):
+        device = z1_wht.device
+        mu_u, sigma_128 = self.predict_prior(cond, u_prev=u_prev, u_macro=u_macro)
+
+        with _fp32_guard(device):
             u1 = F.normalize(z1_wht.float(), p=2, dim=-1, eps=1e-6)
             bsz = u1.size(0)
             k = self.num_modes
-            device = u1.device
 
-            mu_u, sigma_128 = self.predict_prior(cond, u_prev=u_prev, u_macro=u_macro)
             loss_prior_dir = (1.0 - (mu_u * u1).sum(dim=-1)).mean()
             tan_gt_128 = whitener.project_principal(spherical_log_map(mu_u.detach(), u1))
             loss_prior_cone = (
@@ -1549,10 +1605,12 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
             u0_k = self._build_k_initial_points(
                 mu_u.detach(), sigma_128.detach(), whitener, deterministic=False
             )
-            u_end_k, traj_u, traj_v = self._unroll_k_geodesic(
-                u0_k, cond, steps=self.train_ode_steps, u_prev=u_prev, u_macro=u_macro
-            )  # (K, B, D)
 
+        u_end_k, traj_u, traj_v = self._unroll_k_geodesic(
+            u0_k, cond, steps=self.train_ode_steps, u_prev=u_prev, u_macro=u_macro
+        )  # (K, B, D)
+
+        with _fp32_guard(device):
             # EMA-balanced Winner-Take-All (#051)
             with torch.no_grad():
                 cos_k = (u_end_k.detach() * u1.unsqueeze(0)).sum(dim=-1)  # (K, B)
@@ -1560,11 +1618,11 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
                     self.branch_load_ema.to(device=device) - (1.0 / float(k))
                 ).unsqueeze(1)
                 k_star = (cos_k + b_ema).argmax(dim=0)  # (B,)
-                hist = torch.bincount(k_star, minlength=k)
                 if self.training and bsz > 0:
+                    hist_f = F.one_hot(k_star, num_classes=k).float().sum(dim=0)
                     self.branch_load_ema.copy_(
                         0.95 * self.branch_load_ema
-                        + 0.05 * (hist.float().to(self.branch_load_ema.device) / float(bsz))
+                        + 0.05 * (hist_f.to(self.branch_load_ema.device) / float(bsz))
                     )
 
             rows = torch.arange(bsz, device=device)
@@ -1635,22 +1693,19 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
                 u_copy_neg = u_cavity
 
             contrast_cands = torch.stack([u1, u_cavity, u_copy_neg, u_off_topic], dim=1)  # (B, 4, D)
-            e_contrast = self.energy_scorer(
-                contrast_cands, cond, whitener, mu_u=mu_u.detach(), u_macro=u_macro, u_prev=u_prev
-            )
+            all_cands = torch.cat([contrast_cands, u_end_k.detach().transpose(0, 1)], dim=1)
+
+        e_all = self.energy_scorer(
+            all_cands, cond, whitener, mu_u=mu_u.detach(), u_macro=u_macro, u_prev=u_prev
+        )
+        with _fp32_guard(device):
+            e_contrast = e_all[:, :4].float()
+            e_branches = e_all[:, 4:].float()
             e_pos = e_contrast[:, 0:1]
             e_negs = e_contrast[:, 1:]
             loss_energy_rank = F.softplus((e_negs - e_pos + 0.35) / 0.25).mean()
 
             # Branch quality alignment so argmax_k E(u^{(M,k)}) picks the highest-cosine branch
-            e_branches = self.energy_scorer(
-                u_end_k.detach().transpose(0, 1),
-                cond,
-                whitener,
-                mu_u=mu_u.detach(),
-                u_macro=u_macro,
-                u_prev=u_prev,
-            )  # (B, K)
             true_branch_cos = (u_end_k.detach().transpose(0, 1) * u1.unsqueeze(1)).sum(dim=-1)
             branch_targets = true_branch_cos.argmax(dim=-1)
             loss_energy_branch = F.cross_entropy(e_branches * 4.0, branch_targets)
@@ -1664,6 +1719,273 @@ class ModeQuerySubspaceGeodesicHeadV5(nn.Module):
                 + 0.15 * loss_nbr
                 + 0.35 * loss_energy
             )
+
+            probs_ema = self.branch_load_ema.clamp(min=1e-6)
+            mode_ent = float(-(probs_ema * torch.log(probs_ema)).sum().item())
+            return total, {
+                "loss_total": float(total.detach().item()),
+                "loss_prior": float(loss_prior.detach().item()),
+                "loss_vel": float(loss_vel.detach().item()),
+                "loss_geo_win": float(loss_geo_win.detach().item()),
+                "loss_repel": float(loss_repel.detach().item()),
+                "loss_energy": float(loss_energy.detach().item()),
+                "mode_entropy": mode_ent,
+            }
+
+    def compute_loss_batched(
+        self,
+        z1_wht_steps: torch.Tensor,
+        cond_steps: torch.Tensor,
+        whitener: PureZGodWhitenerV5,
+        active_mask: torch.Tensor,
+        u_prev_steps: Optional[torch.Tensor] = None,
+        u_macro_steps: Optional[torch.Tensor] = None,
+        mu_u_steps: Optional[torch.Tensor] = None,
+        sigma_128_steps: Optional[torch.Tensor] = None,
+        step_idx: Optional[torch.Tensor] = None,
+        batch_idx: Optional[torch.Tensor] = None,
+        step_counts: Optional[Sequence[int]] = None,
+        return_metrics: bool = True,
+    ) -> Tuple[torch.Tensor, Dict[str, float]]:
+        """Evaluate exact mean-of-steps flow loss across `(T_steps, B, ...)` in ONE batched geodesic unroll.
+
+        Throughput & Mathematical Equivalence Invariants (#103):
+        (1) Problem: Calling `compute_loss` per `(s, k)` beat launched `4 * 35 = 140` tiny `vel_net`
+            forward passes and redundantly recomputed `predict_prior`.
+        (2) Resolution: Flatten all `N_active` valid `(t, b)` items once, reuse precomputed
+            `(mu_u, sigma_128)`, unroll `K * N_active` branches through `vel_net` in 4 big BF16 GEMMs,
+            update `branch_load_ema` sequentially across `t = 0..T_steps-1`, keep `sim_tbb` neighbor
+            attraction and `u_cavity`/`u_off_topic` strictly intra-step `t`, and weight per-item losses
+            by `1 / (T_valid_steps * step_count[t])`.
+        (3) Caveat: NEVER allow cross-step `(t != t')` matches in `sim_tbb`, which would match adjacent
+            beats of the same chain `b` instead of distinct batch chains at the same `(s, k)` beat.
+        """
+        device = z1_wht_steps.device
+        act_mask = active_mask.to(device=device).bool()
+        t_steps, bsz_full = act_mask.shape
+        k = self.num_modes
+
+        if step_counts is None:
+            step_counts_list = [int(x) for x in act_mask.detach().cpu().long().sum(dim=1).tolist()]
+        else:
+            step_counts_list = [int(x) for x in step_counts]
+
+        n_active = sum(step_counts_list)
+        t_valid_steps = sum(1 for c in step_counts_list if c > 0)
+        if n_active == 0 or t_valid_steps == 0:
+            zero = torch.zeros((), device=device, dtype=torch.float32)
+            empty_m: Dict[str, float] = (
+                {
+                    "loss_total": 0.0,
+                    "loss_prior": 0.0,
+                    "loss_vel": 0.0,
+                    "loss_geo_win": 0.0,
+                    "loss_repel": 0.0,
+                    "loss_energy": 0.0,
+                    "mode_entropy": 0.0,
+                }
+                if return_metrics
+                else {}
+            )
+            return zero, empty_m
+
+        if step_idx is None or batch_idx is None:
+            step_idx, batch_idx = torch.nonzero(act_mask, as_tuple=True)
+
+        z1_flat = z1_wht_steps[step_idx, batch_idx]
+        cond_flat = cond_steps[step_idx, batch_idx]
+        u_prev_flat = u_prev_steps[step_idx, batch_idx] if u_prev_steps is not None else None
+        u_macro_flat = u_macro_steps[step_idx, batch_idx] if u_macro_steps is not None else None
+
+        if mu_u_steps is not None and sigma_128_steps is not None:
+            mu_u = mu_u_steps[step_idx, batch_idx].float()
+            sigma_128 = sigma_128_steps[step_idx, batch_idx].float()
+        else:
+            mu_u, sigma_128 = self.predict_prior(
+                cond_flat, u_prev=u_prev_flat, u_macro=u_macro_flat
+            )
+
+        with _fp32_guard(device):
+            u1_flat = F.normalize(z1_flat.float(), p=2, dim=-1, eps=1e-6)
+            per_item_prior_dir = 1.0 - (mu_u * u1_flat).sum(dim=-1)
+            tan_gt_128 = whitener.project_principal(spherical_log_map(mu_u.detach(), u1_flat))
+            per_item_prior_cone = (
+                0.5 * (tan_gt_128 / sigma_128).pow(2) + torch.log(sigma_128)
+            ).mean(dim=-1)
+            per_item_prior = per_item_prior_dir + 0.15 * per_item_prior_cone
+
+            u0_k = self._build_k_initial_points(
+                mu_u.detach(), sigma_128.detach(), whitener, deterministic=False
+            )
+
+        u_end_k, traj_u, traj_v = self._unroll_k_geodesic(
+            u0_k,
+            cond_flat,
+            steps=self.train_ode_steps,
+            u_prev=u_prev_flat,
+            u_macro=u_macro_flat,
+        )  # (K, N_active, D)
+
+        with _fp32_guard(device):
+            with torch.no_grad():
+                cos_k_all = (u_end_k.detach() * u1_flat.unsqueeze(0)).sum(dim=-1)  # (K, N_active)
+                ema_cur = self.branch_load_ema.to(device=device, dtype=torch.float32).clone()
+                k_star_parts: List[torch.Tensor] = []
+                st = 0
+                for b_t in step_counts_list:
+                    if b_t <= 0:
+                        continue
+                    ed = st + b_t
+                    b_ema = -0.35 * (ema_cur - (1.0 / float(k))).unsqueeze(1)
+                    k_star_t = (cos_k_all[:, st:ed] + b_ema).argmax(dim=0)
+                    k_star_parts.append(k_star_t)
+                    if self.training:
+                        hist_t = F.one_hot(k_star_t, num_classes=k).float().sum(dim=0)
+                        ema_cur = 0.95 * ema_cur + 0.05 * (hist_t / float(b_t))
+                    st = ed
+                if self.training:
+                    self.branch_load_ema.copy_(ema_cur.to(device=self.branch_load_ema.device))
+                k_star = torch.cat(k_star_parts, dim=0)  # (N_active,)
+
+            rows = torch.arange(n_active, device=device)
+            u_win = u_end_k[k_star, rows]
+            dt = 1.0 / float(self.train_ode_steps)
+            vel_errs: List[torch.Tensor] = []
+            for m, (u_m_k, v_m_k) in enumerate(zip(traj_u, traj_v)):
+                tau_m = float(m) * dt
+                u_m_win = u_m_k[k_star, rows]
+                v_m_win = v_m_k[k_star, rows]
+                v_star = spherical_log_map(u_m_win.detach(), u1_flat) / max(1.0 - tau_m, 0.10)
+                vel_errs.append((v_m_win - v_star).pow(2).sum(dim=-1))
+            per_item_vel = torch.stack(vel_errs, dim=0).mean(dim=0)
+
+            cos_win = (u_win * u1_flat).sum(dim=-1).clamp(-0.99999, 0.99999)
+            per_item_geo_win = torch.acos(cos_win) + (1.0 - cos_win)
+
+            u1_grid = torch.zeros((t_steps, bsz_full, self.d_z), device=device, dtype=torch.float32)
+            u1_grid[step_idx, batch_idx] = u1_flat
+            step_counts_dev = torch.tensor(step_counts_list, device=device, dtype=torch.long)
+            b_t_vec = step_counts_dev[step_idx]  # (N_active,)
+
+            if k > 1:
+                u_bk = u_end_k.transpose(0, 1)  # (N_active, K, D)
+                sim_kk = torch.bmm(u_bk, u_bk.transpose(1, 2))
+                eye_k = torch.eye(k, device=device, dtype=torch.bool).unsqueeze(0)
+                off_denom = float(k * (k - 1))
+                repel_1 = F.relu(sim_kk - 0.82).masked_fill(eye_k, 0.0).sum(dim=(1, 2)) / off_denom
+
+                delta_bk = F.normalize(
+                    spherical_log_map(mu_u.detach().unsqueeze(1).expand(n_active, k, -1), u_bk),
+                    p=2,
+                    dim=-1,
+                    eps=1e-6,
+                )
+                sim_delta = torch.bmm(delta_bk, delta_bk.transpose(1, 2))
+                repel_2 = (
+                    F.relu(sim_delta - 0.35).masked_fill(eye_k, 0.0).sum(dim=(1, 2)) / off_denom
+                )
+                per_item_repel = repel_1 + 0.35 * repel_2
+
+                if bsz_full >= 2:
+                    with torch.no_grad():
+                        sim_tbb = torch.bmm(u1_grid, u1_grid.transpose(1, 2))  # (T_steps, B, B)
+                        valid_pair = act_mask.unsqueeze(2) & act_mask.unsqueeze(1)
+                        eye_b = torch.eye(bsz_full, device=device, dtype=torch.bool).unsqueeze(0)
+                        sim_tbb = sim_tbb.masked_fill(
+                            (~valid_pair) | eye_b | (sim_tbb > 0.99), float("-inf")
+                        )
+                        k_top = min(k, bsz_full - 1)
+                        nbr_val_all, nbr_idx_all = sim_tbb.topk(k=k_top, dim=-1)
+                        nbr_val = nbr_val_all[step_idx, batch_idx]  # (N_active, k_top)
+                        nbr_idx = nbr_idx_all[step_idx, batch_idx]  # (N_active, k_top)
+                        max_rank = (b_t_vec - 2).clamp(min=0, max=k_top - 1)
+                        nbr_list: List[torch.Tensor] = []
+                        for ki in range(k):
+                            c_idx_vec = torch.minimum(torch.full_like(max_rank, ki), max_rank)
+                            val_ki = nbr_val.gather(1, c_idx_vec.unsqueeze(1))
+                            idx_ki = nbr_idx.gather(1, c_idx_vec.unsqueeze(1)).squeeze(1)
+                            valid_nbr = (b_t_vec.unsqueeze(1) >= 2) & (val_ki > 0.12)
+                            u_alt = torch.where(valid_nbr, u1_grid[step_idx, idx_ki], u1_flat)
+                            nbr_list.append(u_alt)
+                        u_nbr_k = torch.stack(nbr_list, dim=0)  # (K, N_active, D)
+                    win_oh = F.one_hot(k_star, num_classes=k).transpose(0, 1).bool()  # (K, N_active)
+                    other_f = (~win_oh).float()
+                    nbr_cos = (u_end_k * u_nbr_k).sum(dim=-1)
+                    per_item_nbr = (
+                        ((1.0 - nbr_cos) * other_f).sum(dim=0) / float(max(k - 1, 1))
+                    ) * (b_t_vec >= 2).float()
+                else:
+                    per_item_nbr = torch.zeros((n_active,), device=device, dtype=torch.float32)
+            else:
+                per_item_repel = torch.zeros((n_active,), device=device, dtype=torch.float32)
+                per_item_nbr = torch.zeros((n_active,), device=device, dtype=torch.float32)
+
+            step_u1_mean = u1_grid.sum(dim=1) / step_counts_dev.float().unsqueeze(1).clamp(min=1.0)
+            step_u_cavity = F.normalize(step_u1_mean, p=2, dim=-1, eps=1e-6)
+            u_cavity = step_u_cavity[step_idx]
+
+            step_ends = step_counts_dev.cumsum(dim=0)
+            step_starts = step_ends - step_counts_dev
+            s_start_vec = step_starts[step_idx]
+            prev_in_step = torch.where(rows == s_start_vec, s_start_vec + b_t_vec - 1, rows - 1)
+            u_off_topic = torch.where(
+                (b_t_vec >= 2).unsqueeze(-1),
+                u1_flat[prev_in_step],
+                F.normalize(-u1_flat, p=2, dim=-1, eps=1e-6),
+            )
+            if u_prev_flat is not None:
+                prev_v = u_prev_flat.float().norm(p=2, dim=-1, keepdim=True) > 1e-4
+                u_copy_neg = torch.where(
+                    prev_v, F.normalize(u_prev_flat.float(), p=2, dim=-1, eps=1e-6), u_cavity
+                )
+            else:
+                u_copy_neg = u_cavity
+
+            contrast_cands = torch.stack(
+                [u1_flat, u_cavity, u_copy_neg, u_off_topic], dim=1
+            )  # (N_active, 4, D)
+            all_cands = torch.cat([contrast_cands, u_end_k.detach().transpose(0, 1)], dim=1)
+
+        e_all = self.energy_scorer(
+            all_cands,
+            cond_flat,
+            whitener,
+            mu_u=mu_u.detach(),
+            u_macro=u_macro_flat,
+            u_prev=u_prev_flat,
+        )
+        with _fp32_guard(device):
+            e_contrast = e_all[:, :4].float()
+            e_branches = e_all[:, 4:].float()
+            e_pos = e_contrast[:, 0:1]
+            e_negs = e_contrast[:, 1:]
+            per_item_energy_rank = F.softplus((e_negs - e_pos + 0.35) / 0.25).mean(dim=-1)
+
+            true_branch_cos = (u_end_k.detach().transpose(0, 1) * u1_flat.unsqueeze(1)).sum(dim=-1)
+            branch_targets = true_branch_cos.argmax(dim=-1)
+            per_item_energy_branch = F.cross_entropy(
+                e_branches * 4.0, branch_targets, reduction="none"
+            )
+            per_item_energy = 0.5 * per_item_energy_rank + 0.5 * per_item_energy_branch
+
+            item_weights = 1.0 / (float(t_valid_steps) * b_t_vec.float().clamp(min=1.0))
+            loss_prior = (per_item_prior * item_weights).sum()
+            loss_vel = (per_item_vel * item_weights).sum()
+            loss_geo_win = (per_item_geo_win * item_weights).sum()
+            loss_repel = (per_item_repel * item_weights).sum()
+            loss_nbr = (per_item_nbr * item_weights).sum()
+            loss_energy = (per_item_energy * item_weights).sum()
+
+            total = (
+                loss_prior
+                + 0.35 * loss_vel
+                + 0.85 * loss_geo_win
+                + 0.25 * loss_repel
+                + 0.15 * loss_nbr
+                + 0.35 * loss_energy
+            )
+            if not return_metrics:
+                return total, {}
 
             probs_ema = self.branch_load_ema.clamp(min=1e-6)
             mode_ent = float(-(probs_ema * torch.log(probs_ema)).sum().item())
@@ -2096,54 +2418,203 @@ class KnowledgeSelectorV5(nn.Module):
         vocab_size: int = 8000,
     ) -> torch.Tensor:
         """Supervise span selector against rare/informative token overlap (or empty sink when zero overlap)."""
+        # Bug Fix / Zero-Sync Vectorized Selector Alignment Loss (#103):
+        # (1) Problem: Per-row Python loop `for b in range(bsz):` executed `torch.unique(row_toks)`,
+        #     `bool(p_valid[b].any())`, and `float(overlap_score.sum().item())`, causing ~10,000
+        #     GPU->CPU stream stalls per optimizer step.
+        # (2) Resolution: Deduplicate valid target tokens per row on device via lower-triangular
+        #     self-equality `(t_ids[:, :, None] == t_ids[:, None, :]).tril(-1)`, compute token
+        #     frequencies via fixed-shape `scatter_add_`, and construct `target_dist` via `torch.where`
+        #     with zero Python loops and zero `.item()` syncs.
+        # (3) Caveat: Preserve `#040` zero-`pos_emb` strict permutation invariance and `#041` sink target.
         with _fp32_guard(z_chunk_wht.device):
+            bsz = z_chunk_wht.size(0)
+            device = z_chunk_wht.device
+            if bsz == 0:
+                return torch.zeros((), device=device, dtype=torch.float32)
+
             scores = self.score_spans(z_macro_wht, z_chunk_wht, pool)
             all_logits = scores["all_logits"]  # (B, S + 1)
-            bsz, s_plus_1 = all_logits.shape
-            s_cnt = s_plus_1 - 1
-            device = all_logits.device
 
-            t_ids = target_ids.to(device=device, dtype=torch.long).clamp(0, int(vocab_size) - 1)
+            v_size = int(vocab_size)
+            t_ids = target_ids.to(device=device, dtype=torch.long).clamp(0, v_size - 1)
             t_valid = (
                 target_valid_mask.to(device=device)
                 if target_valid_mask.dtype == torch.bool
                 else (target_valid_mask.to(device=device) > 0.5)
             )
-            flat_valid = t_ids[t_valid]
-            if flat_valid.numel() == 0:
-                return torch.zeros((), device=device, dtype=torch.float32)
 
-            counts = torch.bincount(flat_valid, minlength=int(vocab_size)).float()
+            counts = torch.zeros((v_size,), device=device, dtype=torch.float32)
+            counts.scatter_add_(0, t_ids.reshape(-1), t_valid.reshape(-1).float())
             inv_freq = 1.0 / (counts + 1.0).sqrt()
+            has_any_tok = (counts.sum() > 0.0).float()
 
-            p_ids = pool.span_ids.to(device=device, dtype=torch.long).clamp(0, int(vocab_size) - 1)
+            same_tok = (
+                (t_ids.unsqueeze(2) == t_ids.unsqueeze(1))
+                & t_valid.unsqueeze(2)
+                & t_valid.unsqueeze(1)
+            )
+            dup_prev = same_tok.tril(diagonal=-1).any(dim=2)
+            uniq_mask = t_valid & (~dup_prev)  # (B, L_t)
+
+            p_ids = pool.span_ids.to(device=device, dtype=torch.long).clamp(0, v_size - 1)
             p_mask = pool.span_tok_mask.to(device=device).bool()
             p_valid = pool.span_valid.to(device=device).bool()
 
-            # Compute rarity-weighted overlap per (B, S)
-            target_dist = torch.zeros((bsz, s_plus_1), device=device, dtype=torch.float32)
-            for b in range(bsz):
-                row_toks = t_ids[b][t_valid[b]]
-                if row_toks.numel() == 0 or not bool(p_valid[b].any()):
-                    target_dist[b, s_cnt] = 1.0
-                    continue
-                uniq_t = torch.unique(row_toks)
-                # Match matrix (S, L_span, U)
-                matches = (p_ids[b].unsqueeze(-1) == uniq_t.view(1, 1, -1)) & p_mask[b].unsqueeze(-1)
-                span_hit_u = matches.any(dim=1).float() * p_valid[b].float().unsqueeze(-1)  # (S, U)
-                overlap_score = torch.matmul(span_hit_u, inv_freq[uniq_t])  # (S,)
-                tot = float(overlap_score.sum().item())
-                if tot > 0.35:
-                    target_dist[b, :s_cnt] = (overlap_score / tot) * 0.90
-                    target_dist[b, s_cnt] = 0.10
-                else:
-                    target_dist[b, s_cnt] = 1.0
+            matches = (
+                (p_ids.unsqueeze(-1) == t_ids.unsqueeze(1).unsqueeze(2))
+                & p_mask.unsqueeze(-1)
+                & uniq_mask.unsqueeze(1).unsqueeze(2)
+            )  # (B, S, L_span, L_t)
+            span_hit_u = matches.any(dim=2).float() * p_valid.float().unsqueeze(-1)  # (B, S, L_t)
+            tok_w = inv_freq[t_ids] * uniq_mask.float()  # (B, L_t)
+            overlap_score = (span_hit_u * tok_w.unsqueeze(1)).sum(dim=-1)  # (B, S)
+            tot = overlap_score.sum(dim=-1, keepdim=True)  # (B, 1)
+
+            has_hit = (
+                (tot > 0.35)
+                & t_valid.any(dim=-1, keepdim=True)
+                & p_valid.any(dim=-1, keepdim=True)
+            )
+            span_target = torch.where(
+                has_hit,
+                (overlap_score / tot.clamp(min=1e-8)) * 0.90,
+                torch.zeros_like(overlap_score),
+            )
+            sink_target = torch.where(
+                has_hit,
+                torch.full((bsz, 1), 0.10, device=device, dtype=torch.float32),
+                torch.ones((bsz, 1), device=device, dtype=torch.float32),
+            )
+            target_dist = torch.cat([span_target, sink_target], dim=-1)  # (B, S + 1)
 
             log_probs = F.log_softmax(all_logits, dim=-1)
-            valid_prob_terms = torch.where(
-                target_dist > 0.0, target_dist * log_probs, torch.zeros_like(log_probs)
+            safe_log_probs = torch.where(target_dist > 0.0, log_probs, torch.zeros_like(log_probs))
+            loss = -(target_dist * safe_log_probs).sum(dim=-1).mean()
+            return loss * has_any_tok
+
+    def compute_alignment_loss_batched(
+        self,
+        z_macro_wht_steps: torch.Tensor,
+        z_chunk_wht_steps: torch.Tensor,
+        pool: FrozenKnowledgePool,
+        target_ids_steps: torch.Tensor,
+        target_valid_mask_steps: torch.Tensor,
+        active_mask: torch.Tensor,
+        vocab_size: int = 8000,
+        step_idx: Optional[torch.Tensor] = None,
+        batch_idx: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """Evaluate exact mean-of-steps selector alignment loss across `(T_steps, B, ...)` in ONE pass.
+
+        Precomputes `k_all = k_proj(k_norm(pool.span_z_wht))` ONCE per micro-batch, computes exact
+        per-step `inv_freq` via 2D `(T_steps, vocab_size)` `scatter_add_`, and never accesses
+        `pool.span_content_hashes` during training loss computation.
+        """
+        with _fp32_guard(z_chunk_wht_steps.device):
+            device = z_chunk_wht_steps.device
+            act_mask = active_mask.to(device=device).bool()
+            t_steps = act_mask.size(0)
+            if t_steps == 0:
+                return torch.zeros((), device=device, dtype=torch.float32)
+
+            if step_idx is None or batch_idx is None:
+                step_idx, batch_idx = torch.nonzero(act_mask, as_tuple=True)
+            n_active = int(step_idx.numel())
+            if n_active == 0:
+                return torch.zeros((), device=device, dtype=torch.float32)
+
+            # 1. Precompute pool keys & size-compensated sink logits ONCE for full batch B
+            k_in = pool.span_z_wht.to(device=device, dtype=torch.float32)
+            k_all = self.k_proj(self.k_norm(k_in)).float()  # (B, S, d_sel)
+            valid_b_all = pool.span_valid.to(device=device).bool()  # (B, S)
+            n_valid_all = valid_b_all.float().sum(dim=-1, keepdim=True).clamp(min=1.0)
+            sink_all = self.sink_logit.float().view(1, 1) + 0.5 * torch.log(n_valid_all)  # (B, 1)
+
+            # 2. Score all N_active queries against their corresponding batch pool keys
+            z_m_flat = z_macro_wht_steps[step_idx, batch_idx].float()
+            z_c_flat = z_chunk_wht_steps[step_idx, batch_idx].float()
+            q = self.q_proj(self.q_norm(torch.cat([z_m_flat, z_c_flat], dim=-1))).float()
+            k_sub = k_all[batch_idx]  # (N_active, S, d_sel)
+            p_valid = valid_b_all[batch_idx]  # (N_active, S)
+
+            raw_logits = torch.bmm(k_sub, q.unsqueeze(-1)).squeeze(-1) * (self.d_sel ** -0.5)
+            masked_logits = raw_logits.masked_fill(~p_valid, float("-inf"))
+            all_logits = torch.cat([masked_logits, sink_all[batch_idx]], dim=-1)  # (N_active, S + 1)
+
+            # 3. Exact per-step token rarity `inv_freq` via vectorized 2D scatter_add_
+            v_size = int(vocab_size)
+            t_ids = (
+                target_ids_steps[step_idx, batch_idx]
+                .to(device=device, dtype=torch.long)
+                .clamp(0, v_size - 1)
             )
-            return -valid_prob_terms.sum(dim=-1).mean()
+            t_mask_raw = target_valid_mask_steps[step_idx, batch_idx].to(device=device)
+            t_valid = t_mask_raw if t_mask_raw.dtype == torch.bool else (t_mask_raw > 0.5)
+            l_t = t_ids.size(1)
+
+            flat_lin_idx = (step_idx.long().unsqueeze(1) * v_size + t_ids).reshape(-1)
+            counts_flat = torch.zeros((t_steps * v_size,), device=device, dtype=torch.float32)
+            counts_flat.scatter_add_(0, flat_lin_idx, t_valid.reshape(-1).float())
+            counts_2d = counts_flat.view(t_steps, v_size)
+            inv_freq_2d = 1.0 / (counts_2d + 1.0).sqrt()
+            tok_inv_freq = inv_freq_2d[step_idx.unsqueeze(1).expand(-1, l_t), t_ids]
+
+            # 4. Vectorized unique-token overlap & target distribution
+            same_tok = (
+                (t_ids.unsqueeze(2) == t_ids.unsqueeze(1))
+                & t_valid.unsqueeze(2)
+                & t_valid.unsqueeze(1)
+            )
+            dup_prev = same_tok.tril(diagonal=-1).any(dim=2)
+            uniq_mask = t_valid & (~dup_prev)  # (N_active, L_t)
+
+            p_ids_all = pool.span_ids.to(device=device, dtype=torch.long).clamp(0, v_size - 1)
+            p_mask_all = pool.span_tok_mask.to(device=device).bool()
+            p_ids = p_ids_all[batch_idx]
+            p_mask = p_mask_all[batch_idx]
+
+            matches = (
+                (p_ids.unsqueeze(-1) == t_ids.unsqueeze(1).unsqueeze(2))
+                & p_mask.unsqueeze(-1)
+                & uniq_mask.unsqueeze(1).unsqueeze(2)
+            )
+            span_hit_u = matches.any(dim=2).float() * p_valid.float().unsqueeze(-1)
+            tok_w = tok_inv_freq * uniq_mask.float()
+            overlap_score = (span_hit_u * tok_w.unsqueeze(1)).sum(dim=-1)  # (N_active, S)
+            tot = overlap_score.sum(dim=-1, keepdim=True)
+
+            has_hit = (
+                (tot > 0.35)
+                & t_valid.any(dim=-1, keepdim=True)
+                & p_valid.any(dim=-1, keepdim=True)
+            )
+            span_target = torch.where(
+                has_hit,
+                (overlap_score / tot.clamp(min=1e-8)) * 0.90,
+                torch.zeros_like(overlap_score),
+            )
+            sink_target = torch.where(
+                has_hit,
+                torch.full((n_active, 1), 0.10, device=device, dtype=torch.float32),
+                torch.ones((n_active, 1), device=device, dtype=torch.float32),
+            )
+            target_dist = torch.cat([span_target, sink_target], dim=-1)
+
+            log_probs = F.log_softmax(all_logits, dim=-1)
+            safe_log_probs = torch.where(target_dist > 0.0, log_probs, torch.zeros_like(log_probs))
+            per_item_loss = -(target_dist * safe_log_probs).sum(dim=-1)  # (N_active,)
+
+            # 5. Exact mean-of-active-step-means reduction
+            step_loss_sums = torch.zeros((t_steps,), device=device, dtype=torch.float32)
+            step_loss_sums.scatter_add_(0, step_idx, per_item_loss)
+            step_item_counts = act_mask.float().sum(dim=1)  # (T_steps,)
+            active_step_f = (step_item_counts > 0.0).float()
+            step_has_tok = (counts_2d.sum(dim=1) > 0.0).float()
+            step_losses = (
+                step_loss_sums / step_item_counts.clamp(min=1.0)
+            ) * step_has_tok * active_step_f
+            return step_losses.sum() / active_step_f.sum().clamp(min=1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -2170,12 +2641,12 @@ def _spherical_cavity_jitter_unit(
 def _balanced_bce_with_logits(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     if logits.numel() == 0:
         return torch.zeros((), device=logits.device, dtype=torch.float32)
-    pos = float(targets.sum().item())
-    neg = float(targets.numel()) - pos
-    pos_weight = torch.tensor(
-        max(1.0, min(6.0, neg / max(pos, 1.0))), device=logits.device, dtype=torch.float32
-    )
-    return F.binary_cross_entropy_with_logits(logits.float(), targets.float(), pos_weight=pos_weight)
+    with _fp32_guard(logits.device):
+        t_f = targets.float()
+        pos = t_f.detach().sum()
+        neg = float(t_f.numel()) - pos
+        pos_weight = (neg / pos.clamp(min=1.0)).clamp(min=1.0, max=6.0)
+        return F.binary_cross_entropy_with_logits(logits.float(), t_f, pos_weight=pos_weight)
 
 
 class DualRateMambaPlannerV5(nn.Module):
@@ -2421,19 +2892,30 @@ class DualRateMambaPlannerV5(nn.Module):
         u_macro_curr: torch.Tensor,
         u_ctx: torch.Tensor,
         u_prev_macro: torch.Tensor,
-        sent_idx: int,
+        sent_idx: Union[int, torch.Tensor],
     ) -> torch.Tensor:
         bsz = h_macro.size(0)
         device = h_macro.device
-        u_m = F.normalize(u_macro_curr.float(), p=2, dim=-1, eps=1e-6)
-        u_c = F.normalize(u_ctx.float(), p=2, dim=-1, eps=1e-6)
-        cos_ctx = (u_m * u_c).sum(dim=-1, keepdim=True)
-        has_prev = u_prev_macro.float().norm(p=2, dim=-1, keepdim=True) > 1e-4
-        u_pm = F.normalize(u_prev_macro.float(), p=2, dim=-1, eps=1e-6)
-        cos_prev = torch.where(has_prev, (u_m * u_pm).sum(dim=-1, keepdim=True), torch.zeros_like(cos_ctx))
-        s_ratio = torch.full((bsz, 1), min(float(sent_idx) / 4.0, 1.0), device=device, dtype=torch.float32)
-        feat = torch.cat([h_macro.float(), F.silu(self.turn_stop_u_proj(u_m)), cos_ctx, cos_prev, s_ratio], dim=-1)
-        return self.turn_stop_head(feat).squeeze(-1)
+        with _fp32_guard(device):
+            u_m = F.normalize(u_macro_curr.float(), p=2, dim=-1, eps=1e-6)
+            u_c = F.normalize(u_ctx.float(), p=2, dim=-1, eps=1e-6)
+            cos_ctx = (u_m * u_c).sum(dim=-1, keepdim=True)
+            has_prev = u_prev_macro.float().norm(p=2, dim=-1, keepdim=True) > 1e-4
+            u_pm = F.normalize(u_prev_macro.float(), p=2, dim=-1, eps=1e-6)
+            cos_prev = torch.where(
+                has_prev, (u_m * u_pm).sum(dim=-1, keepdim=True), torch.zeros_like(cos_ctx)
+            )
+            if isinstance(sent_idx, torch.Tensor):
+                s_ratio = (
+                    sent_idx.to(device=device, dtype=torch.float32).reshape(bsz, 1) / 4.0
+                ).clamp(min=0.0, max=1.0)
+            else:
+                s_ratio = torch.full(
+                    (bsz, 1), min(float(sent_idx) / 4.0, 1.0), device=device, dtype=torch.float32
+                )
+        u_proj = F.silu(self.turn_stop_u_proj(_cast_for_mod(u_m, self.turn_stop_u_proj.weight)))
+        feat = torch.cat([h_macro.float(), u_proj.float(), cos_ctx, cos_prev, s_ratio], dim=-1)
+        return self.turn_stop_head(feat).float().squeeze(-1)
 
     def step_micro(
         self,
@@ -2467,7 +2949,11 @@ class DualRateMambaPlannerV5(nn.Module):
         h_micro: torch.Tensor,
         fuel_feats: torch.Tensor,
     ) -> torch.Tensor:
-        return self.beat_stop_head(torch.cat([h_micro.float(), fuel_feats.float()], dim=-1)).squeeze(-1)
+        return (
+            self.beat_stop_head(torch.cat([h_micro.float(), fuel_feats.float()], dim=-1))
+            .float()
+            .squeeze(-1)
+        )
 
     def compute_loss(
         self,
@@ -2484,10 +2970,68 @@ class DualRateMambaPlannerV5(nn.Module):
         turn_ends_at_last_sent: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Jointly train macro/micro Mamba streams, geodesic heads, anti-stagnation NCE, stop heads & KB selector."""
+        # Bug Fix / Zero-Sync Batched Dual-Rate Training Throughput Optimization (#103):
+        # (1) Problem: Per-beat `bool(active.any())`, `torch.nonzero()`, triple `predict_prior` calls,
+        #     35x sequential 4-step `vel_net` unrolls, per-beat `FrozenKnowledgePool` hash slicing,
+        #     and 48x tiny stop-MLP calls caused ~10,000 GPU->CPU syncs/step and starved BF16 Tensor Cores.
+        # (2) Resolution: Snapshot the 1.5 KB `(s_val, b_val)` validity masks to CPU once up front to
+        #     precompute all active step coordinates; run lightweight Mamba recurrence + ONE deduplicated
+        #     `predict_prior` call per active step; then execute `macro_flow_head.compute_loss_batched`,
+        #     `micro_flow_head.compute_loss_batched`, `predict_turn_stop_logit`, `predict_beat_stop_logit`,
+        #     and `knowledge_selector.compute_alignment_loss_batched` in ONE batched pass each.
+        # (3) Caveat: `state_dict()` keys, shapes, dtypes, `branch_load_ema` sequential updates, and
+        #     same-step neighbor search `sim_tbb` remain 100% mathematically identical to `#101`.
         device = ctx_z_raw.device
         bsz, s_max, m_max, _ = beat_z_raw.shape
         s_val = sent_valid.to(device=device).bool()
         b_val = beat_valid.to(device=device).bool() & s_val.unsqueeze(-1)
+
+        s_val_cpu = s_val.detach().cpu()
+        b_val_cpu = b_val.detach().cpu()
+        s_step_counts_cpu: List[int] = [int(x) for x in s_val_cpu.long().sum(dim=0).tolist()]
+        b_step_counts_cpu: List[List[int]] = [
+            [int(x) for x in row] for row in b_val_cpu.long().sum(dim=0).tolist()
+        ]
+        beat_counts_cpu = b_val_cpu.long().sum(dim=2)  # (B, S)
+
+        s_active_steps: List[int] = [s for s in range(s_max) if s_step_counts_cpu[s] > 0]
+        t_macro = len(s_active_steps)
+        if t_macro > 0:
+            macro_mask_cpu = torch.stack([s_val_cpu[:, s] for s in s_active_steps], dim=0)
+            macro_t_cpu, macro_b_cpu = torch.nonzero(macro_mask_cpu, as_tuple=True)
+            macro_active_counts: List[int] = [s_step_counts_cpu[s] for s in s_active_steps]
+            macro_mask_dev = macro_mask_cpu.to(device=device, non_blocking=True)
+            macro_t_dev = macro_t_cpu.to(device=device, non_blocking=True)
+            macro_b_dev = macro_b_cpu.to(device=device, non_blocking=True)
+        else:
+            macro_active_counts = []
+            macro_mask_dev = torch.zeros((0, bsz), device=device, dtype=torch.bool)
+            macro_t_dev = torch.zeros((0,), device=device, dtype=torch.long)
+            macro_b_dev = torch.zeros((0,), device=device, dtype=torch.long)
+
+        b_active_coords: List[Tuple[int, int]] = [
+            (s, k)
+            for s in s_active_steps
+            for k in range(m_max)
+            if b_step_counts_cpu[s][k] > 0
+        ]
+        t_micro = len(b_active_coords)
+        if t_micro > 0:
+            micro_mask_cpu = torch.stack(
+                [b_val_cpu[:, s, k] for (s, k) in b_active_coords], dim=0
+            )
+            micro_t_cpu, micro_b_cpu = torch.nonzero(micro_mask_cpu, as_tuple=True)
+            micro_active_counts: List[int] = [
+                b_step_counts_cpu[s][k] for (s, k) in b_active_coords
+            ]
+            micro_mask_dev = micro_mask_cpu.to(device=device, non_blocking=True)
+            micro_t_dev = micro_t_cpu.to(device=device, non_blocking=True)
+            micro_b_dev = micro_b_cpu.to(device=device, non_blocking=True)
+        else:
+            micro_active_counts = []
+            micro_mask_dev = torch.zeros((0, bsz), device=device, dtype=torch.bool)
+            micro_t_dev = torch.zeros((0,), device=device, dtype=torch.long)
+            micro_b_dev = torch.zeros((0,), device=device, dtype=torch.long)
 
         # Bug Fix / Turn-Completion Supervision Mask (#101):
         # (1) Problem: When training on a truncated prefix window (`s_start .. s_start + S_max < N_s`)
@@ -2524,33 +3068,84 @@ class DualRateMambaPlannerV5(nn.Module):
             bsz, s_max, m_max, self.d_z
         )
 
+        if t_macro > 0 and not self.flat_single_rate:
+            u_macro_gt_steps = torch.stack(
+                [u_macro_gt_all[:, s, :] for s in s_active_steps], dim=1
+            )  # (B, T_macro, D)
+            v_macro_gt_steps = macro_mask_dev.transpose(0, 1)  # (B, T_macro)
+        else:
+            u_macro_gt_steps = None
+            v_macro_gt_steps = None
+
+        if t_micro > 0:
+            u_micro_gt_steps = torch.stack(
+                [u_beat_gt_all[:, s, k, :] for (s, k) in b_active_coords], dim=1
+            )  # (B, T_micro, D)
+            v_micro_gt_steps = micro_mask_dev.transpose(0, 1)  # (B, T_micro)
+        else:
+            u_micro_gt_steps = None
+            v_micro_gt_steps = None
+
         macro_states = self.macro_stream.init_state(bsz, device)
         micro_states = self.micro_stream.init_state(bsz, device)
         u_prev_macro = torch.zeros((bsz, self.d_z), device=device, dtype=torch.float32)
         u_last_micro = torch.zeros((bsz, self.d_z), device=device, dtype=torch.float32)
         u_prev_beat_global = torch.zeros((bsz, self.d_z), device=device, dtype=torch.float32)
+        zeros_u_batch = torch.zeros((bsz, self.d_z), device=device, dtype=torch.float32)
 
-        macro_flow_losses: List[torch.Tensor] = []
         macro_nce_losses: List[torch.Tensor] = []
-        turn_stop_logits_list: List[torch.Tensor] = []
-        turn_stop_targets_list: List[torch.Tensor] = []
-
-        micro_flow_losses: List[torch.Tensor] = []
         micro_nce_losses: List[torch.Tensor] = []
-        beat_stop_logits_list: List[torch.Tensor] = []
-        beat_stop_targets_list: List[torch.Tensor] = []
-        selector_losses: List[torch.Tensor] = []
 
-        macro_hist_u: List[torch.Tensor] = []
-        macro_hist_v: List[torch.Tensor] = []
-        micro_hist_u: List[torch.Tensor] = []
-        micro_hist_v: List[torch.Tensor] = []
-        global_beat_step = 0
+        macro_z1_steps: List[torch.Tensor] = []
+        macro_cond_steps: List[torch.Tensor] = []
+        macro_uprev_steps: List[torch.Tensor] = []
+        macro_umacro_steps: List[torch.Tensor] = []
+        macro_mu_steps: List[torch.Tensor] = []
+        macro_sig_steps: List[torch.Tensor] = []
 
-        for s in range(s_max):
+        ts_h_steps: List[torch.Tensor] = []
+        ts_um_steps: List[torch.Tensor] = []
+        ts_uprev_steps: List[torch.Tensor] = []
+        ts_target_steps: List[torch.Tensor] = []
+
+        flat_ts_h_list: List[torch.Tensor] = []
+        flat_ts_u_list: List[torch.Tensor] = []
+        flat_ts_ctx_list: List[torch.Tensor] = []
+        flat_ts_uprev_list: List[torch.Tensor] = []
+        flat_ts_sidx_list: List[torch.Tensor] = []
+        flat_ts_tgt_list: List[torch.Tensor] = []
+
+        micro_z1_steps: List[torch.Tensor] = []
+        micro_cond_steps: List[torch.Tensor] = []
+        micro_uprev_steps: List[torch.Tensor] = []
+        micro_umacro_steps: List[torch.Tensor] = []
+        micro_mu_steps: List[torch.Tensor] = []
+        micro_sig_steps: List[torch.Tensor] = []
+
+        bs_hmicro_steps: List[torch.Tensor] = []
+        bs_fuel_steps: List[torch.Tensor] = []
+        bs_target_steps: List[torch.Tensor] = []
+
+        use_selector = (
+            knowledge_pool is not None
+            and beat_target_ids is not None
+            and beat_target_mask is not None
+        )
+        sel_zm_steps: List[torch.Tensor] = []
+        sel_zc_steps: List[torch.Tensor] = []
+        sel_tids_steps: List[torch.Tensor] = []
+        sel_tmask_steps: List[torch.Tensor] = []
+
+        cav_prob = float(scheduled_cavity_rollout_prob)
+        macro_flat_cursor = 0
+        micro_flat_cursor = 0
+        t_mic = 0
+
+        for t_mac, s in enumerate(s_active_steps):
+            n_s = macro_active_counts[t_mac]
             active_s = s_val[:, s]
-            if not bool(active_s.any()):
-                continue
+            idx_s = macro_b_dev[macro_flat_cursor : macro_flat_cursor + n_s]
+            macro_flat_cursor += n_s
 
             h_macro_s, macro_cond_s, next_macro_states = self.step_macro(
                 h_ctx, u_ctx, u_prev_macro, u_last_micro, s, macro_states
@@ -2564,70 +3159,72 @@ class DualRateMambaPlannerV5(nn.Module):
             z_macro_wht_s = z_macro_wht_all[:, s, :]
 
             if not self.flat_single_rate:
-                idx_s = torch.nonzero(active_s, as_tuple=False).squeeze(-1)
-                prev_m_sub = u_prev_macro[idx_s] if s > 0 else None
-                mf_loss, _ = self.macro_flow_head.compute_loss(
-                    z_macro_wht_s[idx_s],
-                    macro_cond_s[idx_s],
-                    self.whitener,
-                    u_prev=prev_m_sub,
-                    u_macro=u_ctx[idx_s],
+                # Single deduplicated macro prior call reused across NCE, cavity rollout & flow loss
+                mu_macro_all, sig_macro_all = self.macro_flow_head.predict_prior(
+                    macro_cond_s,
+                    u_prev=(u_prev_macro if s > 0 else None),
+                    u_macro=u_ctx,
                 )
-                macro_flow_losses.append(mf_loss)
+                macro_z1_steps.append(z_macro_wht_s)
+                macro_cond_steps.append(macro_cond_s)
+                macro_uprev_steps.append(u_prev_macro if s > 0 else zeros_u_batch)
+                macro_umacro_steps.append(u_ctx)
+                macro_mu_steps.append(mu_macro_all)
+                macro_sig_steps.append(sig_macro_all)
 
-                mu_macro_pred, _ = self.macro_flow_head.predict_prior(
-                    macro_cond_s[idx_s], u_prev=prev_m_sub, u_macro=u_ctx[idx_s]
-                )
-                if macro_hist_u and idx_s.numel() >= 2:
-                    mh_u = torch.stack(macro_hist_u, dim=1)[idx_s]
-                    mh_v = torch.stack(macro_hist_v, dim=1)[idx_s]
-                    macro_nce_losses.append(
-                        self.anti_stag_nce(
-                            mu_macro_pred, u_macro_gt_s[idx_s], u_hist=mh_u, hist_mask=mh_v, u_prev=prev_m_sub
+                if n_s >= 2:
+                    prev_m_sub = u_prev_macro[idx_s] if s > 0 else None
+                    if t_mac > 0 and u_macro_gt_steps is not None and v_macro_gt_steps is not None:
+                        mh_u = u_macro_gt_steps[idx_s, :t_mac, :]
+                        mh_v = v_macro_gt_steps[idx_s, :t_mac]
+                        macro_nce_losses.append(
+                            self.anti_stag_nce(
+                                mu_macro_all[idx_s],
+                                u_macro_gt_s[idx_s],
+                                u_hist=mh_u,
+                                hist_mask=mh_v,
+                                u_prev=prev_m_sub,
+                            )
                         )
-                    )
-                elif idx_s.numel() >= 2:
-                    macro_nce_losses.append(self.anti_stag_nce(mu_macro_pred, u_macro_gt_s[idx_s]))
+                    else:
+                        macro_nce_losses.append(
+                            self.anti_stag_nce(mu_macro_all[idx_s], u_macro_gt_s[idx_s])
+                        )
 
                 # Optional scheduled cavity perturbation on macro compass seen by micro stream
-                if float(scheduled_cavity_rollout_prob) > 0.0:
+                if cav_prob > 0.0:
                     use_pred_m = (
-                        torch.rand((bsz, 1), device=device) < float(scheduled_cavity_rollout_prob)
+                        torch.rand((bsz, 1), device=device) < cav_prob
                     ) & active_s.unsqueeze(-1)
-                    mu_full, _ = self.macro_flow_head.predict_prior(
-                        macro_cond_s, u_prev=(u_prev_macro if s > 0 else None), u_macro=u_ctx
-                    )
                     u_macro_for_micro = torch.where(
                         use_pred_m,
-                        _spherical_cavity_jitter_unit(mu_full.detach()),
+                        _spherical_cavity_jitter_unit(mu_macro_all.detach()),
                         u_macro_gt_s,
                     )
                 else:
                     u_macro_for_micro = u_macro_gt_s
 
-                ts_logits = self.predict_turn_stop_logit(
-                    h_macro_s[idx_s], u_macro_for_micro[idx_s], u_ctx[idx_s], u_prev_macro[idx_s], s
-                )
-                ts_targets = ((sent_counts[idx_s] == (s + 1)) & turn_ends_b[idx_s]).float()
-                turn_stop_logits_list.append(ts_logits)
-                turn_stop_targets_list.append(ts_targets)
+                ts_h_steps.append(h_macro_s)
+                ts_um_steps.append(u_macro_for_micro)
+                ts_uprev_steps.append(u_prev_macro)
+                ts_target_steps.append(((sent_counts == (s + 1)) & turn_ends_b).float())
             else:
                 u_macro_for_micro = torch.zeros_like(u_macro_gt_s)
-                idx_s = torch.nonzero(active_s, as_tuple=False).squeeze(-1)
-
-            macro_hist_u.append(u_macro_gt_s)
-            macro_hist_v.append(active_s)
 
             u_cum_sum = torch.zeros((bsz, self.d_z), device=device, dtype=torch.float32)
 
             for k in range(m_max):
-                active_b = b_val[:, s, k]
-                if not bool(active_b.any()):
+                n_b = b_step_counts_cpu[s][k]
+                if n_b == 0:
                     continue
+
+                active_b = b_val[:, s, k]
+                idx_b = micro_b_dev[micro_flat_cursor : micro_flat_cursor + n_b]
+                micro_flat_cursor += n_b
 
                 b_idx_tensor = torch.full(
                     (bsz,),
-                    global_beat_step if self.flat_single_rate else k,
+                    t_mic if self.flat_single_rate else k,
                     device=device,
                     dtype=torch.long,
                 )
@@ -2644,48 +3241,49 @@ class DualRateMambaPlannerV5(nn.Module):
                     for ns, os_t in zip(next_micro_states, micro_states)
                 ]
 
-                idx_b = torch.nonzero(active_b, as_tuple=False).squeeze(-1)
                 u_gt_sk = u_beat_gt_all[:, s, k, :]
                 z_wht_sk = z_beat_wht_all[:, s, k, :]
-                prev_b_sub = (
-                    u_prev_beat_global[idx_b]
-                    if (s > 0 or k > 0)
-                    else None
-                )
-                macro_sub = None if self.flat_single_rate else u_macro_for_micro[idx_b]
+                has_prev_beat = (s > 0) or (k > 0)
 
-                bf_loss, _ = self.micro_flow_head.compute_loss(
-                    z_wht_sk[idx_b],
-                    micro_cond_sk[idx_b],
-                    self.whitener,
-                    u_prev=prev_b_sub,
-                    u_macro=macro_sub,
+                # Single deduplicated micro prior call reused across NCE, cavity rollout & flow loss
+                mu_micro_all, sig_micro_all = self.micro_flow_head.predict_prior(
+                    micro_cond_sk,
+                    u_prev=(u_prev_beat_global if has_prev_beat else None),
+                    u_macro=(None if self.flat_single_rate else u_macro_for_micro),
                 )
-                micro_flow_losses.append(bf_loss)
+                micro_z1_steps.append(z_wht_sk)
+                micro_cond_steps.append(micro_cond_sk)
+                micro_uprev_steps.append(
+                    u_prev_beat_global if has_prev_beat else zeros_u_batch
+                )
+                if not self.flat_single_rate:
+                    micro_umacro_steps.append(u_macro_for_micro)
+                micro_mu_steps.append(mu_micro_all)
+                micro_sig_steps.append(sig_micro_all)
 
-                mu_micro_pred, _ = self.micro_flow_head.predict_prior(
-                    micro_cond_sk[idx_b], u_prev=prev_b_sub, u_macro=macro_sub
-                )
-                if micro_hist_u and idx_b.numel() >= 2:
-                    bh_u = torch.stack(micro_hist_u, dim=1)[idx_b]
-                    bh_v = torch.stack(micro_hist_v, dim=1)[idx_b]
-                    micro_nce_losses.append(
-                        self.anti_stag_nce(
-                            mu_micro_pred, u_gt_sk[idx_b], u_hist=bh_u, hist_mask=bh_v, u_prev=prev_b_sub
+                if n_b >= 2:
+                    prev_b_sub = u_prev_beat_global[idx_b] if has_prev_beat else None
+                    if t_mic > 0 and u_micro_gt_steps is not None and v_micro_gt_steps is not None:
+                        bh_u = u_micro_gt_steps[idx_b, :t_mic, :]
+                        bh_v = v_micro_gt_steps[idx_b, :t_mic]
+                        micro_nce_losses.append(
+                            self.anti_stag_nce(
+                                mu_micro_all[idx_b],
+                                u_gt_sk[idx_b],
+                                u_hist=bh_u,
+                                hist_mask=bh_v,
+                                u_prev=prev_b_sub,
+                            )
                         )
-                    )
-                elif idx_b.numel() >= 2:
-                    micro_nce_losses.append(self.anti_stag_nce(mu_micro_pred, u_gt_sk[idx_b]))
+                    else:
+                        micro_nce_losses.append(
+                            self.anti_stag_nce(mu_micro_all[idx_b], u_gt_sk[idx_b])
+                        )
 
                 # Decide feedback vector (teacher-forced vs scheduled cavity on-policy)
-                if float(scheduled_cavity_rollout_prob) > 0.0:
-                    mu_micro_all, _ = self.micro_flow_head.predict_prior(
-                        micro_cond_sk,
-                        u_prev=(u_prev_beat_global if (s > 0 or k > 0) else None),
-                        u_macro=(None if self.flat_single_rate else u_macro_for_micro),
-                    )
+                if cav_prob > 0.0:
                     use_cav = (
-                        torch.rand((bsz, 1), device=device) < float(scheduled_cavity_rollout_prob)
+                        torch.rand((bsz, 1), device=device) < cav_prob
                     ) & active_b.unsqueeze(-1)
                     u_feedback = torch.where(
                         use_cav,
@@ -2705,92 +3303,142 @@ class DualRateMambaPlannerV5(nn.Module):
                     u_prev=u_prev_beat_global,
                     beat_idx=torch.full((bsz,), k, device=device, dtype=torch.long),
                 )
-                bs_logits = self.predict_beat_stop_logit(h_micro_sk[idx_b], fuel[idx_b])
-                is_last_beat = beat_counts[idx_b, s] == (k + 1)
-                beat_stop_logits_list.append(bs_logits)
-                beat_stop_targets_list.append(is_last_beat.float())
+                bs_hmicro_steps.append(h_micro_sk)
+                bs_fuel_steps.append(fuel)
+                bs_target_steps.append((beat_counts[:, s] == (k + 1)).float())
 
                 if self.flat_single_rate:
-                    # Evaluate turn-stop head from flat micro state at sentence-end beats
-                    e_mask = is_last_beat
-                    if bool(e_mask.any()):
-                        idx_e = idx_b[e_mask]
-                        ts_flat = self.predict_turn_stop_logit(
-                            h_micro_sk[idx_e],
-                            u_feedback[idx_e],
-                            u_ctx[idx_e],
-                            u_prev_beat_global[idx_e],
-                            s,
+                    end_mask_cpu = b_val_cpu[:, s, k] & (beat_counts_cpu[:, s] == (k + 1))
+                    if bool(end_mask_cpu.any()):
+                        idx_e = torch.nonzero(end_mask_cpu, as_tuple=False).squeeze(-1).to(
+                            device=device, non_blocking=True
                         )
-                        turn_stop_logits_list.append(ts_flat)
-                        turn_stop_targets_list.append(
+                        flat_ts_h_list.append(h_micro_sk[idx_e])
+                        flat_ts_u_list.append(u_feedback[idx_e])
+                        flat_ts_ctx_list.append(u_ctx[idx_e])
+                        flat_ts_uprev_list.append(u_prev_beat_global[idx_e])
+                        flat_ts_sidx_list.append(
+                            torch.full((idx_e.numel(),), s, device=device, dtype=torch.long)
+                        )
+                        flat_ts_tgt_list.append(
                             ((sent_counts[idx_e] == (s + 1)) & turn_ends_b[idx_e]).float()
                         )
 
-                if (
-                    knowledge_pool is not None
-                    and beat_target_ids is not None
-                    and beat_target_mask is not None
-                ):
-                    sub_pool = FrozenKnowledgePool(
-                        span_z_wht=knowledge_pool.span_z_wht[idx_b],
-                        span_valid=knowledge_pool.span_valid[idx_b],
-                        span_tokens=knowledge_pool.span_tokens[idx_b],
-                        span_ids=knowledge_pool.span_ids[idx_b],
-                        span_tok_mask=knowledge_pool.span_tok_mask[idx_b],
-                        span_content_hashes=tuple(
-                            knowledge_pool.span_content_hashes[int(i.item())] for i in idx_b
-                        ),
-                        source_tag=knowledge_pool.source_tag,
-                    )
-                    z_m_sel = (
-                        z_wht_sk[idx_b]
+                if use_selector and beat_target_ids is not None and beat_target_mask is not None:
+                    z_m_sel_full = (
+                        z_wht_sk
                         if self.flat_single_rate
-                        else self.whitener.unit_to_wht_shell(u_macro_for_micro[idx_b])
+                        else self.whitener.unit_to_wht_shell(u_macro_for_micro)
                     )
-                    selector_losses.append(
-                        self.knowledge_selector.compute_alignment_loss(
-                            z_m_sel,
-                            z_wht_sk[idx_b],
-                            sub_pool,
-                            beat_target_ids[idx_b, s, k],
-                            beat_target_mask[idx_b, s, k],
-                            vocab_size=vocab_size,
-                        )
-                    )
+                    sel_zm_steps.append(z_m_sel_full)
+                    sel_zc_steps.append(z_wht_sk)
+                    sel_tids_steps.append(beat_target_ids[:, s, k])
+                    sel_tmask_steps.append(beat_target_mask[:, s, k])
 
                 u_cum_sum = u_new_cum
-                u_prev_beat_global = torch.where(active_b.unsqueeze(-1), u_feedback, u_prev_beat_global)
+                u_prev_beat_global = torch.where(
+                    active_b.unsqueeze(-1), u_feedback, u_prev_beat_global
+                )
                 u_last_micro = torch.where(active_b.unsqueeze(-1), u_feedback, u_last_micro)
-                micro_hist_u.append(u_gt_sk)
-                micro_hist_v.append(active_b)
-                global_beat_step += 1
+                t_mic += 1
 
             u_prev_macro = torch.where(active_s.unsqueeze(-1), u_macro_for_micro, u_prev_macro)
 
         zero = torch.zeros((), device=device, dtype=torch.float32)
-        loss_macro_flow = torch.stack(macro_flow_losses).mean() if macro_flow_losses else zero
+
+        if (not self.flat_single_rate) and t_macro > 0:
+            loss_macro_flow, _ = self.macro_flow_head.compute_loss_batched(
+                z1_wht_steps=torch.stack(macro_z1_steps, dim=0),
+                cond_steps=torch.stack(macro_cond_steps, dim=0),
+                whitener=self.whitener,
+                active_mask=macro_mask_dev,
+                u_prev_steps=torch.stack(macro_uprev_steps, dim=0),
+                u_macro_steps=torch.stack(macro_umacro_steps, dim=0),
+                mu_u_steps=torch.stack(macro_mu_steps, dim=0),
+                sigma_128_steps=torch.stack(macro_sig_steps, dim=0),
+                step_idx=macro_t_dev,
+                batch_idx=macro_b_dev,
+                step_counts=macro_active_counts,
+                return_metrics=False,
+            )
+        else:
+            loss_macro_flow = zero
+
         loss_macro_nce = torch.stack(macro_nce_losses).mean() if macro_nce_losses else zero
-        loss_micro_flow = torch.stack(micro_flow_losses).mean() if micro_flow_losses else zero
+
+        if t_micro > 0:
+            loss_micro_flow, _ = self.micro_flow_head.compute_loss_batched(
+                z1_wht_steps=torch.stack(micro_z1_steps, dim=0),
+                cond_steps=torch.stack(micro_cond_steps, dim=0),
+                whitener=self.whitener,
+                active_mask=micro_mask_dev,
+                u_prev_steps=torch.stack(micro_uprev_steps, dim=0),
+                u_macro_steps=(
+                    None if self.flat_single_rate else torch.stack(micro_umacro_steps, dim=0)
+                ),
+                mu_u_steps=torch.stack(micro_mu_steps, dim=0),
+                sigma_128_steps=torch.stack(micro_sig_steps, dim=0),
+                step_idx=micro_t_dev,
+                batch_idx=micro_b_dev,
+                step_counts=micro_active_counts,
+                return_metrics=False,
+            )
+        else:
+            loss_micro_flow = zero
+
         loss_micro_nce = torch.stack(micro_nce_losses).mean() if micro_nce_losses else zero
 
-        loss_beat_stop = (
-            _balanced_bce_with_logits(
-                torch.cat(beat_stop_logits_list, dim=0),
-                torch.cat(beat_stop_targets_list, dim=0),
+        if t_micro > 0:
+            bs_h_all = torch.stack(bs_hmicro_steps, dim=0)[micro_t_dev, micro_b_dev]
+            bs_fuel_all = torch.stack(bs_fuel_steps, dim=0)[micro_t_dev, micro_b_dev]
+            bs_tgts_all = torch.stack(bs_target_steps, dim=0)[micro_t_dev, micro_b_dev]
+            bs_logits_all = self.predict_beat_stop_logit(bs_h_all, bs_fuel_all)
+            loss_beat_stop = _balanced_bce_with_logits(bs_logits_all, bs_tgts_all)
+        else:
+            loss_beat_stop = zero
+
+        if (not self.flat_single_rate) and t_macro > 0:
+            s_active_dev = torch.tensor(s_active_steps, device=device, dtype=torch.long)
+            ts_h_all = torch.stack(ts_h_steps, dim=0)[macro_t_dev, macro_b_dev]
+            ts_um_all = torch.stack(ts_um_steps, dim=0)[macro_t_dev, macro_b_dev]
+            ts_uprev_all = torch.stack(ts_uprev_steps, dim=0)[macro_t_dev, macro_b_dev]
+            ts_ctx_all = u_ctx[macro_b_dev]
+            ts_sidx_all = s_active_dev[macro_t_dev]
+            ts_all_targets = torch.stack(ts_target_steps, dim=0)[macro_t_dev, macro_b_dev]
+            ts_all_logits = self.predict_turn_stop_logit(
+                ts_h_all, ts_um_all, ts_ctx_all, ts_uprev_all, ts_sidx_all
             )
-            if beat_stop_logits_list
-            else zero
-        )
-        if turn_stop_logits_list:
-            ts_all_logits = torch.cat(turn_stop_logits_list, dim=0)
-            ts_all_targets = torch.cat(turn_stop_targets_list, dim=0)
+            loss_turn_stop = _balanced_bce_with_logits(ts_all_logits, ts_all_targets)
+            ts_pos_targets = float(ts_all_targets.detach().sum().item())
+        elif self.flat_single_rate and flat_ts_h_list:
+            ts_all_logits = self.predict_turn_stop_logit(
+                torch.cat(flat_ts_h_list, dim=0),
+                torch.cat(flat_ts_u_list, dim=0),
+                torch.cat(flat_ts_ctx_list, dim=0),
+                torch.cat(flat_ts_uprev_list, dim=0),
+                torch.cat(flat_ts_sidx_list, dim=0),
+            )
+            ts_all_targets = torch.cat(flat_ts_tgt_list, dim=0)
             loss_turn_stop = _balanced_bce_with_logits(ts_all_logits, ts_all_targets)
             ts_pos_targets = float(ts_all_targets.detach().sum().item())
         else:
             loss_turn_stop = zero
             ts_pos_targets = 0.0
-        loss_selector = torch.stack(selector_losses).mean() if selector_losses else zero
+
+        if use_selector and knowledge_pool is not None and t_micro > 0:
+            loss_selector = self.knowledge_selector.compute_alignment_loss_batched(
+                z_macro_wht_steps=torch.stack(sel_zm_steps, dim=0),
+                z_chunk_wht_steps=torch.stack(sel_zc_steps, dim=0),
+                pool=knowledge_pool,
+                target_ids_steps=torch.stack(sel_tids_steps, dim=0),
+                target_valid_mask_steps=torch.stack(sel_tmask_steps, dim=0),
+                active_mask=micro_mask_dev,
+                vocab_size=vocab_size,
+                step_idx=micro_t_dev,
+                batch_idx=micro_b_dev,
+            )
+        else:
+            loss_selector = zero
 
         total = (
             1.0 * loss_micro_flow

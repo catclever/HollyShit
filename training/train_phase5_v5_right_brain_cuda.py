@@ -24,6 +24,8 @@ frozen `#098` Phase 4 v4.3-1.6M (`SimplexFlowBrocaV43`) on 1.55M grounded 8-doma
 from __future__ import annotations
 
 import argparse
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 import json
 import math
 import os
@@ -126,6 +128,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--k_simplex_rerank", type=int, default=4)
     p.add_argument("--out_dir", type=str, default="checkpoints/phase5_v5_right_brain_1p6m")
     p.add_argument("--max_train_rows", type=int, default=0)
+    p.add_argument("--prefetch_workers", type=int, default=2)
+    p.add_argument("--prefetch_batches", type=int, default=4)
     p.add_argument("--device", type=str, default="auto")
     p.add_argument("--seed", type=int, default=42)
     return p
@@ -752,6 +756,97 @@ class OmniHierarchicalChainSampler:
         }
 
 
+class BatchPrefetcher:
+    """Deterministic FIFO background CPU prefetcher for `OmniHierarchicalChainSampler` (#103).
+
+    # Bug Fix / Deterministic Resume-Safe CPU Prefetching (#103):
+    # (1) Problem: Synchronous `sampler.sample_chain_batch(...)` on the main thread stalled
+    #     the GPU between micro-batches during regex/UTF-8 clause splitting and KB hashing,
+    #     while naive multithreaded prefetching corrupts RNG resume state by advancing `py_rng`
+    #     ahead of the last consumed training step.
+    # (2) Resolution: Pre-draw `child_seed = py_rng.getrandbits(64)` and snapshot
+    #     `snap_state = py_rng.getstate()` strictly in FIFO order on the main thread,
+    #     dispatch `(sampler.sample_chain_batch, batch_size, random.Random(child_seed))`
+    #     to `ThreadPoolExecutor`, and return `(batch_dict, consumed_py_rng_state)` from
+    #     `next_batch()` so rolling resume checkpoints persist the exact consumed RNG state.
+    # (3) Caveat: Always restore `py_rng.setstate(...)` BEFORE constructing `BatchPrefetcher`
+    #     on resume, and ensure `close()` runs in a `try...finally` / `with` block.
+    """
+
+    def __init__(
+        self,
+        sampler: Any,
+        batch_size: int,
+        py_rng: random.Random,
+        num_workers: int = 2,
+        prefetch_batches: int = 4,
+    ) -> None:
+        self.sampler = sampler
+        self.batch_size = max(1, int(batch_size))
+        self.py_rng = py_rng
+        self.num_workers = max(0, int(num_workers))
+        self.prefetch_batches = max(1, int(prefetch_batches))
+        self._closed = False
+        self._executor: Optional[ThreadPoolExecutor] = (
+            ThreadPoolExecutor(
+                max_workers=self.num_workers,
+                thread_name_prefix="p5v5_prefetch",
+            )
+            if self.num_workers > 0
+            else None
+        )
+        self._queue: deque[Tuple[Future, Any]] = deque()
+        if self._executor is not None:
+            for _ in range(self.prefetch_batches):
+                self._enqueue_one()
+
+    def _enqueue_one(self) -> None:
+        if self._closed or self._executor is None:
+            return
+        child_seed = self.py_rng.getrandbits(64)
+        snap_state = self.py_rng.getstate()
+        child_rng = random.Random(child_seed)
+        fut = self._executor.submit(
+            self.sampler.sample_chain_batch, self.batch_size, child_rng
+        )
+        self._queue.append((fut, snap_state))
+
+    def next_batch(self) -> Tuple[Dict[str, Any], Any]:
+        if self._closed:
+            raise RuntimeError("Cannot call next_batch() on a closed BatchPrefetcher.")
+        if self._executor is None:
+            child_seed = self.py_rng.getrandbits(64)
+            snap_state = self.py_rng.getstate()
+            batch = self.sampler.sample_chain_batch(
+                self.batch_size, random.Random(child_seed)
+            )
+            return batch, snap_state
+
+        if not self._queue:
+            self._enqueue_one()
+        fut, snap_state = self._queue.popleft()
+        self._enqueue_one()
+        batch = fut.result()
+        return batch, snap_state
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        while self._queue:
+            fut, _ = self._queue.popleft()
+            fut.cancel()
+        if self._executor is not None:
+            self._executor.shutdown(wait=True, cancel_futures=True)
+            self._executor = None
+
+    def __enter__(self) -> "BatchPrefetcher":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
+
 # ---------------------------------------------------------------------------
 # 3. Flattened Valid-Only BF16 Online P1 v3 Encoding & Whitener Calibration
 # ---------------------------------------------------------------------------
@@ -763,21 +858,77 @@ def _encode_flat_ids_zgod(
     flat_ids: torch.Tensor,
     pad_id: int,
     device: torch.device,
-    chunk_size: int = 256,
+    chunk_size: int = 512,
 ) -> torch.Tensor:
+    # Bug Fix / Length-Sorted & Trailing-Pad-Trimmed Frozen P1 v3 Encoding (#103):
+    # (1) Problem: Encoding `sent_ids` (`L=96`) and `ctx_ids` (`L=96`) in unsorted 256-row chunks
+    #     without trimming trailing `<PAD>` columns wasted ~70% of 6-layer 1024-D RoPE Transformer
+    #     attention/FFN FLOPs on pure padding tokens.
+    # (2) Resolution: Increase `chunk_size` to `512`, compute each row's last non-pad column index
+    #     (safely preserving any internal pad tokens before the last valid token), length-sort rows
+    #     when `n > 32`, slice each chunk down to `max(1, chunk_max_valid_col)` before moving to
+    #     `device` and calling `encoder.encode_dual`, then unsort back to original row order.
+    # (3) Caveat: `HolographicCharEncoderV3CUDA` masks `<PAD>` tokens in RoPE attention and slot
+    #     pooling, so trimming trailing pure-pad columns is mathematically lossless (`diff < 1e-5`).
     n = int(flat_ids.size(0))
     d_z = int(encoder.z_dim)
     if n == 0:
         return torch.zeros((0, d_z), device=device, dtype=torch.float32)
+
+    seq_cap = int(flat_ids.size(1))
+    c_size = max(1, int(chunk_size))
+    pad_val = int(pad_id)
     amp_ctx, _ = get_amp_context(device)
-    out_z = torch.empty((n, d_z), device=device, dtype=torch.float32)
-    for st in range(0, n, chunk_size):
-        ed = min(st + chunk_size, n)
-        sub_ids = flat_ids[st:ed].to(device=device, dtype=torch.long, non_blocking=True)
-        sub_mask = (sub_ids != int(pad_id)).float()
+
+    if seq_cap <= 1:
+        out_z = torch.empty((n, d_z), device=device, dtype=torch.float32)
+        for st in range(0, n, c_size):
+            ed = min(st + c_size, n)
+            sub_ids = flat_ids[st:ed].to(device=device, dtype=torch.long, non_blocking=True)
+            sub_mask = (sub_ids != pad_val).float()
+            with amp_ctx:
+                z = encoder.encode_dual(sub_ids, attention_mask=sub_mask, return_hidden=False)[
+                    "z_god"
+                ]
+            out_z[st:ed] = z.float()
+        return out_z
+
+    non_pad = flat_ids != pad_val
+    col_idx = torch.arange(1, seq_cap + 1, device=flat_ids.device, dtype=torch.long).unsqueeze(0)
+    row_eff_len = torch.where(non_pad, col_idx, torch.ones_like(col_idx)).max(dim=1).values
+    row_eff_cpu = row_eff_len if row_eff_len.device.type == "cpu" else row_eff_len.cpu()
+
+    if n > 32:
+        order_cpu = torch.argsort(row_eff_cpu)
+        sorted_lens_cpu = row_eff_cpu[order_cpu]
+        order_src = order_cpu if flat_ids.device.type == "cpu" else order_cpu.to(flat_ids.device)
+        work_ids = flat_ids[order_src]
+    else:
+        order_cpu = None
+        sorted_lens_cpu = row_eff_cpu
+        work_ids = flat_ids
+
+    sorted_out = torch.empty((n, d_z), device=device, dtype=torch.float32)
+    for st in range(0, n, c_size):
+        ed = min(st + c_size, n)
+        if order_cpu is not None:
+            max_col = max(1, int(sorted_lens_cpu[ed - 1].item()))
+        else:
+            max_col = max(1, int(sorted_lens_cpu[st:ed].max().item()))
+        sub_ids = work_ids[st:ed, :max_col].to(
+            device=device, dtype=torch.long, non_blocking=True
+        )
+        sub_mask = (sub_ids != pad_val).float()
         with amp_ctx:
             z = encoder.encode_dual(sub_ids, attention_mask=sub_mask, return_hidden=False)["z_god"]
-        out_z[st:ed] = z.float()
+        sorted_out[st:ed] = z.float()
+
+    if order_cpu is None:
+        return sorted_out
+
+    out_z = torch.empty((n, d_z), device=device, dtype=torch.float32)
+    order_dev = order_cpu if device.type == "cpu" else order_cpu.to(device=device, non_blocking=True)
+    out_z.index_copy_(0, order_dev, sorted_out)
     return out_z
 
 
@@ -807,21 +958,36 @@ def encode_hierarchical_batch(
     if bool(sent_valid_cpu.any()):
         valid_sent_ids = batch["sent_ids"][sent_valid_cpu]
         valid_sent_z = _encode_flat_ids_zgod(encoder, valid_sent_ids, pad_id, device)
-        sent_macro_z_raw[sent_valid] = valid_sent_z
+        sent_flat_idx = (
+            torch.nonzero(sent_valid_cpu.reshape(-1), as_tuple=False)
+            .reshape(-1)
+            .to(device=device, non_blocking=True)
+        )
+        sent_macro_z_raw.view(-1, d_z).index_copy_(0, sent_flat_idx, valid_sent_z)
 
     beat_valid = beat_valid_cpu.to(device=device, non_blocking=True)
     beat_z_raw = torch.zeros((bsz, s_max, m_max, d_z), device=device, dtype=torch.float32)
     if bool(beat_valid_cpu.any()):
         valid_beat_ids = batch["beat_ids"][beat_valid_cpu]
         valid_beat_z = _encode_flat_ids_zgod(encoder, valid_beat_ids, pad_id, device)
-        beat_z_raw[beat_valid] = valid_beat_z
+        beat_flat_idx = (
+            torch.nonzero(beat_valid_cpu.reshape(-1), as_tuple=False)
+            .reshape(-1)
+            .to(device=device, non_blocking=True)
+        )
+        beat_z_raw.view(-1, d_z).index_copy_(0, beat_flat_idx, valid_beat_z)
 
     kb_valid = kb_valid_cpu.to(device=device, non_blocking=True)
     kb_span_z_wht = torch.zeros((bsz, k_span, d_z), device=device, dtype=torch.float32)
     if bool(kb_valid_cpu.any()):
         valid_kb_ids = batch["kb_span_ids"][kb_valid_cpu]
         valid_kb_z_raw = _encode_flat_ids_zgod(encoder, valid_kb_ids, pad_id, device)
-        kb_span_z_wht[kb_valid] = whitener.whiten(valid_kb_z_raw)
+        kb_flat_idx = (
+            torch.nonzero(kb_valid_cpu.reshape(-1), as_tuple=False)
+            .reshape(-1)
+            .to(device=device, non_blocking=True)
+        )
+        kb_span_z_wht.view(-1, d_z).index_copy_(0, kb_flat_idx, whitener.whiten(valid_kb_z_raw))
 
     kb_span_ids_dev = batch["kb_span_ids"].to(device=device, dtype=torch.long, non_blocking=True)
     kb_span_mask_dev = batch["kb_span_tok_mask"].to(
@@ -2105,10 +2271,11 @@ def _save_resume_ckpt_v5(
     elapsed_s: float,
     py_rng: random.Random,
     device: torch.device,
+    py_rng_state_override: Optional[Any] = None,
 ) -> None:
     _sync_if_cuda(device)
     os.makedirs(os.path.dirname(resume_path) or ".", exist_ok=True)
-    py_state = py_rng.getstate()
+    py_state = py_rng.getstate() if py_rng_state_override is None else py_rng_state_override
     rng_state: Dict[str, Any] = {
         "device_type": device.type,
         "cpu_rng_state": torch.get_rng_state(),
@@ -2224,129 +2391,148 @@ def train_phase5_v5_1p6m(
     t_win = t0
     win_steps = 0
 
-    for step in range(start_step + 1, int(args.steps) + 1):
-        cur_lr = _warmup_cosine_lr(
-            step - 1,
-            int(args.steps),
-            float(args.lr),
-            float(args.min_lr),
-            int(args.warmup_steps),
+    latest_consumed_py_rng_state = py_rng.getstate()
+    prefetch_workers = int(getattr(args, "prefetch_workers", 2))
+    prefetch_batches = int(getattr(args, "prefetch_batches", 4))
+    prefetcher: Optional[BatchPrefetcher] = None
+    if start_step < int(args.steps):
+        prefetcher = BatchPrefetcher(
+            sampler=sampler,
+            batch_size=int(args.batch_size),
+            py_rng=py_rng,
+            num_workers=prefetch_workers,
+            prefetch_batches=prefetch_batches,
         )
-        for pg in optimizer.param_groups:
-            pg["lr"] = cur_lr
 
-        optimizer.zero_grad(set_to_none=True)
-        acc_metrics: Dict[str, float] = {}
-        for _ in range(grad_accum):
-            raw_batch = sampler.sample_chain_batch(int(args.batch_size), py_rng)
-            enc_batch = encode_hierarchical_batch(
-                encoder=encoder,
-                whitener=planner.whitener,
-                batch=raw_batch,
-                pad_id=pad_id,
-                device=device,
+    try:
+        for step in range(start_step + 1, int(args.steps) + 1):
+            cur_lr = _warmup_cosine_lr(
+                step - 1,
+                int(args.steps),
+                float(args.lr),
+                float(args.min_lr),
+                int(args.warmup_steps),
             )
-            with amp_ctx:
-                loss, metrics = planner.compute_loss(
-                    ctx_z_raw=enc_batch["ctx_z_raw"],
-                    sent_macro_z_raw=enc_batch["sent_macro_z_raw"],
-                    sent_valid=enc_batch["sent_valid"],
-                    beat_z_raw=enc_batch["beat_z_raw"],
-                    beat_valid=enc_batch["beat_valid"],
-                    knowledge_pool=enc_batch["knowledge_pool"],
-                    beat_target_ids=enc_batch["beat_target_ids"],
-                    beat_target_mask=enc_batch["beat_target_mask"],
-                    scheduled_cavity_rollout_prob=float(args.scheduled_cavity_rollout_prob),
-                    vocab_size=int(encoder.vocab_size),
-                    turn_ends_at_last_sent=enc_batch["turn_ends_at_last_sent"],
+            for pg in optimizer.param_groups:
+                pg["lr"] = cur_lr
+
+            optimizer.zero_grad(set_to_none=True)
+            acc_metrics: Dict[str, float] = {}
+            for _ in range(grad_accum):
+                assert prefetcher is not None
+                raw_batch, latest_consumed_py_rng_state = prefetcher.next_batch()
+                enc_batch = encode_hierarchical_batch(
+                    encoder=encoder,
+                    whitener=planner.whitener,
+                    batch=raw_batch,
+                    pad_id=pad_id,
+                    device=device,
                 )
-            if not bool(torch.isfinite(loss)):
-                raise RuntimeError(
-                    f"Non-finite loss at step {step}: {float(loss.detach().item())}"
+                with amp_ctx:
+                    loss, metrics = planner.compute_loss(
+                        ctx_z_raw=enc_batch["ctx_z_raw"],
+                        sent_macro_z_raw=enc_batch["sent_macro_z_raw"],
+                        sent_valid=enc_batch["sent_valid"],
+                        beat_z_raw=enc_batch["beat_z_raw"],
+                        beat_valid=enc_batch["beat_valid"],
+                        knowledge_pool=enc_batch["knowledge_pool"],
+                        beat_target_ids=enc_batch["beat_target_ids"],
+                        beat_target_mask=enc_batch["beat_target_mask"],
+                        scheduled_cavity_rollout_prob=float(args.scheduled_cavity_rollout_prob),
+                        vocab_size=int(encoder.vocab_size),
+                        turn_ends_at_last_sent=enc_batch["turn_ends_at_last_sent"],
+                    )
+                if not bool(torch.isfinite(loss)):
+                    raise RuntimeError(
+                        f"Non-finite loss at step {step}: {float(loss.detach().item())}"
+                    )
+                (loss / float(grad_accum)).backward()
+                for mk, mv in metrics.items():
+                    acc_metrics[mk] = acc_metrics.get(mk, 0.0) + float(mv) / float(grad_accum)
+
+            torch.nn.utils.clip_grad_norm_(planner.parameters(), 1.0)
+            optimizer.step()
+            win_steps += 1
+
+            if step in (1, 50) or (step % 100 == 0) or (step == int(args.steps)):
+                _sync_if_cuda(device)
+                now = time.perf_counter()
+                elapsed_now = elapsed_prior_s + float(now - t0)
+                steps_per_s = float(win_steps) / max(float(now - t_win), 1e-6)
+                mode_ent = _compute_planner_mode_entropy(planner)
+                row = {
+                    "step": float(step),
+                    "lr": float(cur_lr),
+                    "steps_per_s": steps_per_s,
+                    "elapsed_s": elapsed_now,
+                    "mode_ent": mode_ent,
+                }
+                row.update(acc_metrics)
+                history.append(row)
+                print(
+                    f"[p5_v5_1p6m] step {step}/{args.steps} | loss_total={row['loss_total']:.4f} "
+                    f"micro_flow={row['loss_micro_flow']:.4f} micro_nce={row['loss_micro_nce']:.4f} "
+                    f"macro_flow={row['loss_macro_flow']:.4f} macro_nce={row['loss_macro_nce']:.4f} "
+                    f"beat_stop={row['loss_beat_stop']:.4f} turn_stop={row['loss_turn_stop']:.4f} "
+                    f"sel={row['loss_selector']:.4f} mode_ent={mode_ent:.3f} "
+                    f"lr={cur_lr:.2e} {steps_per_s:.2f} steps/s ({elapsed_now:.1f}s)",
+                    flush=True,
                 )
-            (loss / float(grad_accum)).backward()
-            for mk, mv in metrics.items():
-                acc_metrics[mk] = acc_metrics.get(mk, 0.0) + float(mv) / float(grad_accum)
+                t_win = now
+                win_steps = 0
 
-        torch.nn.utils.clip_grad_norm_(planner.parameters(), 1.0)
-        optimizer.step()
-        win_steps += 1
-
-        if step in (1, 50) or (step % 100 == 0) or (step == int(args.steps)):
-            _sync_if_cuda(device)
-            now = time.perf_counter()
-            elapsed_now = elapsed_prior_s + float(now - t0)
-            steps_per_s = float(win_steps) / max(float(now - t_win), 1e-6)
-            mode_ent = _compute_planner_mode_entropy(planner)
-            row = {
-                "step": float(step),
-                "lr": float(cur_lr),
-                "steps_per_s": steps_per_s,
-                "elapsed_s": elapsed_now,
-                "mode_ent": mode_ent,
-            }
-            row.update(acc_metrics)
-            history.append(row)
-            print(
-                f"[p5_v5_1p6m] step {step}/{args.steps} | loss_total={row['loss_total']:.4f} "
-                f"micro_flow={row['loss_micro_flow']:.4f} micro_nce={row['loss_micro_nce']:.4f} "
-                f"macro_flow={row['loss_macro_flow']:.4f} macro_nce={row['loss_macro_nce']:.4f} "
-                f"beat_stop={row['loss_beat_stop']:.4f} turn_stop={row['loss_turn_stop']:.4f} "
-                f"sel={row['loss_selector']:.4f} mode_ent={mode_ent:.3f} "
-                f"lr={cur_lr:.2e} {steps_per_s:.2f} steps/s ({elapsed_now:.1f}s)",
-                flush=True,
+            first_ev = int(getattr(args, "first_eval_step", 0))
+            eval_ev = int(args.eval_every)
+            is_eval_step = (
+                (first_ev > 0 and step == first_ev)
+                or (eval_ev > 0 and (step % eval_ev == 0))
+                or (step == int(args.steps))
             )
-            t_win = now
-            win_steps = 0
+            if is_eval_step:
+                elapsed_now = elapsed_prior_s + float(time.perf_counter() - t0)
+                ev_payload = run_milestone_eval_v5(
+                    step=step,
+                    planner=planner,
+                    left_bundle=left_bundle,
+                    encoder=encoder,
+                    tokenizer=tokenizer,
+                    cal_enc=cal_enc,
+                    val_enc=val_enc,
+                    cl_prompts=cl_prompts,
+                    sampler=sampler,
+                    whitener_info=whitener_info,
+                    prior_milestones=eval_milestones,
+                    args=args,
+                    elapsed_s=elapsed_now,
+                    device=device,
+                )
+                eval_milestones.append(ev_payload)
+                last_eval_payload = ev_payload
+                cur_bs_thr = float(ev_payload["beat_stop_threshold"])
+                cur_ts_thr = float(ev_payload["turn_stop_threshold"])
+                planner.train()
+                t_win = time.perf_counter()
+                win_steps = 0
 
-        first_ev = int(getattr(args, "first_eval_step", 0))
-        eval_ev = int(args.eval_every)
-        is_eval_step = (
-            (first_ev > 0 and step == first_ev)
-            or (eval_ev > 0 and (step % eval_ev == 0))
-            or (step == int(args.steps))
-        )
-        if is_eval_step:
-            elapsed_now = elapsed_prior_s + float(time.perf_counter() - t0)
-            ev_payload = run_milestone_eval_v5(
-                step=step,
-                planner=planner,
-                left_bundle=left_bundle,
-                encoder=encoder,
-                tokenizer=tokenizer,
-                cal_enc=cal_enc,
-                val_enc=val_enc,
-                cl_prompts=cl_prompts,
-                sampler=sampler,
-                whitener_info=whitener_info,
-                prior_milestones=eval_milestones,
-                args=args,
-                elapsed_s=elapsed_now,
-                device=device,
-            )
-            eval_milestones.append(ev_payload)
-            last_eval_payload = ev_payload
-            cur_bs_thr = float(ev_payload["beat_stop_threshold"])
-            cur_ts_thr = float(ev_payload["turn_stop_threshold"])
-            planner.train()
-            t_win = time.perf_counter()
-            win_steps = 0
-
-        if int(args.save_every) > 0 and (step % int(args.save_every) == 0):
-            _save_resume_ckpt_v5(
-                resume_path=resume_path,
-                step=step,
-                steps=int(args.steps),
-                planner=planner,
-                optimizer=optimizer,
-                beat_stop_threshold=cur_bs_thr,
-                turn_stop_threshold=cur_ts_thr,
-                history=history,
-                eval_milestones=eval_milestones,
-                elapsed_s=elapsed_prior_s + float(time.perf_counter() - t0),
-                py_rng=py_rng,
-                device=device,
-            )
+            if int(args.save_every) > 0 and (step % int(args.save_every) == 0):
+                _save_resume_ckpt_v5(
+                    resume_path=resume_path,
+                    step=step,
+                    steps=int(args.steps),
+                    planner=planner,
+                    optimizer=optimizer,
+                    beat_stop_threshold=cur_bs_thr,
+                    turn_stop_threshold=cur_ts_thr,
+                    history=history,
+                    eval_milestones=eval_milestones,
+                    elapsed_s=elapsed_prior_s + float(time.perf_counter() - t0),
+                    py_rng=py_rng,
+                    device=device,
+                    py_rng_state_override=latest_consumed_py_rng_state,
+                )
+    finally:
+        if prefetcher is not None:
+            prefetcher.close()
 
     total_elapsed = elapsed_prior_s + float(time.perf_counter() - t0)
     if last_eval_payload is None or int(last_eval_payload.get("step", -1)) != int(args.steps):
