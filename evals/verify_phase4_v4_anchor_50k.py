@@ -51,36 +51,48 @@ except ModuleNotFoundError:
     )
 
 from training.core.char_tokenizer import CharTokenizer
-from evals.verify_phase4_v3_cplus_50k import (
+from evals.verify_phase4_v3_holographic_50k import load_pretrained_translator_32d
+from training.infra.bicameral_runtime_utils import (
+    ORACLE_REF_ROW,
+    SWAP_PROBE_SPECS,
+    _ASCII_ENTITY_RE,
+    _CJK_ENTITY_SEG_RE,
+    _CJK_PARTICLE_SPLIT_RE,
+    _QUOTED_ENTITY_RE,
     _cosine_lr,
     _fmt_f3,
     _fmt_pct,
-    _strip_gen_texts,
-    build_full_sentence_cache,
-    compute_whitening_stats,
-    encode_ctx_batch,
-    encode_raw_char_ids,
-    encode_texts_dual_raw,
-    pack_id_sequences,
-    slice_cache,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    SWAP_PROBE_SPECS,
+    _move_state_to_cpu,
     _select_side_by_side_examples,
+    _spherical_mix_batched,
     _spherical_mix_exact,
+    _strip_gen_texts,
     _sync_if_cuda,
     aligned_content_acc,
+    build_full_sentence_cache,
     char_bigram_f1,
     char_unigram_bag_f1,
     check_entity_order,
+    compute_context_entity_recall,
+    compute_semantic_retrieval_metrics,
+    compute_whitening_stats,
+    encode_ctx_batch,
+    encode_raw_char_ids,
+    encode_real_active_ctx,
+    encode_texts_dual_raw,
+    evaluate_v4_scorecard,
+    extract_shared_context_entities,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    load_pretrained_translator_32d,
     non_stutter_rate,
     order_retention_score,
+    pack_id_sequences,
+    pack_real_active_ctx_ids,
     resolve_device,
+    score_generated_texts_v4,
     set_seed,
+    slice_cache,
 )
 
 # Exact empirical historical reference rows (#075, #091, #092, #093, #094)
@@ -93,13 +105,6 @@ REF_ROWS: List[Tuple[str, Dict[str, Any]]] = [
     ("#094 v4_k4_anchor_clean", {"char_pred": 0.572, "char_ora": None, "short": None, "long": None, "long_bi": None, "bi_f1": None, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None}),
     ("#094 v4_k4_anchor_cavity", {"char_pred": 0.489, "char_ora": None, "short": None, "long": None, "long_bi": None, "bi_f1": None, "uni_f1": None, "order": None, "rt": "-", "sem_r1": None, "ent_rec": None, "cav85": None, "non_stut": None}),
 ]
-ORACLE_REF_ROW: Tuple[str, Dict[str, Any]] = (
-    "#091 oracle_h_tokens (Upper Bound)",
-    {"char_pred": 0.574, "char_ora": 0.746, "short": 0.677, "long": 0.342, "long_bi": 0.732, "bi_f1": 0.844, "uni_f1": 0.926, "order": 0.911, "rt": "0.962/0.948", "sem_r1": None, "ent_rec": None, "cav85": 0.778, "non_stut": None},
-)
-
-_ASCII_ENTITY_RE = re.compile(r"[A-Za-z0-9_.\-+/℃%]{2,}")
-_QUOTED_ENTITY_RE = re.compile(r"[«《「『“\"']([^«»《》「」『』“”\"'\n]{2,24})[»》」』”\"']")
 # Bug Fix: Splitting CJK entity spans only on non-CJK punctuation glued leading/trailing
 # syntactic particles (e.g. "违背了热力学第一定律" instead of "热力学第一定律"), penalizing
 # valid paraphrases that alter the verb/particle while preserving the core entity.
@@ -107,86 +112,6 @@ _QUOTED_ENTITY_RE = re.compile(r"[«《「『“\"']([^«»《》「」『』“
 # characters common inside technical nouns like "不", "为", "之", "第") before greedy matching.
 # Caveat: Entities legitimately containing "的"/"和" (e.g. "爱因斯坦的相对论") split into their
 # core nominal parts ("爱因斯坦", "相对论"), which is still desirable for entity recall.
-_CJK_ENTITY_SEG_RE = re.compile(r"[\u4e00-\u9fff]{3,}")
-_CJK_PARTICLE_SPLIT_RE = re.compile(r"[的了着过是在与和及或把被将从并且但而也都就还很请吗呢吧啊嘛]+")
-
-
-def _move_state_to_cpu(obj: Any) -> Any:
-    if isinstance(obj, torch.Tensor):
-        return obj.detach().cpu()
-    if isinstance(obj, dict):
-        return {k: _move_state_to_cpu(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_move_state_to_cpu(v) for v in obj]
-    return obj
-
-
-def pack_real_active_ctx_ids(
-    ctx_texts: Sequence[str],
-    tokenizer: Any,
-    max_active_len: int = 192,
-    head_keep: int = 112,
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Pack ONLY `orig_ctx_text` preserving head+tail entities up to `max_active_len`."""
-    pad_id = int(tokenizer.pad_token_id)
-    max_l = max(1, int(max_active_len))
-    h_keep = min(int(head_keep), max_l)
-    t_keep = max_l - h_keep
-    n = len(ctx_texts)
-    ids = torch.full((n, max_l), pad_id, dtype=torch.long)
-    lens = torch.zeros(n, dtype=torch.long)
-    for i, txt in enumerate(ctx_texts):
-        raw = tokenizer.encode(txt or "", add_special_tokens=False)
-        kept = raw if len(raw) <= max_l else (raw[:h_keep] + (raw[-t_keep:] if t_keep > 0 else []))
-        l_k = len(kept)
-        if l_k > 0:
-            ids[i, :l_k] = torch.tensor(kept, dtype=torch.long)
-        lens[i] = l_k
-    return ids, lens
-
-
-@torch.no_grad()
-def encode_real_active_ctx(
-    encoder: HolographicCharEncoderV3CUDA,
-    active_ids_or_texts: Union[torch.Tensor, Sequence[str]],
-    pad_id: int,
-    device: torch.device,
-    tokenizer: Optional[Any] = None,
-    max_active_len: int = 192,
-    head_keep: int = 112,
-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Encode strictly real `orig_ctx_text` pool via frozen Phase 1 v3 `encode_dual`."""
-    if isinstance(active_ids_or_texts, torch.Tensor):
-        ids_dev = active_ids_or_texts.to(device=device, dtype=torch.long)
-    else:
-        if tokenizer is None:
-            raise ValueError("tokenizer is required when passing raw ctx_texts")
-        packed, _ = pack_real_active_ctx_ids(
-            active_ids_or_texts, tokenizer, max_active_len=max_active_len, head_keep=head_keep
-        )
-        ids_dev = packed.to(device=device, dtype=torch.long)
-
-    bsz = ids_dev.size(0)
-    mask_b = ids_dev != int(pad_id)
-    if bsz == 0 or not bool(mask_b.any()):
-        return (
-            torch.zeros((bsz, 1, encoder.d_model), device=device, dtype=torch.float32),
-            torch.zeros((bsz, 1, encoder.d_sub), device=device, dtype=torch.float32),
-            torch.zeros((bsz, 1), device=device, dtype=torch.bool),
-        )
-    eff_len = int(torch.nonzero(mask_b.any(dim=0), as_tuple=False).max().item()) + 1
-    ids_sl, mask_sl = ids_dev[:, :eff_len], mask_b[:, :eff_len]
-    amp_ctx, _ = get_amp_context(device)
-    with amp_ctx:
-        out = encoder.encode_dual(
-            ids_sl, attention_mask=mask_sl.float(), return_hidden=True, center_subspace=True
-        )
-    m_3d = mask_sl.unsqueeze(-1)
-    a_tokens = torch.where(m_3d, out["h_tokens"].float(), torch.zeros_like(out["h_tokens"].float()))
-    a_h_sub = torch.where(m_3d, out["h_sub"].float(), torch.zeros_like(out["h_sub"].float()))
-    return a_tokens, a_h_sub, mask_sl
-
-
 def prepare_semantic_slots_batch(
     sem_slots: torch.Tensor,
     sem_valid: torch.Tensor,
@@ -280,28 +205,6 @@ def build_v4_micro_chunk_cache(
     }
 
 
-def _spherical_mix_batched(
-    vec: torch.Tensor,
-    alpha: torch.Tensor,
-    w_sub_ortho: Optional[torch.Tensor] = None,
-    generator: Optional[torch.Generator] = None,
-) -> torch.Tensor:
-    """Radius-preserving spherical mix with optional orthogonal-complement noise projection."""
-    v = vec.float()
-    norm_v = v.norm(dim=-1, keepdim=True).clamp(min=1e-8)
-    u_v = v / norm_v
-    eps = torch.randn(v.shape, device=v.device, dtype=torch.float32, generator=generator)
-    if w_sub_ortho is not None:
-        eps = project_out_char_subspace_strict(eps, w_sub_ortho)
-    eps_orth = eps - (eps * u_v).sum(dim=-1, keepdim=True) * u_v
-    u_e = F.normalize(eps_orth, p=2, dim=-1, eps=1e-8)
-    beta = torch.sqrt((1.0 - alpha * alpha).clamp(min=0.0))
-    mixed = F.normalize(alpha * u_v + beta * u_e, p=2, dim=-1, eps=1e-8) * norm_v
-    if w_sub_ortho is not None:
-        mixed = project_out_char_subspace_strict(mixed, w_sub_ortho)
-    return mixed
-
-
 def apply_v4_cavity_augmentation(
     z_chunk_raw: torch.Tensor,
     sem_slots: torch.Tensor,
@@ -335,176 +238,6 @@ def apply_v4_cavity_augmentation(
     s_out = torch.where((aug_mask.unsqueeze(1) & v_bool).unsqueeze(-1), s_mixed, s_f)
     s_out = project_out_char_subspace_strict(s_out, w_sub_ortho) * v_bool.float().unsqueeze(-1)
     return z_out, s_out, aug_mask
-
-
-def compute_semantic_retrieval_metrics(
-    hat_z: torch.Tensor,
-    gt_z: torch.Tensor,
-    stats: Optional[Dict[str, torch.Tensor]] = None,
-) -> Dict[str, float]:
-    """Axis 1: RT z_god cosine (raw/wht) + Top-1/Top-5 Retrieval Recall & MRR over N items."""
-    n = int(hat_z.size(0))
-    if n == 0:
-        return {"rt_zgod_cos_raw": 0.0, "rt_zgod_cos_wht": 0.0, "sem_r1": 0.0, "sem_r5": 0.0, "sem_mrr": 0.0}
-    hat_f = hat_z.detach().float().cpu()
-    gt_f = gt_z.detach().float().cpu()
-    hat_u = F.normalize(hat_f, p=2, dim=-1, eps=1e-8)
-    gt_u = F.normalize(gt_f, p=2, dim=-1, eps=1e-8)
-    sim = torch.matmul(hat_u, gt_u.transpose(0, 1))
-    rt_raw = float(sim.diag().mean().item())
-    if stats is not None and "g_mean" in stats and "g_std" in stats:
-        gm, gs = stats["g_mean"].float().cpu(), stats["g_std"].float().cpu()
-        rt_wht = float(F.cosine_similarity((hat_f - gm) / gs, (gt_f - gm) / gs, dim=-1, eps=1e-6).mean().item())
-    else:
-        rt_wht = rt_raw
-    order = torch.argsort(sim, dim=-1, descending=True)
-    ranks = (order == torch.arange(n).unsqueeze(1)).nonzero(as_tuple=False)[:, 1]
-    return {
-        "rt_zgod_cos_raw": rt_raw,
-        "rt_zgod_cos_wht": rt_wht,
-        "sem_r1": float((ranks < 1).float().mean().item()),
-        "sem_r5": float((ranks < 5).float().mean().item()),
-        "sem_mrr": float((1.0 / (ranks.float() + 1.0)).mean().item()),
-    }
-
-
-def extract_shared_context_entities(orig_ctx_text: str, target_text: str) -> List[str]:
-    """Extract ASCII/numeric (>=2) and quoted/CJK (>=3) entity spans shared by orig_ctx & target."""
-    if not orig_ctx_text or not target_text:
-        return []
-    found: List[str] = []
-    seen: set[str] = set()
-
-    def _add(tok: str) -> None:
-        t = tok.strip()
-        if t and t not in seen:
-            seen.add(t)
-            found.append(t)
-
-    for m in _ASCII_ENTITY_RE.finditer(target_text):
-        tok = m.group(0)
-        if any(ch.isalnum() for ch in tok) and tok in orig_ctx_text:
-            _add(tok)
-    for m in _QUOTED_ENTITY_RE.finditer(target_text):
-        tok = m.group(1).strip()
-        if len(tok) >= 2 and tok in orig_ctx_text:
-            _add(tok)
-    for m in _CJK_ENTITY_SEG_RE.finditer(target_text):
-        for seg in _CJK_PARTICLE_SPLIT_RE.split(m.group(0)):
-            i, seg_len = 0, len(seg)
-            while i <= seg_len - 3:
-                if seg[i : i + 3] in orig_ctx_text:
-                    j = i + 3
-                    while j < seg_len and seg[i : j + 1] in orig_ctx_text:
-                        j += 1
-                    _add(seg[i:j])
-                    i = j
-                else:
-                    i += 1
-    return found
-
-
-def compute_context_entity_recall(
-    gen_texts: Sequence[str],
-    target_texts: Sequence[str],
-    ctx_texts: Sequence[str],
-) -> Dict[str, Any]:
-    """Axis 3: Exact recall of shared orig_ctx/target entity spans in generated text."""
-    hits_total, ents_total = 0, 0
-    item_recalls: List[float] = []
-    for g, t, c in zip(gen_texts, target_texts, ctx_texts):
-        ents = extract_shared_context_entities(c, t)
-        if not ents:
-            continue
-        hits = sum(1 for e in ents if e in g)
-        hits_total += hits
-        ents_total += len(ents)
-        item_recalls.append(float(hits) / float(len(ents)))
-    micro = float(hits_total) / float(ents_total) if ents_total > 0 else 0.0
-    macro = float(sum(item_recalls)) / float(len(item_recalls)) if item_recalls else 0.0
-    return {
-        "entity_recall": micro,
-        "entity_recall_micro": micro,
-        "entity_recall_macro": macro,
-        "n_items_with_entities": len(item_recalls),
-        "n_entities_total": int(ents_total),
-        "n_entities_hit": int(hits_total),
-    }
-
-
-@torch.no_grad()
-def score_generated_texts_v4(
-    gen_texts: Sequence[str],
-    gt_texts: Sequence[str],
-    ctx_texts: Sequence[str],
-    gt_z_god: torch.Tensor,
-    stats: Dict[str, torch.Tensor],
-    encoder: HolographicCharEncoderV3CUDA,
-    tokenizer: Any,
-    max_target_len: int,
-    batch_size: int,
-    device: torch.device,
-) -> Dict[str, Any]:
-    """Compute complete 3-Axis Paraphrase-Aware Scorecard metrics on generated full sentences."""
-    char_accs, short_accs, long_accs, long_bis = [], [], [], []
-    bi_f1s, uni_f1s, len_maes, non_stutters = [], [], [], []
-    for g_txt, t_txt in zip(gen_texts, gt_texts):
-        g_ids = tokenizer.encode(g_txt, add_special_tokens=False)
-        t_ids = tokenizer.encode(t_txt, add_special_tokens=False)[:max_target_len]
-        acc = aligned_content_acc(g_ids, t_ids, tokenizer)
-        bi = char_bigram_f1(g_txt, t_txt)
-        char_accs.append(acc)
-        if len(t_ids) <= 32:
-            short_accs.append(acc)
-        else:
-            long_accs.append(acc)
-            long_bis.append(bi)
-        bi_f1s.append(bi)
-        uni_f1s.append(char_unigram_bag_f1(g_txt, t_txt))
-        len_maes.append(abs(len(g_ids) - len(t_ids)))
-        non_stutters.append(non_stutter_rate(g_txt))
-
-    _, _, _, hat_z = encode_texts_dual_raw(list(gen_texts), encoder, tokenizer, max_target_len, batch_size, device)
-    sem_m = compute_semantic_retrieval_metrics(hat_z, gt_z_god, stats=stats)
-    ent_m = compute_context_entity_recall(gen_texts, gt_texts, ctx_texts)
-    mean_bi = sum(bi_f1s) / max(len(bi_f1s), 1)
-    mean_uni = sum(uni_f1s) / max(len(uni_f1s), 1)
-    out: Dict[str, Any] = {
-        "n": len(gen_texts),
-        "char_acc": sum(char_accs) / max(len(char_accs), 1),
-        "short_acc": sum(short_accs) / max(len(short_accs), 1) if short_accs else 0.0,
-        "long_acc": sum(long_accs) / max(len(long_accs), 1) if long_accs else 0.0,
-        "long_bigram_f1": sum(long_bis) / max(len(long_bis), 1) if long_bis else 0.0,
-        "n_short": len(short_accs),
-        "n_long": len(long_accs),
-        "bigram_f1": mean_bi,
-        "unigram_bag_f1": mean_uni,
-        "order_retention": order_retention_score(mean_bi, mean_uni),
-        "len_mae": sum(len_maes) / max(len(len_maes), 1),
-        "non_stutter": sum(non_stutters) / max(len(non_stutters), 1),
-    }
-    out.update(sem_m)
-    out.update(ent_m)
-    return out
-
-
-def evaluate_v4_scorecard(val_pred: Dict[str, Any], role_swap: Dict[str, Any]) -> Dict[str, Any]:
-    """Evaluate 3-Axis Paraphrase-Aware Go/No-Go checklist on Unseen Val + Role-Swap."""
-    rt_ok = bool(val_pred["rt_zgod_cos_raw"] >= 0.85)
-    r1_ok = bool(val_pred["sem_r1"] >= 0.85)
-    ns98_ok = bool(val_pred["non_stutter"] >= 0.98)
-    ns99_ok = bool(val_pred["non_stutter"] >= 0.99)
-    swap_ok = bool(role_swap.get("sem_disc_acc", 0.0) >= 0.80)
-    ent_ok = bool(val_pred.get("entity_recall", 0.0) >= 0.50)
-    return {
-        "axis1_rt_zgod_ge_085": rt_ok,
-        "axis1_sem_r1_ge_85": r1_ok,
-        "axis1_role_swap_disc_ge_80": swap_ok,
-        "axis2_non_stutter_ge_98": ns98_ok,
-        "axis2_non_stutter_ge_99": ns99_ok,
-        "axis3_entity_recall_ge_50": ent_ok,
-        "all_passed": bool(rt_ok and r1_ok and ns98_ok),
-    }
 
 
 def train_v4_arm(

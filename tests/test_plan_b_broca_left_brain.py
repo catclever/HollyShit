@@ -13,8 +13,7 @@ if _REPO_ROOT not in sys.path:
 
 def _import_planb_module():
     for mod_name in (
-        "evals.verify_plan_b_broca_left_brain",
-        "evals.verify_plan_b_broca_left_brain_task_074",
+        "experiments.phase4_plan_b_and_v35.verify_plan_b_broca_left_brain",
     ):
         try:
             return importlib.import_module(mod_name)

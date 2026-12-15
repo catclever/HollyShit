@@ -42,26 +42,22 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from evals.verify_phase4_v3_cplus_50k import (
+from training.infra.bicameral_runtime_utils import (
     _fmt_f3,
     _fmt_pct,
-    encode_raw_char_ids,
-    pack_id_sequences,
-)
-from evals.verify_phase4_v3_holographic_50k import (
+    _move_state_to_cpu,
     _sync_if_cuda,
     char_bigram_f1,
+    compute_context_entity_recall,
+    encode_raw_char_ids,
+    extract_shared_context_entities,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
     non_stutter_rate,
+    pack_id_sequences,
     resolve_device,
     set_seed,
-)
-from evals.verify_phase4_v4_anchor_50k import (
-    _move_state_to_cpu,
-    compute_context_entity_recall,
-    extract_shared_context_entities,
 )
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
 from model.phase4_v43_utf8_utils import split_into_micro_chunks_by_tokens

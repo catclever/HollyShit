@@ -21,7 +21,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
@@ -33,33 +33,33 @@ from model.phase4_dual_track_bidir_v35_cuda import (
 )
 from training.core.char_tokenizer import CharTokenizer
 from evals.verify_phase4_v3_cplus_50k import (
+    build_micro_chunk_cache,
+    score_generated_texts,
+)
+from evals.verify_phase4_v3_holographic_50k import load_pretrained_translator_32d
+from training.infra.bicameral_runtime_utils import (
+    SWAP_PROBE_SPECS,
     _cosine_lr,
     _fmt_f3,
     _fmt_pct,
+    _select_side_by_side_examples,
+    _spherical_mix_exact,
     _strip_gen_texts,
+    _sync_if_cuda,
     build_full_sentence_cache,
-    build_micro_chunk_cache,
+    char_bigram_f1,
+    check_entity_order,
     compute_whitening_stats,
     encode_ctx_batch,
     encode_raw_char_ids,
     encode_texts_dual_raw,
-    pack_id_sequences,
-    score_generated_texts,
-    slice_cache,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    SWAP_PROBE_SPECS,
-    _select_side_by_side_examples,
-    _spherical_mix_exact,
-    _sync_if_cuda,
-    char_bigram_f1,
-    check_entity_order,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    load_pretrained_translator_32d,
+    pack_id_sequences,
     resolve_device,
     set_seed,
+    slice_cache,
 )
 
 # Exact empirical historical reference rows (#075, #091, #092) for headline comparison

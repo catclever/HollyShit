@@ -16,10 +16,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-try:
-    import evals.verify_phase4_v35_bidir_50k as v35_mod
-except ModuleNotFoundError:
-    import evals.verify_phase4_v35_bidir_50k_task_093 as v35_mod
+import experiments.phase4_plan_b_and_v35.verify_phase4_v35_bidir_50k as v35_mod
 
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
 from model.phase2_translator_v3_cuda import ContinuousToTextTranslator32DCUDA

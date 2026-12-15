@@ -35,23 +35,36 @@ from model.phase4_causal_broca_v3_cuda import (
 )
 from training.core.char_tokenizer import CharTokenizer
 from evals.verify_phase4_v3_holographic_50k import (
+    evaluate_translator_32d,
+    load_pretrained_translator_32d,
+)
+from training.infra.bicameral_runtime_utils import (
     SWAP_PROBE_SPECS,
+    _cosine_lr,
+    _fmt_f3,
+    _fmt_pct,
     _select_side_by_side_examples,
     _spherical_mix_exact,
+    _strip_gen_texts,
     _sync_if_cuda,
     aligned_content_acc,
+    build_full_sentence_cache,
     char_bigram_f1,
     char_unigram_bag_f1,
     check_entity_order,
-    evaluate_translator_32d,
+    compute_whitening_stats,
+    encode_ctx_batch,
+    encode_raw_char_ids,
+    encode_texts_dual_raw,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    load_pretrained_translator_32d,
     non_stutter_rate,
     order_retention_score,
+    pack_id_sequences,
     resolve_device,
     set_seed,
+    slice_cache,
 )
 
 # Reference baselines from #075 and #091 for headline comparison table
@@ -66,103 +79,6 @@ REF_ROWS: Dict[str, Dict[str, Any]] = {
 # ---------------------------------------------------------------------------
 # Exact Raw-Char Encoding & Pre-Encoded Caches (NO BOS/EOS inside h_sub)
 # ---------------------------------------------------------------------------
-
-
-def encode_raw_char_ids(
-    text: str,
-    tokenizer: Any,
-    max_len: int,
-    from_tail: bool = False,
-) -> List[int]:
-    """Encode raw character IDs without BOS/EOS, ensuring length in [1, max_len]."""
-    ids = tokenizer.encode(text or "", add_special_tokens=False)
-    if from_tail:
-        ids = ids[-max_len:] if max_len > 0 else []
-    else:
-        ids = ids[:max_len] if max_len > 0 else []
-    if not ids:
-        ids = [int(tokenizer.unk_token_id)]
-    return ids
-
-
-def pack_id_sequences(
-    seqs: Sequence[Sequence[int]],
-    max_len: int,
-    pad_id: int,
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Pack variable-length raw ID sequences into (ids [N, max_len], lens [N])."""
-    n = len(seqs)
-    ids = torch.full((n, max_len), int(pad_id), dtype=torch.long)
-    lens = torch.zeros(n, dtype=torch.long)
-    for i, seq in enumerate(seqs):
-        l = min(len(seq), max_len)
-        if l > 0:
-            ids[i, :l] = torch.tensor(seq[:l], dtype=torch.long)
-        lens[i] = max(l, 1)
-    return ids, lens
-
-
-@torch.no_grad()
-def encode_texts_dual_raw(
-    texts: Sequence[str],
-    encoder: HolographicCharEncoderV3CUDA,
-    tokenizer: Any,
-    max_len: int,
-    batch_size: int,
-    device: torch.device,
-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Batch-encode texts with raw char IDs via frozen encoder.encode_dual."""
-    pad_id = int(tokenizer.pad_token_id)
-    seqs = [encode_raw_char_ids(t, tokenizer, max_len=max_len, from_tail=False) for t in texts]
-    ids, lens = pack_id_sequences(seqs, max_len=max_len, pad_id=pad_id)
-    n = len(texts)
-    h_sub = torch.zeros((n, max_len, encoder.d_sub), dtype=torch.float16)
-    z_god = torch.zeros((n, encoder.z_dim), dtype=torch.float32)
-    amp_ctx, _ = get_amp_context(device)
-    for s in range(0, n, batch_size):
-        e = min(s + batch_size, n)
-        b_ids = ids[s:e].to(device)
-        b_mask = (b_ids != pad_id).float()
-        with amp_ctx:
-            out = encoder.encode_dual(b_ids, attention_mask=b_mask, return_hidden=False)
-        h_sub[s:e] = out["h_sub"].to(torch.float16).cpu()
-        z_god[s:e] = out["z_god"].float().cpu()
-    return ids, lens, h_sub, z_god
-
-
-@torch.no_grad()
-def build_full_sentence_cache(
-    recs: List[dict],
-    encoder: HolographicCharEncoderV3CUDA,
-    tokenizer: Any,
-    max_target_len: int,
-    max_ctx_len: int,
-    batch_size: int,
-    device: torch.device,
-) -> Dict[str, Any]:
-    """Pre-encode full-sentence targets (raw char IDs) and context IDs."""
-    pad_id = int(tokenizer.pad_token_id)
-    target_texts = [str(r.get("target_text", "")) for r in recs]
-    ctx_texts = [str(r.get("ctx_text", "")) for r in recs]
-    target_ids, target_len, target_h_sub, target_z_god = encode_texts_dual_raw(
-        target_texts, encoder, tokenizer, max_target_len, batch_size, device
-    )
-    ctx_seqs = [encode_raw_char_ids(c, tokenizer, max_len=max_ctx_len, from_tail=True) for c in ctx_texts]
-    ctx_ids, ctx_len = pack_id_sequences(ctx_seqs, max_len=max_ctx_len, pad_id=pad_id)
-    return {
-        "target_ids": target_ids,
-        "target_len": target_len,
-        "target_h_sub": target_h_sub,
-        "target_z_god": target_z_god,
-        "ctx_ids": ctx_ids,
-        "ctx_len": ctx_len,
-        "target_texts": target_texts,
-        "ctx_texts": ctx_texts,
-        "domains": [str(r.get("domain", "general")) for r in recs],
-        "categories": [str(r.get("category", "")) for r in recs],
-        "doc_ids": [str(r.get("doc_id", i)) for i, r in enumerate(recs)],
-        "recs": recs,
-    }
 
 
 @torch.no_grad()
@@ -215,60 +131,6 @@ def build_micro_chunk_cache(
         "prefix_ctx_len": prefix_ctx_len,
         "parent_z_god": full_cache["target_z_god"],
     }
-
-
-def compute_whitening_stats(
-    z_god: torch.Tensor,
-    h_sub: torch.Tensor,
-    lens: torch.Tensor,
-) -> Dict[str, torch.Tensor]:
-    """Compute train-only whitening statistics for z_god and valid h_sub slots."""
-    z_f = z_god.float()
-    g_mean = z_f.mean(dim=0)
-    g_std = z_f.std(dim=0, unbiased=False).clamp_min(1e-5)
-
-    n, seq_len, d_sub = h_sub.shape
-    pos = torch.arange(seq_len).unsqueeze(0)
-    valid = pos < lens.unsqueeze(1)
-    sum_v = torch.zeros(d_sub, dtype=torch.float64)
-    sq_v = torch.zeros(d_sub, dtype=torch.float64)
-    count = 0
-    for s in range(0, n, 2048):
-        e = min(s + 2048, n)
-        vals = h_sub[s:e][valid[s:e]].to(torch.float64)
-        if vals.numel() > 0:
-            sum_v += vals.sum(dim=0)
-            sq_v += (vals * vals).sum(dim=0)
-            count += vals.size(0)
-    denom = float(max(count, 1))
-    sub_mean = (sum_v / denom).float()
-    sub_var = (sq_v / denom - (sum_v / denom) ** 2).clamp_min(1e-10)
-    sub_std = torch.sqrt(sub_var).float().clamp_min(1e-5)
-    return {"g_mean": g_mean, "g_std": g_std, "sub_mean": sub_mean, "sub_std": sub_std}
-
-
-@torch.no_grad()
-def encode_ctx_batch(
-    encoder: HolographicCharEncoderV3CUDA,
-    ctx_ids: torch.Tensor,
-    pad_id: int,
-    device: torch.device,
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Encode padded raw context IDs into frozen encoder hidden tokens & bool mask."""
-    ids_dev = ctx_ids.to(device)
-    mask_b = ids_dev != int(pad_id)
-    amp_ctx, _ = get_amp_context(device)
-    with amp_ctx:
-        toks = encoder.encode_tokens(ids_dev, attention_mask=mask_b.float())
-    return toks.float(), mask_b
-
-
-def _cosine_lr(step: int, total_steps: int, base_lr: float) -> float:
-    warmup = min(500, max(1, total_steps // 20))
-    if step < warmup:
-        return base_lr * float(step + 1) / float(warmup)
-    prog = float(step - warmup) / float(max(1, total_steps - warmup))
-    return base_lr * (0.1 + 0.45 * (1.0 + math.cos(math.pi * min(1.0, prog))))
 
 
 def train_arm(
@@ -602,15 +464,6 @@ def evaluate_multibeat_rollout(
     return metrics
 
 
-def slice_cache(cache: Dict[str, Any], limit: int) -> Dict[str, Any]:
-    """Slice a full-sentence cache to the first `limit` items."""
-    k = min(limit, len(cache["target_texts"]))
-    return {
-        key: (val[:k] if isinstance(val, (torch.Tensor, list)) else val)
-        for key, val in cache.items()
-    }
-
-
 @torch.no_grad()
 def evaluate_role_swap(
     arm_name: str,
@@ -714,18 +567,6 @@ def evaluate_cavity_sweep(
             "non_stutter": float(r["non_stutter"]),
         })
     return rows
-
-
-def _fmt_pct(v: Optional[float]) -> str:
-    return "-" if v is None else f"{100.0 * float(v):.1f}%"
-
-
-def _fmt_f3(v: Optional[float]) -> str:
-    return "-" if v is None else f"{float(v):.3f}"
-
-
-def _strip_gen_texts(d: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: v for k, v in d.items() if k not in ("gen_texts", "prefixes_log", "spoken_chunks")}
 
 
 def render_markdown_report(

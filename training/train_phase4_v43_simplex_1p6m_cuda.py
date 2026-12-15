@@ -30,39 +30,35 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from evals.verify_phase4_v3_cplus_50k import (
+from training.infra.bicameral_runtime_utils import (
+    ORACLE_REF_ROW,
+    SWAP_PROBE_SPECS,
     _fmt_f3,
     _fmt_pct,
+    _move_state_to_cpu,
+    _select_side_by_side_examples,
+    _slice_active_ids,
+    _spherical_mix_exact,
     _strip_gen_texts,
+    _sync_if_cuda,
+    apply_pure_zgod_cavity_augmentation,
     build_full_sentence_cache,
+    check_entity_order,
     encode_ctx_batch,
     encode_raw_char_ids,
+    encode_real_active_ctx,
     encode_texts_dual_raw,
-    pack_id_sequences,
-    slice_cache,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    SWAP_PROBE_SPECS,
-    _select_side_by_side_examples,
-    _spherical_mix_exact,
-    _sync_if_cuda,
-    check_entity_order,
+    evaluate_v4_scorecard,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    resolve_device,
-    set_seed,
-)
-from evals.verify_phase4_v4_anchor_50k import (
-    ORACLE_REF_ROW,
-    _move_state_to_cpu,
-    encode_real_active_ctx,
-    evaluate_v4_scorecard,
+    pack_id_sequences,
     pack_real_active_ctx_ids,
+    resolve_device,
     score_generated_texts_v4,
+    set_seed,
+    slice_cache,
 )
-from evals.verify_phase4_v42_pure_zgod_50k import apply_pure_zgod_cavity_augmentation
-from evals.verify_phase4_v43_50k import _slice_active_ids
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
 from model.phase4_v4_anchor_flow_cuda import AnchorV4ChunkLengthPredictor
 from model.phase4_v43_simplex_flow_cuda import SimplexFlowBrocaV43

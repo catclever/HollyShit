@@ -1,0 +1,324 @@
+{
+  "device": "mps",
+  "steps": 900,
+  "d_model": 256,
+  "train_items": 1800,
+  "val_items": 240,
+  "evaluated_arms": [
+    "gated_deltanet_pure",
+    "gated_deltanet_pure_r2"
+  ],
+  "arm_param_diff_pct": null,
+  "decision": {
+    "winner": "gated_deltanet_pure_r2",
+    "scores_pp": {
+      "gated_deltanet_pure": 49.44,
+      "gated_deltanet_pure_r2": 50.56
+    },
+    "reason": "`gated_deltanet_pure_r2` leads `gated_deltanet_pure` by +1.12 pp (score=50.56 pp).",
+    "arm_a_score_pp": 49.44,
+    "arm_r2_score_pp": 50.56
+  },
+  "arms": {
+    "gated_deltanet_pure": {
+      "train": {
+        "n_params": 17141831,
+        "train_seconds": 637.21,
+        "whitener_fit": {
+          "explained_var_ratio": 0.9646071154244026,
+          "participation_ratio": 46.779053867814056,
+          "ortho_max_err": 1.3322676295501878e-15,
+          "phys_norm_mean": 32.000000036951086
+        },
+        "final_train_metrics": {
+          "loss_total": 1.4180803298950195,
+          "loss_micro_flow": 0.4610227346420288,
+          "loss_micro_nce": 0.08921574801206589,
+          "loss_think_nce": 0.31865012645721436,
+          "loss_macro_flow": 0.5956549644470215,
+          "loss_need_think": 5.463758512291861e-08,
+          "loss_think_stop": 4.2098534436263435e-07,
+          "loss_beat_stop": 8.160166908055544e-05,
+          "loss_turn_stop": 8.940694584680386e-08,
+          "loss_selector": 1.1759470701217651
+        }
+      },
+      "eval": {
+        "gate1_latent": {
+          "r1_wht": 0.85,
+          "margin_wht": 0.09183144569396973,
+          "cos_tgt_wht": 0.5604272569219272,
+          "r1_raw": 0.8333333333333334,
+          "margin_raw": 0.06797599295775096,
+          "cos_tgt_raw": 0.6675362199544906
+        },
+        "gate2_latent": {
+          "multihop_r1_wht": 0.48333333333333334,
+          "multihop_margin_wht": -0.00414380133152008,
+          "multihop_cos_tgt_wht": 0.6590216865142187,
+          "multihop_cos_tgt_raw": 0.7404482285181682,
+          "overwrite_r1_wht": 1.0,
+          "overwrite_margin_wht": 0.094386920829614,
+          "overwrite_cos_tgt_wht": 0.7208737760782242,
+          "overwrite_cos_tgt_raw": 0.7813684562842051
+        },
+        "gate3_routing": {
+          "need_think_f1": 1.0,
+          "zero_think_recall": 1.0,
+          "reasoning_recall": 1.0,
+          "mean_think_beats_zero_items": 0.0,
+          "mean_think_beats_reasoning_items": 2.672222222222222
+        },
+        "selector_latent": {
+          "selector_top1_hit_rate": 0.7916666666666666,
+          "selector_top6_recall": 0.9479166666666666,
+          "mean_sink_prob": 0.20820341228197017,
+          "a_active_target_coverage": 0.8611111111111112
+        },
+        "closed_loop": {
+          "gate1_target_entity_hit_rate": 0.0,
+          "gate1_distractor_leak_rate": 0.0,
+          "gate2a_multihop_exact_acc": 0.0,
+          "gate2b_overwrite_exact_acc": 0.0,
+          "gate2_combined_natural_acc": 0.0,
+          "gate3_forced_zero_think_acc": 0.0,
+          "gate3_causal_think_lift": 0.0,
+          "selector_top1_hit_rate": 0.6842105263157895,
+          "selector_top6_recall": 0.9385964912280702,
+          "mean_sink_prob": 0.15877176925801395,
+          "a_active_target_coverage": 0.8026315789473685,
+          "gate1_selector_top1_hit_rate": 0.5,
+          "gate1_a_active_target_coverage": 0.5
+        },
+        "gate4_examples": [
+          {
+            "family": "direct_zero_think",
+            "prompt": "HTTP状态码503代表什么？",
+            "gt_answer": "503表示服务端暂时过载或维护中，当前无法处理请求。",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "请示50号客户的资件 起源在服务系统上未找到。"
+          },
+          {
+            "family": "direct_zero_think",
+            "prompt": "Why use layer normalization?",
+            "gt_answer": "Layer normalization stabilizes hidden activations across feature dims.",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "ATP isit we indicaies the queat usceded and returndear seponse."
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "沧溟海工负责执行回滚，指标为665；总线Rigel负责刷新路由，指标为295；路由Kappa负责部署镜像，指标为415。请问路由Kappa实际采取了什么措施及数值？",
+            "gt_answer": "路由Kappa负责部署镜像，指标为415。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "p锁定目进制，义动启动。 | 40指标，核除干排干扰。",
+            "decoded_answer": "Pa负布负责负部Kaba指标为360。"
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "曙光云谷负责部署镜像，指标为535；扶摇航天负责清理缓存，指标为295；缓存Sigma负责重建索引，指标为175。请问扶摇航天实际采取了什么措施及数值？",
+            "gt_answer": "扶摇航天负责清理缓存，指标为295。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "曙云目标动置，动力启动。 | 指标50，排除2什干扰。",
+            "decoded_answer": "航天负责负清动缓移，指标为50。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "索引Lyra调用曙光云谷；总线Rigel调用磐石存储；曙光云谷连向网关Zeta；磐石存储连向曜石光电；网关Zeta状态为告警。曜石光电状态为休眠；请追踪索引Lyra目前处于何种状态？",
+            "gt_answer": "索引Lyra最终状态为告警，经由曙光云谷与网关Zeta传导。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "首动：Lior用调储T。 | 次骤：跳云谷曙IZ连T。 | 最点状态：终光换为状态。",
+            "decoded_answer": "Loram存下最终状态为链，由着向源存光与光云谷导传导航。",
+            "forced_zero_think_answer": "最终态为Lorta状态下经，由据曙光线与闭维i储信传导航。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "缓存Sigma调用节点Vega；腾跃机电调用总线Rigel；节点Vega连向扶摇航天；总线Rigel连向内核Sirius；扶摇航天状态为饱和。内核Sirius状态为休眠；请追踪缓存Sigma目前处于何种状态？",
+            "gt_answer": "缓存Sigma最终状态为饱和，经由节点Vega与扶摇航天传导。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "首腾：Sima追踪调动。 | 次跳：InZier连流。 | 状态为：终端天回状态。",
+            "decoded_answer": "最终收gmLa缓存状态为分，由缓存引导，传导与N联传流。",
+            "forced_zero_think_answer": "SgmLa缓存储最终状态分，因至优踪制，与太N引导传导。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "队列Omega初版指标为415；随后指标调整为535；此外采样级别为WARN。经核对后队列Omega的最新指标是多少？",
+            "gt_answer": "队列Omega最终指标为535，已由415更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "初始记录：Okg为60。 | 更改更为：502640。 | 号除干扰，确认公值50。",
+            "decoded_answer": "最终NOmet经指标为650，已新4200。",
+            "forced_zero_think_answer": "最终tOmex经指标为650，已新4020。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "沧溟海工初版指标为535；随后指标调整为295；此外标签颜色改为青色。经核对后沧溟海工的最新指标是多少？",
+            "gt_answer": "沧溟海工最终指标为295，已由535更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "初始记录数量为520。 | 更新改为：50203]。 | 号除干扰，确认均值40。",
+            "decoded_answer": "最终海版指标指量为5204，已经2050更新。",
+            "forced_zero_think_answer": "平溟指标数标最终衡为205，已经5020更新。"
+          }
+        ]
+      }
+    },
+    "gated_deltanet_pure_r2": {
+      "train": {
+        "n_params": 19518039,
+        "train_seconds": 608.23,
+        "whitener_fit": {
+          "explained_var_ratio": 0.9646071154244026,
+          "participation_ratio": 46.779053867814056,
+          "ortho_max_err": 1.3322676295501878e-15,
+          "phys_norm_mean": 32.000000036951086
+        },
+        "final_train_metrics": {
+          "loss_total": 1.8130905628204346,
+          "loss_micro_flow": 0.4781299829483032,
+          "loss_micro_nce": 0.09345393627882004,
+          "loss_think_nce": 0.36155298352241516,
+          "loss_macro_flow": 0.5704469680786133,
+          "loss_need_think": 7.94728478581419e-08,
+          "loss_think_stop": 8.232061077251274e-07,
+          "loss_beat_stop": 4.705289757112041e-05,
+          "loss_turn_stop": 1.3907748552810517e-07,
+          "loss_selector": 0.8633185029029846
+        }
+      },
+      "eval": {
+        "gate1_latent": {
+          "r1_wht": 0.7166666666666667,
+          "margin_wht": 0.05705508639415105,
+          "cos_tgt_wht": 0.6042440334955851,
+          "r1_raw": 0.7166666666666667,
+          "margin_raw": 0.0428810308376948,
+          "cos_tgt_raw": 0.6940523157517116
+        },
+        "gate2_latent": {
+          "multihop_r1_wht": 0.5166666666666667,
+          "multihop_margin_wht": -0.004151935378710429,
+          "multihop_cos_tgt_wht": 0.6707772682110469,
+          "multihop_cos_tgt_raw": 0.7464558750391006,
+          "overwrite_r1_wht": 1.0,
+          "overwrite_margin_wht": 0.13501562178134918,
+          "overwrite_cos_tgt_wht": 0.7714011391003927,
+          "overwrite_cos_tgt_raw": 0.8194452106952668
+        },
+        "gate3_routing": {
+          "need_think_f1": 1.0,
+          "zero_think_recall": 1.0,
+          "reasoning_recall": 1.0,
+          "mean_think_beats_zero_items": 0.0,
+          "mean_think_beats_reasoning_items": 2.9944444444444445
+        },
+        "selector_latent": {
+          "selector_top1_hit_rate": 0.8333333333333334,
+          "selector_top6_recall": 1.0,
+          "mean_sink_prob": 0.10202324918160836,
+          "a_active_target_coverage": 0.9895833333333334
+        },
+        "closed_loop": {
+          "gate1_target_entity_hit_rate": 0.125,
+          "gate1_distractor_leak_rate": 0.0,
+          "gate2a_multihop_exact_acc": 0.0,
+          "gate2b_overwrite_exact_acc": 0.0,
+          "gate2_combined_natural_acc": 0.0,
+          "gate3_forced_zero_think_acc": 0.0,
+          "gate3_causal_think_lift": 0.0,
+          "selector_top1_hit_rate": 0.7543859649122807,
+          "selector_top6_recall": 1.0,
+          "mean_sink_prob": 0.13202818783751705,
+          "a_active_target_coverage": 0.9912280701754386,
+          "gate1_selector_top1_hit_rate": 0.625,
+          "gate1_a_active_target_coverage": 1.0
+        },
+        "gate4_examples": [
+          {
+            "family": "direct_zero_think",
+            "prompt": "HTTP状态码503代表什么？",
+            "gt_answer": "503表示服务端暂时过载或维护中，当前无法处理请求。",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "403请求客户的资索在服序号上并未找到。"
+          },
+          {
+            "family": "direct_zero_think",
+            "prompt": "Why use layer normalization?",
+            "gt_answer": "Layer normalization stabilizes hidden activations across feature dims.",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "AT indets a rifies that ean issocueded and fenture a response."
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "沧溟海工负责执行回滚，指标为665；总线Rigel负责刷新路由，指标为295；路由Kappa负责部署镜像，指标为415。请问路由Kappa实际采取了什么措施及数值？",
+            "gt_answer": "路由Kappa负责部署镜像，指标为415。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "ap定点，目落追制动动。 | 指标40，排除特排干扰。",
+            "decoded_answer": "Pael负责负缓刷量p指标为340。"
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "曙光云谷负责部署镜像，指标为535；扶摇航天负责清理缓存，指标为295；缓存Sigma负责重建索引，指标为175。请问扶摇航天实际采取了什么措施及数值？",
+            "gt_answer": "扶摇航天负责清理缓存，指标为295。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "天引船目置，破动动启动。 | 指标40，排除干扰75。",
+            "decoded_answer": "航云移动负责署谷负责，指标为520。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "索引Lyra调用曙光云谷；总线Rigel调用磐石存储；曙光云谷连向网关Zeta；磐石存储连向曜石光电；网关Zeta状态为告警。曜石光电状态为休眠；请追踪索引Lyra目前处于何种状态？",
+            "gt_answer": "索引Lyra最终状态为告警，经由曙光云谷与网关Zeta传导。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "首端：Liar追踪高休。 | 步骤：跳曙光云ZT连电。 | 底点：态为曙ta状态。",
+            "decoded_answer": "索引Lirato最状态为链，由曙光云存储与hac传导导。",
+            "forced_zero_think_answer": "itLare最储状态为容，由着引云存储与te传导。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "缓存Sigma调用节点Vega；腾跃机电调用总线Rigel；节点Vega连向扶摇航天；总线Rigel连向内核Sirius；扶摇航天状态为饱和。内核Sirius状态为休眠；请追踪缓存Sigma目前处于何种状态？",
+            "gt_answer": "缓存Sigma最终状态为饱和，经由节点Vega与扶摇航天传导。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "首动放：igma器追缓。 | 次级：Vi连向次空引动。 | 状态升端：IS天状。。",
+            "decoded_answer": "STamal存储最终状态道，由引维和eni传流导机引导。",
+            "forced_zero_think_answer": "{SamamL缓最后状态，由引干Veenit”传导。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "队列Omega初版指标为415；随后指标调整为535；此外采样级别为WARN。经核对后队列Omega的最新指标是多少？",
+            "gt_answer": "队列Omega最终指标为535，已由415更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "初始录O手记为：400。 | 更新更改为：20540。 | 号除干扰，确认公值50。",
+            "decoded_answer": "最终tomel指指标为540，已520更新。",
+            "forced_zero_think_answer": "Votem最终指标为040，已520更新。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "沧溟海工初版指标为535；随后指标调整为295；此外标签颜色改为青色。经核对后沧溟海工的最新指标是多少？",
+            "gt_answer": "沧溟海工最终指标为295，已由535更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "初始\n记录：量为520。 | 更新改为：201570。 | 号除干扰，确认消值40。",
+            "decoded_answer": "最终指标指量指标为2055，已经320更新。",
+            "forced_zero_think_answer": "最终引指标数量为2050，已经420更新。"
+          }
+        ]
+      }
+    }
+  }
+}

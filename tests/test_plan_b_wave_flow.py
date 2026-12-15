@@ -14,8 +14,7 @@ if _REPO_ROOT not in sys.path:
 
 def _import_wave_module():
     for mod_name in (
-        "evals.verify_plan_b_wave_flow",
-        "evals.verify_plan_b_wave_flow_task_075",
+        "experiments.phase4_plan_b_and_v35.verify_plan_b_wave_flow",
     ):
         try:
             return importlib.import_module(mod_name)

@@ -1,0 +1,814 @@
+"""Offline unit tests for Phase 5 v6 Reasoning Pure-z_god Right Brain (`GatedDeltaNet` R1 + R2)."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import tempfile
+from typing import Any, Dict, List
+import unittest
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+import experiments.phase5_v6_reasoning.verify_reasoning_ablation as _e_v6
+from model.phase4_v4_anchor_flow_cuda import AnchorV4ChunkLengthPredictor
+from model.phase4_v43_simplex_flow_cuda import SimplexFlowBrocaV43
+from model.phase5_v6_reasoning_deltanet import (
+    FrozenKnowledgePool,
+    GatedDeltaNetBlockV6,
+    GatedDeltaNetStreamV6,
+    KnowledgeSelectorV5,
+    Phase5V6ReasoningPlanner,
+    PromptCrossReadoutV6,
+    SharedBeatRetrievalHeadV6,
+    VALID_BACKBONE_MODES,
+    build_clause_intact_knowledge_pool,
+)
+
+
+class _MockTinyTokenizer:
+    pad_token_id = 256
+    unk_token_id = 0
+    vocab_size = 300
+
+    @staticmethod
+    def encode(text: str, add_special_tokens: bool = False) -> List[int]:
+        _ = add_special_tokens
+        return [int(b) for b in (text or "").encode("utf-8")]
+
+    @staticmethod
+    def decode(token_ids: List[int], skip_special_tokens: bool = True) -> str:
+        _ = skip_special_tokens
+        raw = bytes([int(t) for t in token_ids if 0 <= int(t) < 256])
+        return raw.decode("utf-8", errors="replace")
+
+
+class _MockTinyP1Encoder(nn.Module):
+    def __init__(self, vocab_size: int = 300, d_model: int = 64, z_dim: int = 64) -> None:
+        super().__init__()
+        self.vocab_size = int(vocab_size)
+        self.d_model = int(d_model)
+        self.d_z = int(z_dim)
+        self.emb = nn.Embedding(self.vocab_size, self.d_model)
+        self.proj = nn.Linear(self.d_model, self.d_z)
+
+    def encode_tokens(self, ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+        return self.emb(ids.clamp(0, self.vocab_size - 1)) * attention_mask.float().unsqueeze(-1)
+
+    def encode_dual(
+        self,
+        ids: torch.Tensor,
+        attention_mask: torch.Tensor,
+        return_hidden: bool = False,
+        center_subspace: bool = True,
+    ) -> Dict[str, torch.Tensor]:
+        _ = center_subspace
+        m = attention_mask.float().unsqueeze(-1)
+        h_tok = self.emb(ids.clamp(0, self.vocab_size - 1)) * m
+        pooled = h_tok.sum(dim=1) / m.sum(dim=1).clamp(min=1.0)
+        z_raw = math.sqrt(float(self.d_z)) * F.normalize(
+            self.proj(pooled), p=2, dim=-1, eps=1e-6
+        )
+        out: Dict[str, torch.Tensor] = {"z_god": z_raw}
+        if return_hidden:
+            out["h_tokens"] = h_tok
+        return out
+
+
+class TestPhase5V6ReasoningDeltaNet(unittest.TestCase):
+    def setUp(self) -> None:
+        torch.manual_seed(20261214)
+
+    def test_deltanet_step_vs_forward_and_key_overwrite(self) -> None:
+        stream = GatedDeltaNetStreamV6(
+            hidden_dim=64, num_layers=2, num_heads=4, d_k=16, d_v=16, ffn_hidden=128
+        ).eval()
+        bsz, seq_len = 3, 7
+        x_seq = torch.randn(bsz, seq_len, 64)
+
+        h_fwd, st_fwd = stream(x_seq, return_state=True)
+        st_step = stream.init_state(bsz, x_seq.device)
+        hs_step: List[torch.Tensor] = []
+        for t in range(seq_len):
+            h_t, st_step = stream.step(x_seq[:, t], st_step)
+            hs_step.append(h_t)
+        h_step_cat = torch.stack(hs_step, dim=1)
+        self.assertLess(float((h_fwd - h_step_cat).abs().max().item()), 1e-5)
+        for s_f, s_s in zip(st_fwd, st_step):
+            self.assertLess(float((s_f - s_s).abs().max().item()), 1e-5)
+
+        mask = torch.tensor(
+            [
+                [True, True, True, True, True, False, False],
+                [True, True, True, False, False, False, False],
+                [True, True, True, True, True, True, True],
+            ]
+        )
+        _, st_masked = stream(x_seq, mask=mask, return_state=True)
+        _, st_row1_trunc = stream(x_seq[1:2, :3], return_state=True)
+        for sm, st_t in zip(st_masked, st_row1_trunc):
+            self.assertLess(float((sm[1:2] - st_t).abs().max().item()), 1e-5)
+
+        block = GatedDeltaNetBlockV6(hidden_dim=64, num_heads=4, d_k=16, d_v=16)
+        st = block.init_state(batch_size=2, device=torch.device("cpu"))
+        k_same = F.normalize(torch.randn(2, 4, 16), p=2, dim=-1)
+        v_old = F.normalize(torch.randn(2, 4, 16), p=2, dim=-1)
+        v_new = F.normalize(
+            v_old - (v_old * torch.randn(2, 4, 16)).sum(-1, keepdim=True) * v_old + torch.randn(2, 4, 16),
+            p=2,
+            dim=-1,
+        )
+        v_new = F.normalize(v_new - 0.9 * (v_new * v_old).sum(dim=-1, keepdim=True) * v_old, p=2, dim=-1)
+
+        alpha_hi = torch.full((2, 4, 1, 1), 0.98)
+        beta_hi = torch.full((2, 4, 1), 0.999)
+        _, st_after_old = block._delta_update_fp32(st, k_same, k_same, v_old, alpha_hi, beta_hi)
+        out_after_new, _ = block._delta_update_fp32(
+            st_after_old, k_same, k_same, v_new, alpha_hi, beta_hi
+        )
+        cos_to_new = float(F.cosine_similarity(out_after_new, v_new, dim=-1).mean().item())
+        cos_to_old = float(F.cosine_similarity(out_after_new, v_old, dim=-1).mean().item())
+        self.assertGreater(cos_to_new, 0.98)
+        self.assertLess(abs(cos_to_old), 0.15)
+        self.assertGreater(cos_to_new - abs(cos_to_old), 0.80)
+
+    def test_arm_a_vs_arm_b_param_parity_and_no_self_attn_in_pure_arms(self) -> None:
+        self.assertIn("gated_deltanet_pure_r2", VALID_BACKBONE_MODES)
+        for d_mod in (128, 256):
+            arm_a = Phase5V6ReasoningPlanner(
+                backbone_mode="gated_deltanet_pure",
+                d_z=1024,
+                d_model=d_mod,
+            )
+            arm_b = Phase5V6ReasoningPlanner(
+                backbone_mode="gated_deltanet_hybrid1",
+                d_z=1024,
+                d_model=d_mod,
+            )
+            arm_r2 = Phase5V6ReasoningPlanner(
+                backbone_mode="gated_deltanet_pure_r2",
+                d_z=1024,
+                d_model=d_mod,
+            )
+            self.assertIsNone(arm_a.beat_retrieval_head)
+            self.assertIsInstance(arm_b.beat_retrieval_head, SharedBeatRetrievalHeadV6)
+            self.assertIsNone(arm_r2.beat_retrieval_head)
+            self.assertIsInstance(arm_r2.prompt_bwd_stream, GatedDeltaNetStreamV6)
+            self.assertIsNotNone(arm_r2.sel_hidden_proj)
+            self.assertIsNotNone(arm_r2.selector_query_proj)
+            self.assertEqual(arm_r2.selector_loss_weight, 0.85)
+            self.assertEqual(arm_a.selector_loss_weight, 0.30)
+
+            for pure_arm, label in ((arm_a, "Arm A"), (arm_r2, "Arm A R2")):
+                self.assertFalse(
+                    any(isinstance(m, nn.MultiheadAttention) for m in pure_arm.modules()),
+                    msg=f"{label} must contain ZERO nn.MultiheadAttention modules",
+                )
+                self.assertFalse(
+                    any(isinstance(m, SharedBeatRetrievalHeadV6) for m in pure_arm.modules()),
+                    msg=f"{label} must contain ZERO SharedBeatRetrievalHeadV6 modules",
+                )
+
+            p_a = sum(p.numel() for p in arm_a.parameters())
+            p_b = sum(p.numel() for p in arm_b.parameters())
+            rel_diff = abs(p_b - p_a) / float(p_a)
+            self.assertLess(
+                rel_diff,
+                0.02,
+                msg=f"d_model={d_mod}: Arm A={p_a}, Arm B={p_b}, rel_diff={rel_diff:.4f} >= 0.02",
+            )
+
+    def test_39_and_40_memory_isolation_and_perm_invariance(self) -> None:
+        d_z = 64
+        d_model = 64
+        bsz = 4
+        s_cnt = 6
+        l_span = 5
+
+        span_z_wht = torch.randn(bsz, s_cnt, d_z)
+        span_valid = torch.ones((bsz, s_cnt), dtype=torch.bool)
+        span_valid[:, -1] = False
+        span_tokens = torch.randn(bsz, s_cnt, l_span, d_model)
+        span_ids = torch.randint(10, 200, (bsz, s_cnt, l_span))
+        span_tok_mask = torch.ones((bsz, s_cnt, l_span), dtype=torch.bool)
+
+        with self.assertRaises(ValueError):
+            FrozenKnowledgePool.from_preencoded(
+                span_z_wht=span_z_wht,
+                span_valid=span_valid,
+                span_tokens=span_tokens,
+                span_ids=span_ids,
+                span_tok_mask=span_tok_mask,
+                source_tag="self_generated",
+            )
+
+        pool = FrozenKnowledgePool.from_preencoded(
+            span_z_wht=span_z_wht,
+            span_valid=span_valid,
+            span_tokens=span_tokens,
+            span_ids=span_ids,
+            span_tok_mask=span_tok_mask,
+        )
+        selector = KnowledgeSelectorV5(d_z=d_z, d_sel=32)
+        readout_r1 = PromptCrossReadoutV6(d_model=d_model, d_z=d_z, num_heads=4, use_ctx_h=False)
+        readout_r2 = PromptCrossReadoutV6(d_model=d_model, d_z=d_z, num_heads=4, use_ctx_h=True)
+
+        for ro in (readout_r1, readout_r2):
+            for n, _ in list(ro.named_parameters()) + list(ro.named_buffers()):
+                self.assertNotIn("pos", n.lower())
+
+        q_state = torch.randn(bsz, d_model)
+        z_macro = torch.randn(bsz, d_z)
+        z_chunk = torch.randn(bsz, d_z)
+        p_u = F.normalize(torch.randn(bsz, s_cnt, d_z), p=2, dim=-1)
+        p_ctx_h = torch.randn(bsz, s_cnt, d_model)
+        p_role = torch.tensor([[0, 0, 0, 1, 0, 0]] * bsz, dtype=torch.long)
+        p_mask = span_valid.clone()
+
+        sc_0 = selector.score_spans(z_macro, z_chunk, pool)
+        r1_0, attn1_0 = readout_r1(q_state, p_u, p_role, p_mask)
+        r2_0, attn2_0 = readout_r2(q_state, p_u, p_role, p_mask, prompt_ctx_h=p_ctx_h)
+
+        for seed_p in (11, 29, 73):
+            perm = torch.randperm(s_cnt, generator=torch.Generator().manual_seed(seed_p))
+            inv_perm = torch.argsort(perm)
+            pool_p = FrozenKnowledgePool.from_preencoded(
+                span_z_wht=span_z_wht[:, perm],
+                span_valid=span_valid[:, perm],
+                span_tokens=span_tokens[:, perm],
+                span_ids=span_ids[:, perm],
+                span_tok_mask=span_tok_mask[:, perm],
+            )
+            sc_p = selector.score_spans(z_macro, z_chunk, pool_p)
+            self.assertLess(
+                float((sc_0["span_probs"] - sc_p["span_probs"][:, inv_perm]).abs().max().item()),
+                1e-6,
+            )
+
+            r1_p, attn1_p = readout_r1(q_state, p_u[:, perm], p_role[:, perm], p_mask[:, perm])
+            self.assertLess(float((r1_0 - r1_p).abs().max().item()), 1e-6)
+            self.assertLess(float((attn1_0 - attn1_p[:, inv_perm]).abs().max().item()), 1e-6)
+
+            r2_p, attn2_p = readout_r2(
+                q_state,
+                p_u[:, perm],
+                p_role[:, perm],
+                p_mask[:, perm],
+                prompt_ctx_h=p_ctx_h[:, perm],
+            )
+            self.assertLess(float((r2_0 - r2_p).abs().max().item()), 1e-6)
+            self.assertLess(float((attn2_0 - attn2_p[:, inv_perm]).abs().max().item()), 1e-6)
+
+    def test_clause_intact_pool_preserves_entity_action_value_clauses(self) -> None:
+        from training.core.char_tokenizer import CharTokenizer
+
+        tok = CharTokenizer()
+        enc = _MockTinyP1Encoder(vocab_size=tok.vocab_size, d_model=64, z_dim=64).eval()
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_pure_r2",
+            d_z=64,
+            d_model=64,
+            principal_rank=16,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+        )
+        planner.whitener.fit(math.sqrt(64.0) * F.normalize(torch.randn(64, 64), p=2, dim=-1))
+
+        prompt = (
+            "曜石光电负责执行回滚，指标为535；"
+            "节点Vega负责部署镜像，指标为175；"
+            "缓存Sigma负责清理缓存，指标为295。"
+            "请问曜石光电实际采取了什么措施及数值？"
+        )
+        with self.assertRaises(ValueError):
+            build_clause_intact_knowledge_pool(
+                prompt_texts=[prompt],
+                external_knowledge_texts=None,
+                encoder=enc,
+                tokenizer=tok,
+                whitener=planner.whitener,
+                device=torch.device("cpu"),
+                source_tag="self_generated",
+            )
+
+        pool = build_clause_intact_knowledge_pool(
+            prompt_texts=[prompt],
+            external_knowledge_texts=None,
+            encoder=enc,
+            tokenizer=tok,
+            whitener=planner.whitener,
+            device=torch.device("cpu"),
+            max_span_tokens=28,
+            source_tag="turn_start_frozen",
+        )
+        decoded_spans: List[str] = []
+        for s_idx in range(pool.span_valid.size(1)):
+            if pool.span_valid[0, s_idx]:
+                ids = pool.span_ids[0, s_idx][pool.span_tok_mask[0, s_idx]].tolist()
+                decoded_spans.append(tok.decode(ids, skip_special_tokens=True))
+
+        self.assertEqual(len(decoded_spans), 4)
+        self.assertTrue(any(("曜石光电" in sp and "535" in sp) for sp in decoded_spans))
+        self.assertTrue(any(("节点Vega" in sp and "175" in sp) for sp in decoded_spans))
+        self.assertTrue(any(("缓存Sigma" in sp and "295" in sp) for sp in decoded_spans))
+
+    def test_r2_bidirectional_prompt_and_r_prev_gradient_flow(self) -> None:
+        d_z = 64
+        d_model = 64
+        vocab_size = 300
+        bsz = 4
+
+        z_fit = math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1)
+        p_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 4, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 1]] * bsz, dtype=torch.long)
+        p_mask = torch.ones((bsz, 4), dtype=torch.bool)
+        need_think = torch.tensor([1.0, 1.0, 1.0, 1.0])
+        th_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 2, d_z), p=2, dim=-1)
+        th_val = torch.ones((bsz, 2), dtype=torch.bool)
+        ans_macro_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 1, d_z), p=2, dim=-1)
+        ans_sent_val = torch.ones((bsz, 1), dtype=torch.bool)
+        ans_beat_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 1, 2, d_z), p=2, dim=-1)
+        ans_beat_val = torch.ones((bsz, 1, 2), dtype=torch.bool)
+        pool = FrozenKnowledgePool.from_preencoded(
+            span_z_wht=torch.randn(bsz, 4, d_z),
+            span_valid=torch.ones((bsz, 4), dtype=torch.bool),
+            span_tokens=torch.randn(bsz, 4, 5, d_z),
+            span_ids=torch.randint(40, 120, (bsz, 4, 5)),
+            span_tok_mask=torch.ones((bsz, 4, 5), dtype=torch.bool),
+        )
+        ans_tids = torch.randint(40, 120, (bsz, 1, 2, 5))
+        ans_tmask = torch.ones((bsz, 1, 2, 5), dtype=torch.bool)
+
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_pure_r2",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=1,
+            num_micro_layers=1,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+        )
+        planner.whitener.fit(z_fit)
+
+        # Two steps so zero-init selector_query_proj propagates gradient into sel_hidden_proj on step 2
+        opt = torch.optim.AdamW(planner.parameters(), lr=1e-2)
+        for _ in range(2):
+            opt.zero_grad(set_to_none=True)
+            loss, _ = planner.compute_loss(
+                prompt_beat_z_raw=p_z,
+                prompt_beat_role=p_role,
+                prompt_beat_mask=p_mask,
+                need_think=need_think,
+                think_beat_z_raw=th_z,
+                think_beat_valid=th_val,
+                ans_sent_macro_z_raw=ans_macro_z,
+                ans_sent_valid=ans_sent_val,
+                ans_beat_z_raw=ans_beat_z,
+                ans_beat_valid=ans_beat_val,
+                knowledge_pool=pool,
+                ans_beat_target_ids=ans_tids,
+                ans_beat_target_mask=ans_tmask,
+                vocab_size=vocab_size,
+            )
+            loss.backward()
+            opt.step()
+
+        # Verify non-zero gradients in Bi-GatedDeltaNet, ctx readout proj, selector adapter, and r_prev slice
+        opt.zero_grad(set_to_none=True)
+        loss2, _ = planner.compute_loss(
+            prompt_beat_z_raw=p_z,
+            prompt_beat_role=p_role,
+            prompt_beat_mask=p_mask,
+            need_think=need_think,
+            think_beat_z_raw=th_z,
+            think_beat_valid=th_val,
+            ans_sent_macro_z_raw=ans_macro_z,
+            ans_sent_valid=ans_sent_val,
+            ans_beat_z_raw=ans_beat_z,
+            ans_beat_valid=ans_beat_val,
+            knowledge_pool=pool,
+            ans_beat_target_ids=ans_tids,
+            ans_beat_target_mask=ans_tmask,
+            vocab_size=vocab_size,
+        )
+        loss2.backward()
+
+        assert planner.prompt_bwd_stream is not None
+        assert planner.prompt_bi_proj is not None
+        assert planner.sel_hidden_proj is not None
+        assert planner.selector_query_proj is not None
+        bwd_grad_norm = sum(
+            float(p.grad.abs().sum().item())
+            for p in planner.prompt_bwd_stream.parameters()
+            if p.grad is not None
+        )
+        self.assertGreater(bwd_grad_norm, 0.0)
+        sel_hid_grad_norm = sum(
+            float(p.grad.abs().sum().item())
+            for p in planner.sel_hidden_proj.parameters()
+            if p.grad is not None
+        )
+        self.assertGreater(sel_hid_grad_norm, 0.0)
+
+        # Verify r_prev_prompt slice inside micro_in_proj receives gradient
+        micro_in_linear = planner.micro_in_proj[1]
+        assert isinstance(micro_in_linear, nn.Linear)
+        assert micro_in_linear.weight.grad is not None
+        r_prev_start = 2 * d_z + 2 * d_model
+        r_prev_slice_grad = float(
+            micro_in_linear.weight.grad[:, r_prev_start : r_prev_start + d_model].abs().sum().item()
+        )
+        self.assertGreater(r_prev_slice_grad, 0.0)
+
+    def test_compute_loss_backward_and_closed_loop_smoke(self) -> None:
+        d_z = 64
+        d_model = 64
+        vocab_size = 300
+        bsz = 4
+        m_p = 4
+        t_th = 3
+        s_max = 2
+        m_max = 2
+
+        z_fit = math.sqrt(float(d_z)) * F.normalize(torch.randn(96, d_z), p=2, dim=-1)
+        p_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, m_p, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 1]] * bsz, dtype=torch.long)
+        p_mask = torch.ones((bsz, m_p), dtype=torch.bool)
+        need_think = torch.tensor([0.0, 1.0, 0.0, 1.0])
+        th_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, t_th, d_z), p=2, dim=-1)
+        th_val = torch.tensor(
+            [
+                [False, False, False],
+                [True, True, True],
+                [False, False, False],
+                [True, True, False],
+            ]
+        )
+        ans_macro_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, s_max, d_z), p=2, dim=-1)
+        ans_sent_val = torch.tensor([[True, False], [True, True], [True, False], [True, True]])
+        ans_beat_z = math.sqrt(float(d_z)) * F.normalize(
+            torch.randn(bsz, s_max, m_max, d_z), p=2, dim=-1
+        )
+        ans_beat_val = torch.tensor(
+            [
+                [[True, False], [False, False]],
+                [[True, True], [True, False]],
+                [[True, True], [False, False]],
+                [[True, False], [True, True]],
+            ]
+        )
+        pool = FrozenKnowledgePool.from_preencoded(
+            span_z_wht=torch.randn(bsz, 4, d_z),
+            span_valid=torch.ones((bsz, 4), dtype=torch.bool),
+            span_tokens=torch.randn(bsz, 4, 5, d_z),
+            span_ids=torch.randint(40, 120, (bsz, 4, 5)),
+            span_tok_mask=torch.ones((bsz, 4, 5), dtype=torch.bool),
+        )
+        ans_tids = torch.randint(40, 120, (bsz, s_max, m_max, 5))
+        ans_tmask = torch.ones((bsz, s_max, m_max, 5), dtype=torch.bool)
+
+        tok = _MockTinyTokenizer()
+        enc = _MockTinyP1Encoder(vocab_size=vocab_size, d_model=d_z, z_dim=d_z).eval()
+        tok_unit = F.normalize(enc.emb.weight.detach().float(), dim=-1)
+        broca = SimplexFlowBrocaV43(
+            d_z=d_z,
+            d_model=d_z,
+            d_macro=d_z,
+            d_ctx=d_z,
+            d_flow=32,
+            d_ptr=16,
+            n_layers=1,
+            n_heads=2,
+            vocab_size=vocab_size,
+            max_beats=16,
+            tok_emb_unit=tok_unit,
+            stabilize_bf16=True,
+        ).eval()
+        lp = AnchorV4ChunkLengthPredictor(
+            d_z=d_z, d_model=d_z, d_macro=d_z, d_ctx=d_z, hidden_dim=32, max_beats=16
+        ).eval()
+        lb_bundle = {
+            "broca": broca,
+            "length_predictor": lp,
+            "config": {"warm_start_t": 0.35, "max_canvas_len": 8, "canvas_margin": 2},
+        }
+
+        for arm in VALID_BACKBONE_MODES:
+            planner = Phase5V6ReasoningPlanner(
+                backbone_mode=arm,
+                d_z=d_z,
+                d_model=d_model,
+                cond_dim=d_model,
+                principal_rank=16,
+                num_modes=4,
+                num_macro_layers=1,
+                num_micro_layers=1,
+                num_flow_layers=2,
+                train_ode_steps=2,
+                deltanet_heads=4,
+                deltanet_d_k=16,
+                deltanet_d_v=16,
+                hybrid_attn_dim=32,
+                d_sel=32,
+            )
+            planner.whitener.fit(z_fit)
+            opt = torch.optim.AdamW(planner.parameters(), lr=1e-3)
+
+            for step in range(2):
+                opt.zero_grad(set_to_none=True)
+                loss, metrics = planner.compute_loss(
+                    prompt_beat_z_raw=p_z,
+                    prompt_beat_role=p_role,
+                    prompt_beat_mask=p_mask,
+                    need_think=need_think,
+                    think_beat_z_raw=th_z,
+                    think_beat_valid=th_val,
+                    ans_sent_macro_z_raw=ans_macro_z,
+                    ans_sent_valid=ans_sent_val,
+                    ans_beat_z_raw=ans_beat_z,
+                    ans_beat_valid=ans_beat_val,
+                    knowledge_pool=pool,
+                    ans_beat_target_ids=ans_tids,
+                    ans_beat_target_mask=ans_tmask,
+                    scheduled_cavity_rollout_prob=0.25 if step == 1 else 0.0,
+                    vocab_size=vocab_size,
+                )
+                self.assertTrue(math.isfinite(float(loss.item())), msg=f"{arm} step {step} non-finite")
+                self.assertIn("loss_need_think", metrics)
+                self.assertIn("loss_think_stop", metrics)
+                self.assertIn("loss_selector", metrics)
+                loss.backward()
+                for n, p in planner.named_parameters():
+                    if p.grad is not None:
+                        self.assertTrue(
+                            bool(torch.isfinite(p.grad).all()),
+                            msg=f"{arm} non-finite grad on {n}",
+                        )
+                opt.step()
+
+            roll_nat = planner.rollout_reasoning_closed_loop(
+                prompt_texts=["A调用B；B状态过载。请查询A状态？", "什么是哈希表？"],
+                left_brain_bundle=lb_bundle,
+                encoder=enc,
+                tokenizer=tok,
+                force_zero_think=False,
+                need_think_threshold=0.0,
+                max_think_beats=2,
+                max_ans_sentences=1,
+                max_ans_beats_per_sent=2,
+                max_ans_total_beats=2,
+                k_simplex_candidates=2,
+                num_rounds=2,
+                ode_steps_per_round=2,
+                flow_steps=2,
+            )
+            roll_f0 = planner.rollout_reasoning_closed_loop(
+                prompt_texts=["A调用B；B状态过载。请查询A状态？", "什么是哈希表？"],
+                left_brain_bundle=lb_bundle,
+                encoder=enc,
+                tokenizer=tok,
+                force_zero_think=True,
+                max_think_beats=2,
+                max_ans_sentences=1,
+                max_ans_beats_per_sent=2,
+                max_ans_total_beats=2,
+                k_simplex_candidates=2,
+                num_rounds=2,
+                ode_steps_per_round=2,
+                flow_steps=2,
+            )
+            self.assertEqual(len(roll_nat["natural_texts"]), 2)
+            self.assertGreaterEqual(min(roll_nat["actual_think_beats"]), 1)
+            self.assertLessEqual(max(roll_nat["actual_think_beats"]), 2)
+            self.assertEqual(roll_f0["actual_think_beats"], [0, 0])
+            self.assertIn("pool_span_ids", roll_nat)
+            self.assertTrue(len(roll_nat["beat_traces"]) >= 1)
+            self.assertIn("sink_prob", roll_nat["beat_traces"][0])
+            self.assertIn("span_probs", roll_nat["beat_traces"][0])
+            self.assertIn("active_ids", roll_nat["beat_traces"][0])
+            for txt in roll_nat["natural_texts"] + roll_f0["natural_texts"]:
+                self.assertNotIn("\ufffd", txt)
+
+    def test_ablation_dataset_arms_cli_and_observable_metrics(self) -> None:
+        tok = _MockTinyTokenizer()
+        train_items, val_items = _e_v6.generate_reasoning_ablation_splits(
+            tokenizer=tok, n_train=60, n_val=30, corpus_path=None, seed=123
+        )
+        _e_v6.assert_train_val_disjoint(train_items, val_items)
+
+        g1_positions = [
+            it["eval_meta"]["target_pos"]
+            for it in train_items
+            if it["family"] == "gate1_multi_entity"
+        ]
+        self.assertEqual(len(g1_positions), 12)
+        self.assertEqual(g1_positions.count(0), 4)
+        self.assertEqual(g1_positions.count(1), 4)
+        self.assertEqual(g1_positions.count(2), 4)
+
+        g2a_items = [it for it in val_items if it["family"] == "gate2a_multi_hop"]
+        g2a_chains = [it["eval_meta"]["target_chain"] for it in g2a_items]
+        self.assertEqual(len(g2a_chains), 6)
+        self.assertEqual(g2a_chains.count(0), 3)
+        self.assertEqual(g2a_chains.count(1), 3)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rc = _e_v6.main(
+                [
+                    "--smoke_test",
+                    "--arms",
+                    "gated_deltanet_pure,gated_deltanet_pure_r2",
+                    "--seeds",
+                    "42,43",
+                    "--data_seed",
+                    "42",
+                    "--steps",
+                    "4",
+                    "--batch_size",
+                    "4",
+                    "--d_model",
+                    "128",
+                    "--train_items",
+                    "20",
+                    "--val_items",
+                    "15",
+                    "--out_dir",
+                    tmpdir,
+                ]
+            )
+            self.assertEqual(rc, 0)
+            rep_json = os.path.join(tmpdir, "phase5_v6_reasoning_ablation_report.json")
+            rep_md = os.path.join(tmpdir, "phase5_v6_reasoning_ablation_report.md")
+            self.assertTrue(os.path.isfile(rep_json))
+            self.assertTrue(os.path.isfile(rep_md))
+            with open(rep_json, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            with open(rep_md, "r", encoding="utf-8") as f:
+                md_text = f.read()
+
+            self.assertEqual(
+                data["evaluated_arms"],
+                ["gated_deltanet_pure", "gated_deltanet_pure_r2"],
+            )
+            self.assertEqual(data["seeds"], [42, 43])
+            self.assertEqual(data["data_seed"], 42)
+            self.assertEqual(data["closed_loop_per_family"], 32)
+            self.assertIn(
+                data["decision"]["winner"],
+                ("gated_deltanet_pure", "gated_deltanet_pure_r2", "tie"),
+            )
+            self.assertIn("zero_param_baselines", data)
+            for space in ("raw", "wht"):
+                self.assertIn(space, data["zero_param_baselines"])
+                for fam in _e_v6.GATED_FAMILIES:
+                    bl = data["zero_param_baselines"][space][fam]
+                    for key in ("B0_r1", "B0_cos_tgt", "B1_r1", "B1_cos_tgt", "B2_r1", "B2_cos_tgt"):
+                        self.assertIn(key, bl)
+            self.assertIn("Zero-Parameter Baselines", md_text)
+            self.assertIn("B0 copy-best-fact", md_text)
+            self.assertIn("Gate 5 Paraphrase", md_text)
+
+            for arm in ("gated_deltanet_pure", "gated_deltanet_pure_r2"):
+                ev = data["arms"][arm]["eval"]
+                ci = data["arms"][arm]["ci"]
+                self.assertIn("cos_tgt_wht", ev["gate1_latent"])
+                self.assertIn("cos_tgt_raw", ev["gate1_latent"])
+                self.assertIn("multihop_cos_tgt_wht", ev["gate2_latent"])
+                self.assertIn("multihop_cos_tgt_raw", ev["gate2_latent"])
+                self.assertIn("r1_wht", ev["gate5_latent"])
+                self.assertIn("cos_tgt_wht", ev["gate5_latent"])
+                self.assertIn(_e_v6.PRIMARY_CI_KEY, ci)
+                self.assertEqual(len(ci[_e_v6.PRIMARY_CI_KEY]["per_seed"]), 2)
+                sel = ev["selector_latent"]
+                self.assertIn("selector_top1_hit_rate", sel)
+                self.assertIn("selector_top6_recall", sel)
+                self.assertIn("mean_sink_prob", sel)
+                self.assertIn("a_active_target_coverage", sel)
+
+    def test_gate2a_redesign_and_gate5_paraphrase_contracts(self) -> None:
+        tok = _MockTinyTokenizer()
+        train_items, val_items = _e_v6.generate_reasoning_ablation_splits(
+            tokenizer=tok, n_train=100, n_val=80, corpus_path=None, seed=42
+        )
+        _e_v6.assert_train_val_disjoint(train_items, val_items)
+
+        # Gate 2A: no path entities in answer or distractor; distractor differs ONLY in terminal state
+        g2a_val = [it for it in val_items if it["family"] == "gate2a_multi_hop"]
+        self.assertEqual(len(g2a_val), 16)
+        self.assertEqual(sum(1 for it in g2a_val if it["eval_meta"]["target_state_last"]), 8)
+        for it in g2a_val:
+            meta = it["eval_meta"]
+            src = meta["target_ent"]
+            t_st = meta["target_state"]
+            o_st = meta["other_state"]
+            ans = it["ans_text"]
+            self.assertEqual(len(it["distractor_texts"]), 1)
+            dist = it["distractor_texts"][0]
+            self.assertEqual(ans, f"{src}最终状态为{t_st}。")
+            self.assertEqual(dist, f"{src}最终状态为{o_st}。")
+            for mid in meta["path"][1:] + meta["other_path"]:
+                self.assertNotIn(mid, ans)
+                self.assertNotIn(mid, dist)
+            # Think beats end with terminal state of the target chain's last node
+            self.assertTrue(it["think_beats"][-1].endswith(f"{meta['path'][-1]}状态为{t_st}。"))
+
+        # Gate 5: paraphrase answer not verbatim in prompt; distractors use same template
+        g5_val = [it for it in val_items if it["family"] == "gate5_paraphrase"]
+        self.assertEqual(len(g5_val), 16)
+        for it in g5_val:
+            meta = it["eval_meta"]
+            ans = it["ans_text"]
+            expected = _e_v6.PARAPHRASE_ANSWER_TEMPLATE.format(
+                ent=meta["target_ent"], val=meta["target_val"], act=meta["target_act"]
+            )
+            self.assertEqual(ans, expected)
+            self.assertNotIn(ans, it["prompt_text"])
+            self.assertEqual(len(it["distractor_texts"]), 2)
+            for d_txt in it["distractor_texts"]:
+                self.assertIn("的数值是", d_txt)
+                self.assertIn("，它的工作是", d_txt)
+                self.assertNotIn(meta["target_ent"], d_txt)
+            # Closed-loop scorer handles gate5_paraphrase
+            sc_ok = _e_v6._score_closed_loop_item(it, ans)
+            self.assertTrue(sc_ok["hit"])
+            self.assertTrue(sc_ok["full_hit"])
+            self.assertFalse(sc_ok["leak"])
+            sc_leak = _e_v6._score_closed_loop_item(it, it["distractor_texts"][0])
+            self.assertFalse(sc_leak["hit"])
+            self.assertTrue(sc_leak["leak"])
+
+    def test_zero_param_baselines_bootstrap_ci_and_decision_rule(self) -> None:
+        args_default = _e_v6.parse_args([])
+        self.assertEqual(args_default.closed_loop_per_family, 32)
+        self.assertEqual(args_default.data_seed, 42)
+        self.assertEqual(args_default.n_boot, 1000)
+
+        tok = _MockTinyTokenizer()
+        enc = _MockTinyP1Encoder(vocab_size=tok.vocab_size, d_model=64, z_dim=64).eval()
+        _, val_items = _e_v6.generate_reasoning_ablation_splits(
+            tokenizer=tok, n_train=25, n_val=20, corpus_path=None, seed=42
+        )
+        val_enc = _e_v6.preencode_reasoning_split(val_items, enc, tok, device=torch.device("cpu"))
+        zb = _e_v6.compute_zero_param_baselines(val_enc)
+        for fam in _e_v6.GATED_FAMILIES:
+            self.assertIn(fam, zb)
+            for k in ("B0_r1", "B1_r1", "B2_r1"):
+                self.assertGreaterEqual(zb[fam][k], 0.0)
+                self.assertLessEqual(zb[fam][k], 1.0)
+
+        ci_res = _e_v6.bootstrap_mean_ci([0.0, 1.0, 1.0, 0.0, 1.0, 1.0], n_boot=500, seed=7)
+        self.assertLessEqual(ci_res["ci_lo"], ci_res["mean"])
+        self.assertLessEqual(ci_res["mean"], ci_res["ci_hi"])
+        self.assertEqual(ci_res["n"], 6)
+
+        # Decision rule: non-overlapping CIs -> winner
+        dec_win = _e_v6.decide_winner_arm(
+            {
+                "gated_deltanet_pure": {
+                    "ci": {_e_v6.PRIMARY_CI_KEY: {"mean": 0.60, "ci_lo": 0.52, "ci_hi": 0.68}},
+                    "eval": {"closed_loop": {"gate2_combined_natural_acc": 1.0}},
+                },
+                "gated_deltanet_pure_r2": {
+                    "ci": {_e_v6.PRIMARY_CI_KEY: {"mean": 0.85, "ci_lo": 0.79, "ci_hi": 0.91}},
+                    "eval": {"closed_loop": {"gate2_combined_natural_acc": 0.0}},
+                },
+            }
+        )
+        self.assertEqual(dec_win["winner"], "gated_deltanet_pure_r2")
+
+        # Decision rule: overlapping CIs -> tie even if closed-loop differs wildly
+        dec_tie = _e_v6.decide_winner_arm(
+            {
+                "gated_deltanet_pure": {
+                    "ci": {_e_v6.PRIMARY_CI_KEY: {"mean": 0.72, "ci_lo": 0.65, "ci_hi": 0.79}},
+                    "eval": {"closed_loop": {"gate2_combined_natural_acc": 0.10}},
+                },
+                "gated_deltanet_hybrid1": {
+                    "ci": {_e_v6.PRIMARY_CI_KEY: {"mean": 0.76, "ci_lo": 0.69, "ci_hi": 0.83}},
+                    "eval": {"closed_loop": {"gate2_combined_natural_acc": 0.95}},
+                },
+            }
+        )
+        self.assertEqual(dec_tie["winner"], "tie")
+        self.assertEqual(dec_tie["preferred_on_tie"], "gated_deltanet_pure")
+
+
+if __name__ == "__main__":
+    unittest.main()

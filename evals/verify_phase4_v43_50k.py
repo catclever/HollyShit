@@ -37,44 +37,39 @@ from model.phase4_v43_simplex_flow_cuda import (
     compute_char_prototypes_32d,
 )
 from training.core.char_tokenizer import CharTokenizer
-from evals.verify_phase4_v3_cplus_50k import (
+from evals.verify_phase4_v3_holographic_50k import load_pretrained_translator_32d
+from evals.verify_phase4_v4_anchor_50k import _cavity85_bigram
+from evals.verify_phase4_v42_pure_zgod_50k import build_pure_zgod_chunk_cache
+from training.infra.bicameral_runtime_utils import (
+    ORACLE_REF_ROW,
+    SWAP_PROBE_SPECS,
     _cosine_lr,
     _fmt_f3,
     _fmt_pct,
+    _move_state_to_cpu,
+    _select_side_by_side_examples,
+    _slice_active_ids,
+    _spherical_mix_exact,
     _strip_gen_texts,
+    _sync_if_cuda,
+    apply_pure_zgod_cavity_augmentation,
     build_full_sentence_cache,
+    check_entity_order,
     compute_whitening_stats,
     encode_ctx_batch,
     encode_raw_char_ids,
+    encode_real_active_ctx,
     encode_texts_dual_raw,
-    pack_id_sequences,
-    slice_cache,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    SWAP_PROBE_SPECS,
-    _select_side_by_side_examples,
-    _spherical_mix_exact,
-    _sync_if_cuda,
-    check_entity_order,
+    evaluate_v4_scorecard,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    load_pretrained_translator_32d,
-    resolve_device,
-    set_seed,
-)
-from evals.verify_phase4_v4_anchor_50k import (
-    ORACLE_REF_ROW,
-    _cavity85_bigram,
-    _move_state_to_cpu,
-    encode_real_active_ctx,
-    evaluate_v4_scorecard,
+    pack_id_sequences,
     pack_real_active_ctx_ids,
+    resolve_device,
     score_generated_texts_v4,
-)
-from evals.verify_phase4_v42_pure_zgod_50k import (
-    apply_pure_zgod_cavity_augmentation,
-    build_pure_zgod_chunk_cache,
+    set_seed,
+    slice_cache,
 )
 
 ARM_SPECS: Dict[str, Dict[str, Any]] = {
@@ -102,18 +97,6 @@ REF_ROWS: List[Tuple[str, Dict[str, Any]]] = [
     ("#096 pure_zgod_24 (4-rd)", {"char_pred": 0.318, "char_ora": 0.400, "short": 0.382, "long": 0.169, "long_bi": 0.323, "bi_f1": 0.410, "order": 0.635, "rt": "0.772/0.659", "sem_r1": 0.826, "ent_rec": 0.218, "cav85": 0.328, "non_stut": 0.991}),
     ("#096 pure_zgod_12 (4-rd)", {"char_pred": 0.380, "char_ora": 0.473, "short": 0.449, "long": 0.223, "long_bi": 0.357, "bi_f1": 0.450, "order": 0.666, "rt": "0.783/0.681", "sem_r1": 0.871, "ent_rec": 0.252, "cav85": 0.333, "non_stut": 0.990}),
 ]
-
-
-def _slice_active_ids(
-    p_act_ids: torch.Tensor,
-    a_mask: torch.Tensor,
-    pad_id: int,
-    device: torch.device,
-) -> torch.Tensor:
-    bsz, eff_len = a_mask.size(0), a_mask.size(1)
-    if bool(a_mask.any()):
-        return p_act_ids[:, :eff_len].to(device=device, dtype=torch.long)
-    return torch.full((bsz, eff_len), int(pad_id), device=device, dtype=torch.long)
 
 
 def build_v43_arm_models(

@@ -42,41 +42,38 @@ except ModuleNotFoundError:
     )
 
 from training.core.char_tokenizer import CharTokenizer
-from evals.verify_phase4_v3_cplus_50k import (
+from evals.verify_phase4_v3_holographic_50k import load_pretrained_translator_32d
+from evals.verify_phase4_v4_anchor_50k import _cavity85_bigram
+from training.infra.bicameral_runtime_utils import (
+    ORACLE_REF_ROW,
+    SWAP_PROBE_SPECS,
     _cosine_lr,
     _fmt_f3,
     _fmt_pct,
+    _move_state_to_cpu,
+    _select_side_by_side_examples,
+    _spherical_mix_batched,
+    _spherical_mix_exact,
     _strip_gen_texts,
+    _sync_if_cuda,
+    apply_pure_zgod_cavity_augmentation,
     build_full_sentence_cache,
+    check_entity_order,
     compute_whitening_stats,
     encode_ctx_batch,
     encode_raw_char_ids,
+    encode_real_active_ctx,
     encode_texts_dual_raw,
-    pack_id_sequences,
-    slice_cache,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    SWAP_PROBE_SPECS,
-    _select_side_by_side_examples,
-    _spherical_mix_exact,
-    _sync_if_cuda,
-    check_entity_order,
+    evaluate_v4_scorecard,
     get_amp_context,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
-    load_pretrained_translator_32d,
-    resolve_device,
-    set_seed,
-)
-from evals.verify_phase4_v4_anchor_50k import (
-    ORACLE_REF_ROW,
-    _cavity85_bigram,
-    _move_state_to_cpu,
-    _spherical_mix_batched,
-    encode_real_active_ctx,
-    evaluate_v4_scorecard,
+    pack_id_sequences,
     pack_real_active_ctx_ids,
+    resolve_device,
     score_generated_texts_v4,
+    set_seed,
+    slice_cache,
 )
 
 ARM_SPECS: Dict[str, Dict[str, int]] = {
@@ -171,28 +168,6 @@ def build_pure_zgod_chunk_cache(
         "parent_active_ctx_ids": parent_active_ids,
         "parent_active_ctx_lens": parent_active_lens,
     }
-
-
-def apply_pure_zgod_cavity_augmentation(
-    z_chunk_raw: torch.Tensor,
-    prob: float,
-    alpha_min: float = 0.85,
-    alpha_max: float = 1.00,
-    generator: Optional[torch.Generator] = None,
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Radius-preserving spherical cavity augmentation strictly on raw z_chunk."""
-    z_f = z_chunk_raw.float()
-    bsz = z_f.size(0)
-    if prob <= 0.0 or bsz == 0:
-        return z_f.clone(), torch.zeros(bsz, device=z_f.device, dtype=torch.bool)
-    aug_mask = torch.rand(bsz, device=z_f.device, generator=generator) < float(prob)
-    if not bool(aug_mask.any()):
-        return z_f.clone(), aug_mask
-    alpha_z = torch.empty((bsz, 1), device=z_f.device, dtype=torch.float32).uniform_(
-        float(alpha_min), float(alpha_max), generator=generator
-    )
-    z_mixed = _spherical_mix_batched(z_f, alpha_z, w_sub_ortho=None, generator=generator)
-    return torch.where(aug_mask.unsqueeze(-1), z_mixed, z_f), aug_mask
 
 
 def train_v42_arm(

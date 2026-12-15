@@ -30,30 +30,26 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from evals.verify_phase4_v3_cplus_50k import (
+from training.infra.bicameral_runtime_utils import (
     _cosine_lr,
+    char_bigram_f1,
+    compute_context_entity_recall,
     encode_ctx_batch,
     encode_raw_char_ids,
-    pack_id_sequences,
-)
-from evals.verify_phase4_v3_holographic_50k import (
-    char_bigram_f1,
+    encode_real_active_ctx,
+    extract_shared_context_entities,
     load_corpus_splits,
     load_frozen_phase1_v3_encoder,
     non_stutter_rate,
-    resolve_device,
-    set_seed,
-)
-from evals.verify_phase4_v4_anchor_50k import (
-    compute_context_entity_recall,
-    encode_real_active_ctx,
-    extract_shared_context_entities,
+    pack_id_sequences,
     pack_real_active_ctx_ids,
+    resolve_device,
     score_generated_texts_v4,
+    set_seed,
 )
 from model.phase4_v43_utf8_utils import (
     sample_simplex_best_of_k_p1,

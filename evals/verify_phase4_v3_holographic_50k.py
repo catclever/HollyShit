@@ -91,70 +91,36 @@ except ImportError:
     try:
         from model.phase2_translator_v3_cuda import ContinuousToTextTranslator32D
     except ImportError:
-        from evals.verify_plan_b_wave_flow import ContinuousToTextTranslator32D
+        from experiments.phase4_plan_b_and_v35.verify_plan_b_wave_flow import ContinuousToTextTranslator32D
 
 
-DEFAULT_CORPUS_CANDIDATES: Tuple[str, ...] = (
-    "corpus_planb_50k.jsonl",
-    "data/corpus_planb_50k.jsonl",
-    "evals/corpus_planb_50k.jsonl",
-    "/content/drive/MyDrive/hollyshit/data/corpus_planb_50k.jsonl",
-    "/content/drive/MyDrive/hollyshit/corpus_planb_50k.jsonl",
-    "/Users/kael/.gemini/antigravity/brain/8fab1fa1-2dc3-4ba7-bf11-56b9be189851/"
-    "scratch/planb_verify_bundle/corpus_planb_50k.jsonl",
+from training.infra.bicameral_runtime_utils import (
+    DEFAULT_CORPUS_CANDIDATES,
+    SWAP_PROBE_PAIRS,
+    SWAP_PROBE_SPECS,
+    _auto_discover_corpus_jsonl,
+    _build_splits_from_parquet,
+    _find_entity_position,
+    _fp32_autocast_off,
+    _infer_p1_v3_arch_from_state_dict,
+    _resolve_phase1_v3_ckpt_dir,
+    _select_side_by_side_examples,
+    _spherical_mix_exact,
+    _sync_if_cuda,
+    aligned_content_acc,
+    char_bigram_f1,
+    char_unigram_bag_f1,
+    check_entity_order,
+    get_amp_context,
+    load_corpus_splits,
+    load_frozen_phase1_v3_encoder,
+    non_stutter_rate,
+    order_retention_score,
+    reencode_texts_z_god,
+    resolve_device,
+    set_seed,
+    strip_special_tokens,
 )
-
-SWAP_PROBE_SPECS: List[Dict[str, Any]] = [
-    {
-        "name": "cat_mouse",
-        "sent_a": "小猫一直在院子里追逐那只灰老鼠",
-        "sent_b": "灰老鼠一直在院子里追逐那只小猫",
-        "entity_1": "小猫",
-        "entity_2": "灰老鼠",
-        "entity_1_aliases": ["小猫", "猫"],
-        "entity_2_aliases": ["灰老鼠", "老鼠", "鼠"],
-    },
-    {
-        "name": "doctor_patient",
-        "sent_a": "年轻的医生连夜救活了重伤的病人",
-        "sent_b": "重伤的病人连夜救活了年轻的医生",
-        "entity_1": "医生",
-        "entity_2": "病人",
-        "entity_1_aliases": ["医生", "医"],
-        "entity_2_aliases": ["病人", "病"],
-    },
-    {
-        "name": "brother_sister_book",
-        "sent_a": "哥哥主动把那本旧书借给了妹妹",
-        "sent_b": "妹妹主动把那本旧书借给了哥哥",
-        "entity_1": "哥哥",
-        "entity_2": "妹妹",
-        "entity_1_aliases": ["哥哥", "哥"],
-        "entity_2_aliases": ["妹妹", "妹"],
-    },
-    {
-        "name": "fox_crow_cheese",
-        "sent_a": "狡猾的狐狸骗走了树上乌鸦的奶酪",
-        "sent_b": "树上的乌鸦骗走了狡猾狐狸的奶酪",
-        "entity_1": "狐狸",
-        "entity_2": "乌鸦",
-        "entity_1_aliases": ["狐狸", "狐"],
-        "entity_2_aliases": ["乌鸦", "鸦"],
-    },
-    {
-        "name": "company_engineer",
-        "sent_a": "公司解雇了一位经验丰富的老工程师",
-        "sent_b": "一位经验丰富的老工程师解雇了公司",
-        "entity_1": "公司",
-        "entity_2": "工程师",
-        "entity_1_aliases": ["公司"],
-        "entity_2_aliases": ["工程师", "工程"],
-    },
-]
-
-SWAP_PROBE_PAIRS: List[Tuple[str, str]] = [
-    (spec["sent_a"], spec["sent_b"]) for spec in SWAP_PROBE_SPECS
-]
 
 VALID_COND_MODES: Tuple[str, ...] = ("holo_unfold", "flat_zgod", "oracle_h_tokens")
 
@@ -162,41 +128,6 @@ VALID_COND_MODES: Tuple[str, ...] = ("holo_unfold", "flat_zgod", "oracle_h_token
 # ---------------------------------------------------------------------------
 # Runtime & Math Helpers
 # ---------------------------------------------------------------------------
-
-
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
-
-def resolve_device(device_arg: str) -> torch.device:
-    if device_arg == "auto":
-        if torch.cuda.is_available():
-            return torch.device("cuda")
-        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-            return torch.device("mps")
-        return torch.device("cpu")
-    return torch.device(device_arg)
-
-
-def get_amp_context(device: torch.device):
-    if device.type == "cuda":
-        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        return torch.amp.autocast("cuda", dtype=dtype), dtype
-    return nullcontext(), torch.float32
-
-
-def _fp32_autocast_off(device: torch.device):
-    if device.type in ("cuda", "cpu", "mps", "xpu"):
-        return torch.autocast(device_type=device.type, enabled=False)
-    return nullcontext()
-
-
-def _sync_if_cuda(device: torch.device) -> None:
-    if device.type == "cuda":
-        torch.cuda.synchronize(device)
 
 
 def build_pos_freqs(num_pos_freqs: int = 8) -> torch.Tensor:
@@ -1506,162 +1437,6 @@ class HolographicBrocaWaveFlowLeftBrain(nn.Module):
 # ---------------------------------------------------------------------------
 
 
-def _resolve_phase1_v3_ckpt_dir(p1_ckpt: str) -> str:
-    if not p1_ckpt:
-        raise FileNotFoundError("Phase 1 v3 checkpoint path (--p1_ckpt) is empty.")
-    if os.path.isfile(p1_ckpt):
-        return p1_ckpt
-    ok, _ = _is_valid_phase1_v3_ckpt_dir(p1_ckpt)
-    if ok:
-        return p1_ckpt
-    if not os.path.isdir(p1_ckpt):
-        raise FileNotFoundError(f"Phase 1 v3 checkpoint not found at: {p1_ckpt}")
-
-    cands: List[Tuple[int, int, str]] = []
-    for entry in sorted(os.listdir(p1_ckpt)):
-        child = os.path.join(p1_ckpt, entry)
-        ok_c, step_c = _is_valid_phase1_v3_ckpt_dir(child)
-        if not ok_c:
-            continue
-        is_emerg = 0 if ("emergency" in entry) else 1
-        cands.append((int(step_c or 0), is_emerg, child))
-    if cands:
-        cands.sort(key=lambda item: (item[0], item[1], item[2]))
-        chosen = cands[-1][2]
-        print(f"[P1 v3] Auto-resolved checkpoint: {chosen} (step={cands[-1][0]})", flush=True)
-        return chosen
-
-    raise FileNotFoundError(f"No valid Phase 1 v3 checkpoint found under: {p1_ckpt}")
-
-
-def _infer_p1_v3_arch_from_state_dict(sd: Dict[str, torch.Tensor]) -> Dict[str, Any]:
-    vocab_size, d_model = int(sd["tok_emb.weight"].shape[0]), int(sd["tok_emb.weight"].shape[1])
-    d_sub = int(sd["char_subspace_proj.weight"].shape[0])
-    z_dim = int(sd["holo_pooler.glob_lin.weight"].shape[0])
-    num_slots = int(sd["holo_pooler.holo_dict"].shape[0])
-    slot_code_dim = int(sd["holo_pooler.holo_dict"].shape[1])
-    num_pos_freqs = int(sd["holo_pooler.pos_mlp.0.weight"].shape[1]) // 2
-    layer_indices = {
-        int(m.group(1))
-        for k in sd.keys()
-        for m in [re.match(r"^layers\.(\d+)\.", k)]
-        if m is not None
-    }
-    n_layers = (max(layer_indices) + 1) if layer_indices else 6
-    return {
-        "vocab_size": vocab_size,
-        "d_model": d_model,
-        "n_heads": 8 if d_model % 8 == 0 else max(1, d_model // 64),
-        "n_layers": n_layers,
-        "z_dim": z_dim,
-        "d_sub": d_sub,
-        "num_slots": num_slots,
-        "slot_code_dim": slot_code_dim,
-        "num_pos_freqs": num_pos_freqs,
-    }
-
-
-def load_frozen_phase1_v3_encoder(
-    p1_ckpt: str,
-    device: torch.device,
-) -> Dict[str, Any]:
-    """
-    Loads frozen Phase 1 v3 `HolographicCharEncoderV3CUDA` plus `proto_unit`, `logit_scale`,
-    `tok_emb_unit`, and `w_sub` from either a standard Phase 1 v3 checkpoint directory or a
-    compact `.pt` bundle.
-    """
-    resolved = _resolve_phase1_v3_ckpt_dir(p1_ckpt)
-    arch_cfg: Dict[str, Any] = {}
-    ca_state: Optional[Dict[str, torch.Tensor]] = None
-    teacher_ckpt_hint: Optional[str] = None
-    global_step = 0
-
-    if os.path.isfile(resolved):
-        ckpt = _torch_load_compat(resolved, map_location="cpu")
-        if "config" in ckpt and isinstance(ckpt["config"], dict):
-            arch_cfg = dict(ckpt["config"])
-        sd = ckpt.get("student_state") or ckpt.get("state_dict") or ckpt
-        if not arch_cfg:
-            arch_cfg = _infer_p1_v3_arch_from_state_dict(sd)
-        arch_cfg.pop("version", None)
-        encoder = HolographicCharEncoderV3CUDA(**arch_cfg)
-        encoder.load_state_dict({k: v.float() for k, v in sd.items()}, strict=True)
-        ca_state = ckpt.get("char_anchor_head_state")
-        global_step = int(ckpt.get("global_step", 0))
-        teacher_ckpt_hint = ckpt.get("teacher_ckpt")
-    else:
-        stats_path = os.path.join(resolved, "char_subspace_stats.pt")
-        if os.path.isfile(stats_path):
-            st_meta = _torch_load_compat(stats_path, map_location="cpu")
-            if isinstance(st_meta, dict):
-                if isinstance(st_meta.get("arch_config"), dict):
-                    arch_cfg = dict(st_meta["arch_config"])
-                teacher_ckpt_hint = st_meta.get("teacher_ckpt")
-                if st_meta.get("global_step") is not None:
-                    global_step = int(st_meta["global_step"])
-
-        if not arch_cfg:
-            stu_pt = os.path.join(resolved, "student.pt")
-            if os.path.isfile(stu_pt):
-                arch_cfg = _infer_p1_v3_arch_from_state_dict(
-                    _torch_load_compat(stu_pt, map_location="cpu")
-                )
-            else:
-                from safetensors.torch import load_file as load_safetensors_file
-
-                for fn in (
-                    "phase1_v3_charencoder.safetensors",
-                    "phase1_charencoder.safetensors",
-                    "student.safetensors",
-                ):
-                    fp = os.path.join(resolved, fn)
-                    if os.path.isfile(fp):
-                        arch_cfg = _infer_p1_v3_arch_from_state_dict(load_safetensors_file(fp))
-                        break
-
-        arch_cfg.pop("version", None)
-        encoder = HolographicCharEncoderV3CUDA(**arch_cfg)
-        meta = load_phase1_v3_checkpoint(resolved, encoder, device=torch.device("cpu"))
-        if global_step == 0:
-            global_step = int(meta.get("global_step", 0))
-
-        ca_path = os.path.join(resolved, "char_anchor_head.pt")
-        if os.path.isfile(ca_path) and os.path.getsize(ca_path) > 0:
-            ca_state = _torch_load_compat(ca_path, map_location="cpu")
-
-    encoder = encoder.float().to(device).eval()
-    for p in encoder.parameters():
-        p.requires_grad_(False)
-
-    if ca_state is not None and "char_prototypes" in ca_state:
-        proto_unit = F.normalize(ca_state["char_prototypes"].float(), p=2, dim=-1)
-        logit_scale = float(
-            ca_state.get("logit_scale", torch.tensor(20.0)).float().clamp(1.0, 60.0).item()
-        )
-    else:
-        with torch.no_grad():
-            all_ids = torch.arange(encoder.vocab_size, device=device, dtype=torch.long)
-            emb_u = encoder.get_normalized_embeddings(all_ids)
-            h_mean = encoder.char_token_mean.detach().to(device=device, dtype=emb_u.dtype)
-            proto_raw = encoder.char_subspace_proj(emb_u - h_mean).float().cpu()
-            proto_unit = F.normalize(proto_raw, p=2, dim=-1, eps=1e-6)
-        logit_scale = 20.0
-
-    tok_emb_unit = F.normalize(encoder.tok_emb.weight.detach().float().cpu(), p=2, dim=-1)
-    w_sub = encoder.char_subspace_proj.weight.detach().float().cpu()
-
-    return {
-        "ckpt_path": resolved,
-        "global_step": global_step,
-        "teacher_ckpt_hint": teacher_ckpt_hint,
-        "encoder": encoder,
-        "proto_unit": proto_unit,
-        "logit_scale": logit_scale,
-        "tok_emb_unit": tok_emb_unit,
-        "w_sub": w_sub,
-    }
-
-
 def load_frozen_phase0_v4_unfolder(
     p0_ckpt: str,
     device: torch.device,
@@ -1852,127 +1627,6 @@ def load_pretrained_translator_32d(
 # ---------------------------------------------------------------------------
 # Corpus Loader (Auto-Discover `corpus_planb_50k.jsonl` or Parquet Fallback)
 # ---------------------------------------------------------------------------
-
-
-def _auto_discover_corpus_jsonl(corpus_path: Optional[str]) -> Optional[str]:
-    if corpus_path:
-        if os.path.isfile(corpus_path) and os.path.getsize(corpus_path) > 0:
-            return corpus_path
-        ws_cand = os.path.join(_REPO_ROOT, corpus_path)
-        if os.path.isfile(ws_cand) and os.path.getsize(ws_cand) > 0:
-            return ws_cand
-        raise FileNotFoundError(f"Explicit --corpus_path not found: {corpus_path}")
-
-    for cand in DEFAULT_CORPUS_CANDIDATES:
-        full = cand if os.path.isabs(cand) else os.path.join(_REPO_ROOT, cand)
-        if os.path.isfile(full) and os.path.getsize(full) > 0:
-            return full
-    return None
-
-
-def _build_splits_from_parquet(
-    parquet_path: str,
-    n_train: int = 50000,
-    n_val: int = 1000,
-    seed: int = 42,
-) -> Dict[str, List[dict]]:
-    if not os.path.isfile(parquet_path):
-        raise FileNotFoundError(
-            f"Neither `corpus_planb_50k.jsonl` nor fallback Parquet `{parquet_path}` exists."
-        )
-
-    texts: List[str] = []
-    try:
-        import pyarrow.parquet as pq
-
-        tbl = pq.read_table(parquet_path)
-        col_name = "chunks" if "chunks" in tbl.column_names else tbl.column_names[0]
-        texts = [str(x).strip() for x in tbl[col_name].to_pylist()]
-    except ImportError:
-        import pandas as pd
-
-        df = pd.read_parquet(parquet_path)
-        col_name = "chunks" if "chunks" in df.columns else df.columns[0]
-        texts = [str(x).strip() for x in df[col_name].tolist()]
-
-    # Build contiguous (ctx, target) pairs from disjoint prefix (train) and tail (val)
-    val_start = max(len(texts) - max(n_val * 4, 4000), len(texts) // 2)
-    rng = random.Random(seed)
-
-    def _collect(lo: int, hi: int, split_name: str, limit: int) -> List[dict]:
-        short_recs: List[dict] = []
-        long_recs: List[dict] = []
-        for idx in range(max(lo, 1), min(hi, len(texts))):
-            tgt = texts[idx]
-            ctx = texts[idx - 1]
-            if len(tgt) < 6 or len(tgt) > 84 or len(ctx) < 2:
-                continue
-            rec = {
-                "doc_id": f"{split_name}_{idx}",
-                "split": split_name,
-                "domain": "general",
-                "ctx_text": ctx,
-                "target_text": tgt,
-            }
-            if len(tgt) <= 30:
-                short_recs.append(rec)
-            else:
-                long_recs.append(rec)
-            if len(short_recs) >= limit and len(long_recs) >= limit:
-                break
-        rng.shuffle(short_recs)
-        rng.shuffle(long_recs)
-        target_long = min(len(long_recs), int(round(limit * 0.30)))
-        target_short = min(len(short_recs), limit - target_long)
-        picked = short_recs[:target_short] + long_recs[:target_long]
-        if len(picked) < limit:
-            rem = short_recs[target_short:] + long_recs[target_long:]
-            picked.extend(rem[: limit - len(picked)])
-        rng.shuffle(picked)
-        return picked[:limit]
-
-    return {
-        "train": _collect(1, val_start, "train", n_train),
-        "val": _collect(val_start + 1, len(texts), "val", n_val),
-    }
-
-
-def load_corpus_splits(
-    corpus_path: Optional[str] = None,
-    parquet_path: Optional[str] = None,
-    max_train_samples: int = 0,
-    max_val_samples: int = 0,
-    seed: int = 42,
-) -> Tuple[Dict[str, List[dict]], str]:
-    found_jsonl = _auto_discover_corpus_jsonl(corpus_path)
-    if found_jsonl is not None:
-        splits: Dict[str, List[dict]] = {"train": [], "val": []}
-        with open(found_jsonl, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                rec = json.loads(line)
-                sp = rec.get("split", "")
-                if sp in splits:
-                    splits[sp].append(rec)
-        source_desc = found_jsonl
-    else:
-        pq_path = parquet_path or "data/Basic_ZH/chunked_mixed_omni.parquet"
-        pq_resolved = resolve_or_fetch_parquet_path(pq_path, None, {})
-        splits = _build_splits_from_parquet(
-            pq_resolved,
-            n_train=max_train_samples if max_train_samples > 0 else 50000,
-            n_val=max_val_samples if max_val_samples > 0 else 1000,
-            seed=seed,
-        )
-        source_desc = pq_resolved
-
-    if max_train_samples > 0:
-        splits["train"] = splits["train"][:max_train_samples]
-    if max_val_samples > 0:
-        splits["val"] = splits["val"][:max_val_samples]
-    return splits, source_desc
 
 
 # ---------------------------------------------------------------------------
@@ -2779,108 +2433,6 @@ def train_holographic_wave_flow(
 # ---------------------------------------------------------------------------
 
 
-def non_stutter_rate(text: str) -> float:
-    if len(text) < 2:
-        return 1.0
-    repeats = sum(1 for i in range(1, len(text)) if text[i] == text[i - 1])
-    return 1.0 - (repeats / float(len(text) - 1))
-
-
-def char_unigram_bag_f1(gen_text: str, gt_text: str) -> float:
-    """Order-blind character unigram multiset F1 overlap (bag-of-chars control)."""
-    if len(gen_text) == 0 and len(gt_text) == 0:
-        return 1.0
-    if len(gen_text) == 0 or len(gt_text) == 0:
-        return 0.0
-    ug_gen = Counter(gen_text)
-    ug_gt = Counter(gt_text)
-    overlap = sum((ug_gen & ug_gt).values())
-    if overlap == 0:
-        return 0.0
-    prec = float(overlap) / float(len(gen_text))
-    rec = float(overlap) / float(len(gt_text))
-    return 2.0 * prec * rec / (prec + rec)
-
-
-def char_bigram_f1(gen_text: str, gt_text: str) -> float:
-    """Order-sensitive character bigram multiset F1 overlap with GT."""
-    if len(gen_text) == 0 and len(gt_text) == 0:
-        return 1.0
-    if len(gen_text) < 2 or len(gt_text) < 2:
-        if len(gen_text) < 2 and len(gt_text) < 2:
-            return 1.0 if gen_text == gt_text and len(gt_text) > 0 else 0.0
-        return 0.0
-    bg_gen = Counter(gen_text[i : i + 2] for i in range(len(gen_text) - 1))
-    bg_gt = Counter(gt_text[i : i + 2] for i in range(len(gt_text) - 1))
-    overlap = sum((bg_gen & bg_gt).values())
-    if overlap == 0:
-        return 0.0
-    prec = float(overlap) / float(len(gen_text) - 1)
-    rec = float(overlap) / float(len(gt_text) - 1)
-    return 2.0 * prec * rec / (prec + rec)
-
-
-def order_retention_score(bigram_f1: float, unigram_bag_f1: float) -> float:
-    """`OrderRetention = BigramF1 / max(UnigramBagF1, 1e-6)` (separates order from char-bag)."""
-    if unigram_bag_f1 <= 1e-6:
-        return 0.0
-    return float(bigram_f1) / max(float(unigram_bag_f1), 1e-6)
-
-
-def strip_special_tokens(ids: List[int], tokenizer: Any) -> List[int]:
-    special = {
-        tokenizer.pad_token_id,
-        tokenizer.unk_token_id,
-        tokenizer.bos_token_id,
-        tokenizer.eos_token_id,
-    }
-    return [i for i in ids if i not in special]
-
-
-def aligned_content_acc(gen_ids: List[int], gt_ids: List[int], tokenizer: Any) -> float:
-    g = strip_special_tokens(gen_ids, tokenizer)
-    t = strip_special_tokens(gt_ids, tokenizer)
-    denom = max(len(g), len(t), 1)
-    matches = sum(1 for a, b in zip(g, t) if a == b)
-    return float(matches) / float(denom)
-
-
-@torch.no_grad()
-def reencode_texts_z_god(
-    texts: List[str],
-    encoder: HolographicCharEncoderV3CUDA,
-    tokenizer: Any,
-    max_target_len: int,
-    batch_size: int,
-    device: torch.device,
-) -> torch.Tensor:
-    """Re-encodes generated texts through frozen Phase 1 v3 to obtain `z_god_pred [N, z_dim]`."""
-    n = len(texts)
-    if n == 0:
-        return torch.zeros((0, encoder.z_dim), dtype=torch.float32)
-    pad_id = int(tokenizer.pad_token_id)
-    amp_ctx, _ = get_amp_context(device)
-    g_out = torch.zeros((n, encoder.z_dim), dtype=torch.float32)
-
-    for s in range(0, n, batch_size):
-        e = min(s + batch_size, n)
-        seq_list = [
-            tokenizer.encode(txt, add_special_tokens=True)[:max_target_len] for txt in texts[s:e]
-        ]
-        l_max = max((len(x) for x in seq_list), default=1)
-        l_max = max(l_max, 1)
-        ids = torch.full((e - s, l_max), pad_id, dtype=torch.long)
-        for i, seq in enumerate(seq_list):
-            if len(seq) > 0:
-                ids[i, : len(seq)] = torch.tensor(seq, dtype=torch.long)
-        ids_dev = ids.to(device)
-        mask_dev = (ids_dev != pad_id).float()
-        with amp_ctx:
-            res = encoder.encode_dual(ids_dev, attention_mask=mask_dev, return_hidden=False)
-        g_out[s:e] = res["z_god"].float().cpu()
-    return g_out
-
-
 @torch.no_grad()
 def compute_round_trip_z_and_unfold(
     gen_z_god: torch.Tensor,
@@ -3195,55 +2747,6 @@ def evaluate_single_decoding_mode(
     return summary, per_item
 
 
-def _select_side_by_side_examples(
-    recs: List[dict], true_lens: List[int], k: int = 12
-) -> List[Tuple[int, str]]:
-    n = len(recs)
-    chosen: List[Tuple[int, str]] = []
-    used = set()
-
-    def _dom(i: int) -> str:
-        return str(recs[i].get("domain", "")).lower()
-
-    def _is_code(i: int) -> bool:
-        d = _dom(i)
-        return any(tok in d for tok in ("code", "python", "prog", "tech"))
-
-    def _is_dialogue(i: int) -> bool:
-        d = _dom(i)
-        if any(tok in d for tok in ("dialog", "chat", "conv", "daily", "spoken", "role")):
-            return True
-        ctx = recs[i].get("ctx_text", "")
-        return ("？" in ctx or "?" in ctx) and (not _is_code(i)) and true_lens[i] <= 40
-
-    q_each = max(1, k // 3)
-    for i in range(n):
-        if len(chosen) >= q_each:
-            break
-        if _is_dialogue(i) and not _is_code(i):
-            chosen.append((i, "dialogue"))
-            used.add(i)
-    for i in range(n):
-        if len(chosen) >= q_each * 2:
-            break
-        if i not in used and not _is_code(i) and not _is_dialogue(i):
-            chosen.append((i, "qa_general"))
-            used.add(i)
-    for i in range(n):
-        if len(chosen) >= k:
-            break
-        if i not in used and (_is_code(i) or true_lens[i] >= 33):
-            chosen.append((i, "code_long"))
-            used.add(i)
-    for i in range(n):
-        if len(chosen) >= k:
-            break
-        if i not in used:
-            chosen.append((i, "other"))
-            used.add(i)
-    return chosen[:k]
-
-
 @torch.no_grad()
 def evaluate_head_to_head(
     flow_model: HolographicBrocaWaveFlowLeftBrain,
@@ -3403,42 +2906,6 @@ def evaluate_head_to_head(
 # ---------------------------------------------------------------------------
 # Role-Swap End-to-End Reconstruction Audit (`eval_role_swap_reconstruction`)
 # ---------------------------------------------------------------------------
-
-
-def _find_entity_position(
-    text: str, primary: str, aliases: Optional[Sequence[str]] = None
-) -> int:
-    if primary:
-        pos = text.find(primary)
-        if pos >= 0:
-            return pos
-    if aliases:
-        for al in aliases:
-            if al and al != primary:
-                pos = text.find(al)
-                if pos >= 0:
-                    return pos
-    return -1
-
-
-def check_entity_order(
-    text: str,
-    first_entity: str,
-    second_entity: str,
-    first_aliases: Optional[Sequence[str]] = None,
-    second_aliases: Optional[Sequence[str]] = None,
-) -> Dict[str, Any]:
-    p1 = _find_entity_position(text, first_entity, first_aliases)
-    p2 = _find_entity_position(text, second_entity, second_aliases)
-    strict_p1 = text.find(first_entity) if first_entity else -1
-    strict_p2 = text.find(second_entity) if second_entity else -1
-    return {
-        "pos_first": p1,
-        "pos_second": p2,
-        "both_present": (p1 >= 0) and (p2 >= 0),
-        "order_correct": (p1 >= 0) and (p2 >= 0) and (p1 < p2),
-        "exact_order_correct": (strict_p1 >= 0) and (strict_p2 >= 0) and (strict_p1 < strict_p2),
-    }
 
 
 @torch.no_grad()
@@ -3640,22 +3107,6 @@ def eval_role_swap_reconstruction(
 # ---------------------------------------------------------------------------
 # End-to-End Cavity Perturbation Sweep (`eval_cavity_sweep`)
 # ---------------------------------------------------------------------------
-
-
-def _spherical_mix_exact(vec: torch.Tensor, eps: torch.Tensor, alpha: float) -> torch.Tensor:
-    """
-    Perturbs `vec` on the hypersphere preserving exact radius `||vec||_2` and exact cosine
-    `cos(mixed, vec) == alpha` (by orthogonalizing `eps` against `vec`).
-    """
-    norm_v = vec.norm(dim=-1, keepdim=True).clamp(min=1e-8)
-    u_v = vec / norm_v
-    if alpha >= 1.0 - 1e-7:
-        return vec.clone()
-    eps_orth = eps - (eps * u_v).sum(dim=-1, keepdim=True) * u_v
-    u_e = F.normalize(eps_orth, p=2, dim=-1, eps=1e-8)
-    beta = math.sqrt(max(0.0, 1.0 - alpha * alpha))
-    mixed_dir = F.normalize(alpha * u_v + beta * u_e, p=2, dim=-1, eps=1e-8)
-    return mixed_dir * norm_v
 
 
 @torch.no_grad()
