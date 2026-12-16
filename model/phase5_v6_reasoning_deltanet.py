@@ -41,7 +41,9 @@ Graveyard compliance:
 
 from __future__ import annotations
 
+import json
 import math
+import os
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import torch
@@ -84,6 +86,8 @@ __all__ = [
     "build_clause_intact_knowledge_pool",
     "Phase5V6ReasoningPlanner",
     "Phase5V6RightBrain",
+    "export_phase5_v6_safetensors",
+    "load_phase5_v6_planner",
     # Re-exported Phase 5 v5 / P1 / P4 primitives for unified downstream imports
     "PureZGodWhitenerV5",
     "ModeQuerySubspaceGeodesicHeadV5",
@@ -404,7 +408,7 @@ class GatedDeltaNetBlockV6(nn.Module):
                 curr_state, q_t, k_t, v_t, alpha_t, beta_t
             )
 
-        out_gated = (out_t.to(dtype=x_t.dtype) * F.silu(g_gate)).reshape(
+        out_gated = (out_t.to(dtype=g_gate.dtype) * F.silu(g_gate)).reshape(
             bsz, self.num_heads * self.d_v
         )
         h = x_t + self.o_proj(out_gated)
@@ -466,7 +470,7 @@ class GatedDeltaNetBlockV6(nn.Module):
                     out_t = torch.where(act_t.view(bsz, 1, 1), out_t, torch.zeros_like(out_t))
                 else:
                     curr_state = cand_state
-                outs.append(out_t.to(dtype=x_seq.dtype))
+                outs.append(out_t.to(dtype=g_seq.dtype))
 
         out_seq = torch.stack(outs, dim=1)
         out_gated = (out_seq * F.silu(g_seq)).reshape(bsz, seq_len, self.num_heads * self.d_v)
@@ -475,7 +479,7 @@ class GatedDeltaNetBlockV6(nn.Module):
         f_gate, f_val = self.ffn_in(self.ffn_norm(h)).chunk(2, dim=-1)
         h_seq = h + self.ffn_out(F.silu(f_gate) * f_val)
         if m_bool is not None:
-            h_seq = torch.where(m_bool.unsqueeze(-1), h_seq, x_seq)
+            h_seq = torch.where(m_bool.unsqueeze(-1), h_seq, x_seq.to(dtype=h_seq.dtype))
         if return_state:
             return h_seq, curr_state
         return h_seq
@@ -683,8 +687,8 @@ class PromptCrossReadoutV6(nn.Module):
             ctx = torch.matmul(attn, v.float()).squeeze(2).reshape(bsz, self.d_model)
             attn_mean = attn.squeeze(2).mean(dim=1)  # (B, M_p)
 
-        out = self.o_proj(ctx)
-        out = out * has_any.float().unsqueeze(-1)
+        out = self.o_proj(_cast_for_mod(ctx, self.o_proj.weight))
+        out = out * has_any.to(dtype=out.dtype).unsqueeze(-1)
         return out, attn_mean
 
 
@@ -716,6 +720,7 @@ class LatentPromptPointerHeadV6(nn.Module):
         num_heads: int = 4,
         d_role: int = 32,
         d_level: int = 32,
+        pure_scalar_gate: bool = False,
     ) -> None:
         super().__init__()
         self.d_model = int(d_model)
@@ -729,6 +734,7 @@ class LatentPromptPointerHeadV6(nn.Module):
         self.d_head = self.d_ptr // self.num_heads
         self.d_role = int(d_role)
         self.d_level = int(d_level)
+        self.pure_scalar_gate = bool(pure_scalar_gate)
 
         # ZERO pos_emb anywhere (#040 strict permutation invariance)
         self.role_emb = nn.Embedding(2, self.d_role)  # 0=[FACT], 1=[QUERY]
@@ -759,15 +765,29 @@ class LatentPromptPointerHeadV6(nn.Module):
         init_inv_sp = math.log(math.expm1(4.0))
         self.anchor_cos_scale = nn.Parameter(torch.full((3,), init_inv_sp, dtype=torch.float32))
 
-        # Gate features: [q_state (D), r_prompt (D), level_emb (d_level),
-        #                 ptr_max_prob, ptr_entropy, sink_prob]
-        # (Explicitly omits cos(u_copy_unit, u_gen_prior) to avoid train-entity memorization shortcut #109c.)
-        gate_in_dim = 2 * self.d_model + self.d_level + 3
+        # Bug Fix / #111 Pure-Scalar Pointer Gate (Entity-Memorization Elimination):
+        # (1) Problem: Feeding high-dimensional `q_state` and `r_prompt` into `ptr_gate_head`
+        #     allowed the copy gate `pi` to memorize training-entity embeddings and collapse on
+        #     unseen validation entities despite high pointer sharpness.
+        # (2) Resolution: When `pure_scalar_gate=True`, `ptr_gate_head` receives ONLY
+        #     `[lvl_e, ptr_max_prob, ptr_entropy, sink_prob, top1_top2_margin]` (`d_level + 4`
+        #     dims — ZERO `q_state`, ZERO `r_prompt`, ZERO entity/content vectors, ZERO `cos_prior`),
+        #     evaluated strictly in FP32 inside `_fp32_guard` to preserve margin precision under BF16.
+        # (3) Caveat: Defaults to `pure_scalar_gate=False` so all legacy checkpoints & tests remain
+        #     100% backward-compatible; production Phase 5 v6 training enables `pure_scalar_gate=True`.
+        if self.pure_scalar_gate:
+            gate_in_dim = self.d_level + 4
+            gate_hidden = max(32, self.d_level * 2)
+        else:
+            # Legacy gate features: [q_state (D), r_prompt (D), level_emb (d_level),
+            #                        ptr_max_prob, ptr_entropy, sink_prob]
+            gate_in_dim = 2 * self.d_model + self.d_level + 3
+            gate_hidden = max(32, self.d_model // 2)
         self.ptr_gate_head = nn.Sequential(
             MPSafeLayerNorm(gate_in_dim),
-            nn.Linear(gate_in_dim, max(32, self.d_model // 2)),
+            nn.Linear(gate_in_dim, gate_hidden),
             nn.SiLU(),
-            nn.Linear(max(32, self.d_model // 2), 1),
+            nn.Linear(gate_hidden, 1),
         )
 
     def forward(
@@ -800,11 +820,14 @@ class LatentPromptPointerHeadV6(nn.Module):
             if m_p == 0:
                 sink_val = (
                     self.sink_logit.float().view(1, 1).expand(bsz, 1)
-                    + self.sink_proj(q_normed).float()
+                    + self.sink_proj(q_normed.float()).float()
                 )
                 zero_s = torch.zeros((bsz, 1), device=device, dtype=torch.float32)
                 one_s = torch.ones((bsz, 1), device=device, dtype=torch.float32)
-                gate_in = torch.cat([q_state.float(), r_p, lvl_e, zero_s, zero_s, one_s], dim=-1)
+                if self.pure_scalar_gate:
+                    gate_in = torch.cat([lvl_e, zero_s, zero_s, one_s, zero_s], dim=-1)
+                else:
+                    gate_in = torch.cat([q_state.float(), r_p, lvl_e, zero_s, zero_s, one_s], dim=-1)
                 gate_logit = self.ptr_gate_head(gate_in).float().squeeze(-1)
                 return {
                     "all_logits": sink_val,
@@ -812,6 +835,7 @@ class LatentPromptPointerHeadV6(nn.Module):
                     "probs_facts": torch.zeros((bsz, 0), device=device, dtype=torch.float32),
                     "sink_prob": torch.ones((bsz,), device=device, dtype=torch.float32),
                     "top1_idx": torch.zeros((bsz,), device=device, dtype=torch.long),
+                    "top1_top2_margin": torch.zeros((bsz,), device=device, dtype=torch.float32),
                     "u_copy_unit": u_gen_n,
                     "u_soft_unit": u_gen_n,
                     "ptr_gate_logit": gate_logit,
@@ -843,7 +867,7 @@ class LatentPromptPointerHeadV6(nn.Module):
             p_u_unit = F.normalize(p_u_f, p=2, dim=-1, eps=1e-6)
             k_in = torch.cat([self.k_norm(p_u_f).float(), r_emb], dim=-1)
 
-            q_h = self.q_proj(q_normed).float().view(bsz, self.num_heads, 1, self.d_head)
+            q_h = self.q_proj(q_normed.float()).float().view(bsz, self.num_heads, 1, self.d_head)
             k_h = (
                 self.k_proj(k_in)
                 .float()
@@ -869,7 +893,7 @@ class LatentPromptPointerHeadV6(nn.Module):
 
             sink_eff = (
                 self.sink_logit.float().view(1, 1)
-                + self.sink_proj(q_normed).float()
+                + self.sink_proj(q_normed.float()).float()
                 + 0.5 * torch.log(n_valid)
             )  # (B, 1)
             all_logits = torch.cat([masked_fact_logits, sink_eff], dim=-1)  # (B, M_p + 1)
@@ -895,24 +919,41 @@ class LatentPromptPointerHeadV6(nn.Module):
             u_soft_unit_eff = torch.where(has_any_eff.unsqueeze(-1), u_soft_unit, u_gen_n)
 
             ptr_max_prob = probs_facts.max(dim=-1, keepdim=True).values
+            if m_p <= 1:
+                top1_top2_margin = ptr_max_prob
+            else:
+                top2_vals = probs_facts.topk(2, dim=-1).values
+                top1_top2_margin = (top2_vals[:, 0:1] - top2_vals[:, 1:2]).clamp(min=0.0)
             safe_p = probs_facts.clamp(min=1e-8)
             raw_ent = -(probs_facts * torch.log(safe_p)).sum(dim=-1, keepdim=True)
             ptr_entropy = raw_ent / torch.log(n_valid.clamp(min=2.0))
 
-        gate_in = torch.cat(
-            [
-                q_state.float(),
-                r_p,
-                lvl_e,
-                ptr_max_prob,
-                ptr_entropy,
-                sink_prob,
-            ],
-            dim=-1,
-        )
-        ptr_gate_logit = self.ptr_gate_head(gate_in).float().squeeze(-1)
-        pi = torch.sigmoid(ptr_gate_logit)
-        pi = torch.where(has_any_eff, pi, torch.zeros_like(pi))
+            if self.pure_scalar_gate:
+                gate_in = torch.cat(
+                    [
+                        lvl_e,
+                        ptr_max_prob,
+                        ptr_entropy,
+                        sink_prob,
+                        top1_top2_margin,
+                    ],
+                    dim=-1,
+                )
+            else:
+                gate_in = torch.cat(
+                    [
+                        q_state.float(),
+                        r_p,
+                        lvl_e,
+                        ptr_max_prob,
+                        ptr_entropy,
+                        sink_prob,
+                    ],
+                    dim=-1,
+                )
+            ptr_gate_logit = self.ptr_gate_head(gate_in).float().squeeze(-1)
+            pi = torch.sigmoid(ptr_gate_logit)
+            pi = torch.where(has_any_eff, pi, torch.zeros_like(pi))
 
         return {
             "all_logits": all_logits,
@@ -920,6 +961,7 @@ class LatentPromptPointerHeadV6(nn.Module):
             "probs_facts": probs_facts,
             "sink_prob": sink_prob.squeeze(-1),
             "top1_idx": top1_idx,
+            "top1_top2_margin": top1_top2_margin.squeeze(-1),
             "u_copy_unit": u_copy_unit,
             "u_soft_unit": u_soft_unit_eff,
             "ptr_gate_logit": ptr_gate_logit,
@@ -1079,6 +1121,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
         use_clause_intact_pool: Optional[bool] = None,
         d_ptr: int = 128,
         copy_snap_threshold: float = 0.80,
+        pure_scalar_gate: bool = False,
     ) -> None:
         super().__init__()
         if backbone_mode not in VALID_BACKBONE_MODES:
@@ -1118,6 +1161,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
         self.uses_latent_pointer = self.is_ptrgen
         self.d_ptr = int(d_ptr)
         self.copy_snap_threshold = float(copy_snap_threshold)
+        self.pure_scalar_gate = bool(pure_scalar_gate)
 
         self.uses_bidirectional_prompt = bool(
             self.is_r2 if use_bidirectional_prompt is None else use_bidirectional_prompt
@@ -1365,6 +1409,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     num_heads=self.deltanet_heads,
                     d_role=32,
                     d_level=32,
+                    pure_scalar_gate=self.pure_scalar_gate,
                 )
             )
         else:
@@ -1390,6 +1435,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "deltanet_heads": int(self.deltanet_heads),
             "deltanet_d_k": int(self.deltanet_d_k),
             "deltanet_d_v": int(self.deltanet_d_v),
+            "deltanet_ffn_mult": float(self.deltanet_ffn_mult),
             "hybrid_attn_dim": int(self.hybrid_attn_dim),
             "use_fuel_gauge": bool(self.use_fuel_gauge),
             "d_sel": int(self.d_sel),
@@ -1402,6 +1448,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "uses_latent_pointer": bool(self.uses_latent_pointer),
             "d_ptr": int(self.d_ptr),
             "copy_snap_threshold": float(self.copy_snap_threshold),
+            "pure_scalar_gate": bool(self.pure_scalar_gate),
         }
 
     def _apply_selector_query_adapter(
@@ -4256,3 +4303,313 @@ class Phase5V6ReasoningPlanner(nn.Module):
 
 
 Phase5V6RightBrain = Phase5V6ReasoningPlanner
+
+
+# ---------------------------------------------------------------------------
+# 4. Unified Production SafeTensors Export & Loader
+# ---------------------------------------------------------------------------
+
+
+def export_phase5_v6_safetensors(
+    planner: Phase5V6ReasoningPlanner,
+    out_dir: str,
+    stem: str = "phase5_v6_reasoning",
+    extra_config: Optional[Dict[str, Any]] = None,
+) -> Tuple[str, str]:
+    """Atomically export `Phase5V6ReasoningPlanner` (`planner.*` weights & buffers) to `.safetensors` + `_config.json`."""
+    from safetensors.torch import save_file
+
+    os.makedirs(out_dir, exist_ok=True)
+    sf_path = os.path.join(out_dir, f"{stem}.safetensors")
+    cfg_path = os.path.join(out_dir, f"{stem}_config.json")
+
+    tensors: Dict[str, torch.Tensor] = {}
+    for k, v in planner.state_dict().items():
+        tensors[f"planner.{k}"] = v.detach().cpu().clone().contiguous()
+
+    # Explicitly guarantee critical whitener & mode-balancing buffers are persisted
+    required_buffers = {
+        "planner.whitener.g_mean": planner.whitener.g_mean,
+        "planner.whitener.g_std": planner.whitener.g_std,
+        "planner.whitener.principal_basis": planner.whitener.principal_basis,
+        "planner.whitener.principal_singular_vals": planner.whitener.principal_singular_vals,
+        "planner.whitener.explained_var_ratio": planner.whitener.explained_var_ratio,
+        "planner.whitener.participation_ratio": planner.whitener.participation_ratio,
+        "planner.macro_flow_head.branch_load_ema": planner.macro_flow_head.branch_load_ema,
+        "planner.micro_flow_head.branch_load_ema": planner.micro_flow_head.branch_load_ema,
+    }
+    for req_k, req_buf in required_buffers.items():
+        if req_k not in tensors:
+            tensors[req_k] = req_buf.detach().cpu().clone().contiguous()
+
+    tmp_sf = f"{sf_path}.tmp"
+    save_file(tensors, tmp_sf)
+    os.replace(tmp_sf, sf_path)
+
+    cfg: Dict[str, Any] = planner.get_config()
+    cfg.setdefault("need_think_threshold", 0.50)
+    cfg.setdefault("think_stop_threshold", 0.50)
+    cfg.setdefault("beat_stop_threshold", 0.50)
+    cfg.setdefault("turn_stop_threshold", 0.50)
+    cfg["whitener_stats"] = {
+        "d_z": int(planner.whitener.d_z),
+        "principal_rank": int(planner.whitener.principal_rank),
+        "explained_var_ratio": float(planner.whitener.explained_var_ratio.detach().item()),
+        "participation_ratio": float(planner.whitener.participation_ratio.detach().item()),
+    }
+    if extra_config is not None:
+        cfg.update(dict(extra_config))
+
+    tmp_cfg = f"{cfg_path}.tmp"
+    with open(tmp_cfg, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_cfg, cfg_path)
+
+    return sf_path, cfg_path
+
+
+def load_phase5_v6_planner(
+    ckpt_path: str,
+    device: Union[str, torch.device] = "cpu",
+) -> Dict[str, Any]:
+    """Load `Phase5V6ReasoningPlanner` from `.safetensors` (+ `_config.json`), directory, or `.pt` resume checkpoint."""
+    dev = torch.device(device)
+    if not ckpt_path or not os.path.exists(ckpt_path):
+        raise FileNotFoundError(f"Phase 5 v6 checkpoint not found: {ckpt_path}")
+
+    sf_path: Optional[str] = None
+    cfg_path: Optional[str] = None
+    pt_path: Optional[str] = None
+
+    if os.path.isdir(ckpt_path):
+        sf_cands: List[str] = []
+        pt_cands: List[str] = []
+        for fn in sorted(os.listdir(ckpt_path)):
+            full = os.path.join(ckpt_path, fn)
+            if not os.path.isfile(full):
+                continue
+            if fn.endswith(".safetensors"):
+                sf_cands.append(full)
+            elif fn.endswith("_config.json") or fn == "config.json":
+                cfg_path = full
+            elif fn.endswith(".pt") and ("resume" in fn or "phase5" in fn):
+                pt_cands.append(full)
+        if sf_cands:
+            sf_path = sf_cands[-1]
+            stem = sf_path[: -len(".safetensors")]
+            exact_cfg = f"{stem}_config.json"
+            if os.path.isfile(exact_cfg):
+                cfg_path = exact_cfg
+        elif pt_cands:
+            pt_path = pt_cands[-1]
+    elif ckpt_path.endswith(".safetensors"):
+        sf_path = ckpt_path
+        stem = ckpt_path[: -len(".safetensors")]
+        for cand in (f"{stem}_config.json", os.path.join(os.path.dirname(ckpt_path), "config.json")):
+            if os.path.isfile(cand):
+                cfg_path = cand
+                break
+    else:
+        pt_path = ckpt_path
+
+    cfg: Dict[str, Any] = {}
+    need_think_thr = 0.50
+    think_stop_thr = 0.50
+    beat_stop_thr = 0.50
+    turn_stop_thr = 0.50
+
+    if sf_path is not None:
+        from safetensors.torch import load_file as load_safetensors_file
+
+        tensors = load_safetensors_file(sf_path)
+        if cfg_path is not None and os.path.isfile(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = dict(json.load(f))
+        if any(k.startswith("planner.") for k in tensors.keys()):
+            planner_sd = {
+                k[len("planner.") :]: v.float()
+                for k, v in tensors.items()
+                if k.startswith("planner.")
+            }
+        else:
+            planner_sd = {k: v.float() for k, v in tensors.items()}
+        need_think_thr = float(cfg.get("need_think_threshold", 0.50))
+        think_stop_thr = float(cfg.get("think_stop_threshold", 0.50))
+        beat_stop_thr = float(cfg.get("beat_stop_threshold", 0.50))
+        turn_stop_thr = float(cfg.get("turn_stop_threshold", 0.50))
+        ckpt_format = "safetensors"
+    elif pt_path is not None:
+        raw = torch.load(pt_path, map_location="cpu", weights_only=False)
+        if isinstance(raw, dict):
+            if isinstance(raw.get("config"), dict):
+                cfg = dict(raw["config"])
+            raw_sd = (
+                raw.get("planner_state_dict")
+                or raw.get("model_state_dict")
+                or raw.get("state_dict")
+                or raw
+            )
+            need_think_thr = float(
+                raw.get("need_think_threshold", cfg.get("need_think_threshold", 0.50))
+            )
+            think_stop_thr = float(
+                raw.get("think_stop_threshold", cfg.get("think_stop_threshold", 0.50))
+            )
+            beat_stop_thr = float(
+                raw.get("beat_stop_threshold", cfg.get("beat_stop_threshold", 0.50))
+            )
+            turn_stop_thr = float(
+                raw.get("turn_stop_threshold", cfg.get("turn_stop_threshold", 0.50))
+            )
+        else:
+            raise ValueError(f"Unsupported checkpoint payload in {pt_path}: {type(raw)!r}")
+        planner_sd = {
+            (k[len("planner.") :] if k.startswith("planner.") else k): v.float()
+            for k, v in raw_sd.items()
+        }
+        ckpt_format = "pt"
+    else:
+        raise FileNotFoundError(f"No valid .safetensors or .pt checkpoint found in: {ckpt_path}")
+
+    # Infer architectural hyperparameters cleanly when sidecar config JSON is omitted
+    has_ptr = any(k.startswith("prompt_pointer_head.") for k in planner_sd)
+    has_bwd = any(k.startswith("prompt_bwd_stream.") for k in planner_sd)
+    has_ret = any(k.startswith("beat_retrieval_head.") for k in planner_sd)
+    has_prompt_ro = any(k.startswith("prompt_readout.") for k in planner_sd)
+    if "backbone_mode" in cfg:
+        backbone_mode = str(cfg["backbone_mode"])
+    elif has_ptr:
+        backbone_mode = "gated_deltanet_ptrgen"
+    elif has_bwd:
+        backbone_mode = "gated_deltanet_pure_r2"
+    elif has_ret:
+        backbone_mode = "gated_deltanet_hybrid1"
+    elif has_prompt_ro:
+        backbone_mode = "gated_deltanet_pure"
+    else:
+        backbone_mode = "v5_mamba_pooled"
+
+    d_z = int(cfg.get("d_z", planner_sd["whitener.g_mean"].shape[0]))
+    principal_rank = int(cfg.get("principal_rank", planner_sd["whitener.principal_basis"].shape[1]))
+    d_model = int(cfg.get("d_model", planner_sd["ctx_proj.1.weight"].shape[0]))
+    cond_dim = int(cfg.get("cond_dim", planner_sd["micro_cond_proj.1.weight"].shape[0]))
+    num_modes = int(cfg.get("num_modes", planner_sd["micro_flow_head.mode_queries"].shape[0]))
+
+    macro_layer_idxs = {
+        int(k.split(".")[2]) for k in planner_sd.keys() if k.startswith("macro_stream.layers.")
+    }
+    micro_layer_idxs = {
+        int(k.split(".")[2]) for k in planner_sd.keys() if k.startswith("micro_stream.layers.")
+    }
+    flow_layer_idxs = {
+        int(k.split(".")[3])
+        for k in planner_sd.keys()
+        if k.startswith("micro_flow_head.vel_net.blocks.")
+    }
+    num_macro_layers = int(
+        cfg.get("num_macro_layers", (max(macro_layer_idxs) + 1) if macro_layer_idxs else 4)
+    )
+    num_micro_layers = int(
+        cfg.get("num_micro_layers", (max(micro_layer_idxs) + 1) if micro_layer_idxs else 4)
+    )
+    num_flow_layers = int(
+        cfg.get("num_flow_layers", (max(flow_layer_idxs) + 1) if flow_layer_idxs else 4)
+    )
+    train_ode_steps = int(cfg.get("train_ode_steps", 4))
+    max_beats_per_sent = int(
+        cfg.get("max_beats_per_sent", planner_sd["beat_emb.weight"].shape[0])
+    )
+    max_think_beats = int(cfg.get("max_think_beats", 8))
+
+    if "macro_stream.layers.0.alpha_proj.weight" in planner_sd:
+        inferred_heads = int(planner_sd["macro_stream.layers.0.alpha_proj.weight"].shape[0])
+        inferred_dk = int(planner_sd["macro_stream.layers.0.q_proj.weight"].shape[0]) // max(inferred_heads, 1)
+        inferred_dv = int(planner_sd["macro_stream.layers.0.v_proj.weight"].shape[0]) // max(inferred_heads, 1)
+        inferred_ffn = int(planner_sd["macro_stream.layers.0.ffn_out.weight"].shape[1])
+        inferred_ffn_mult = float(inferred_ffn) / float(max(d_model, 1))
+    else:
+        inferred_heads, inferred_dk, inferred_dv, inferred_ffn_mult = 4, 32, 32, 2.5
+
+    deltanet_heads = int(cfg.get("deltanet_heads", inferred_heads))
+    deltanet_d_k = int(cfg.get("deltanet_d_k", inferred_dk))
+    deltanet_d_v = int(cfg.get("deltanet_d_v", inferred_dv))
+    deltanet_ffn_mult = float(cfg.get("deltanet_ffn_mult", inferred_ffn_mult))
+
+    hybrid_attn_dim = int(
+        cfg.get(
+            "hybrid_attn_dim",
+            planner_sd["beat_retrieval_head.q_proj.weight"].shape[0]
+            if "beat_retrieval_head.q_proj.weight" in planner_sd
+            else 128,
+        )
+    )
+    use_fuel_gauge = bool(cfg.get("use_fuel_gauge", True))
+    d_sel = int(cfg.get("d_sel", planner_sd["knowledge_selector.q_proj.weight"].shape[0]))
+    d_ptr = int(
+        cfg.get(
+            "d_ptr",
+            planner_sd["prompt_pointer_head.q_proj.weight"].shape[0]
+            if "prompt_pointer_head.q_proj.weight" in planner_sd
+            else 128,
+        )
+    )
+    copy_snap_threshold = float(cfg.get("copy_snap_threshold", 0.80))
+
+    if "pure_scalar_gate" in cfg:
+        pure_scalar_gate = bool(cfg["pure_scalar_gate"])
+    elif "prompt_pointer_head.ptr_gate_head.0.weight" in planner_sd:
+        gate_in_w = int(planner_sd["prompt_pointer_head.ptr_gate_head.0.weight"].shape[0])
+        d_lvl_inf = int(planner_sd["prompt_pointer_head.level_emb.weight"].shape[1])
+        pure_scalar_gate = gate_in_w == (d_lvl_inf + 4)
+    else:
+        pure_scalar_gate = False
+
+    planner = Phase5V6ReasoningPlanner(
+        backbone_mode=backbone_mode,
+        d_z=d_z,
+        d_model=d_model,
+        cond_dim=cond_dim,
+        principal_rank=principal_rank,
+        num_modes=num_modes,
+        num_macro_layers=num_macro_layers,
+        num_micro_layers=num_micro_layers,
+        num_flow_layers=num_flow_layers,
+        train_ode_steps=train_ode_steps,
+        max_beats_per_sent=max_beats_per_sent,
+        max_think_beats=max_think_beats,
+        deltanet_heads=deltanet_heads,
+        deltanet_d_k=deltanet_d_k,
+        deltanet_d_v=deltanet_d_v,
+        deltanet_ffn_mult=deltanet_ffn_mult,
+        hybrid_attn_dim=hybrid_attn_dim,
+        use_fuel_gauge=use_fuel_gauge,
+        d_sel=d_sel,
+        selector_loss_weight=cfg.get("selector_loss_weight"),
+        use_bidirectional_prompt=cfg.get("uses_bidirectional_prompt"),
+        use_r_prev_feedback=cfg.get("uses_r_prev_feedback"),
+        use_selector_hidden_adapter=cfg.get("uses_selector_hidden_adapter"),
+        use_selector_onpolicy_jitter=cfg.get("uses_selector_onpolicy_jitter"),
+        use_clause_intact_pool=cfg.get("uses_clause_intact_pool"),
+        d_ptr=d_ptr,
+        copy_snap_threshold=copy_snap_threshold,
+        pure_scalar_gate=pure_scalar_gate,
+    )
+    planner.load_state_dict(planner_sd, strict=True)
+    planner = planner.float().to(dev).eval()
+
+    merged_cfg = planner.get_config()
+    merged_cfg.update(cfg)
+    merged_cfg.setdefault("need_think_threshold", need_think_thr)
+    merged_cfg.setdefault("think_stop_threshold", think_stop_thr)
+    merged_cfg.setdefault("beat_stop_threshold", beat_stop_thr)
+    merged_cfg.setdefault("turn_stop_threshold", turn_stop_thr)
+
+    return {
+        "planner": planner,
+        "config": merged_cfg,
+        "need_think_threshold": float(need_think_thr),
+        "think_stop_threshold": float(think_stop_thr),
+        "beat_stop_threshold": float(beat_stop_thr),
+        "turn_stop_threshold": float(turn_stop_thr),
+        "format": ckpt_format,
+    }

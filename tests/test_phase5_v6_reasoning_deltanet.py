@@ -32,6 +32,8 @@ from model.phase5_v6_reasoning_deltanet import (
     SharedBeatRetrievalHeadV6,
     VALID_BACKBONE_MODES,
     build_clause_intact_knowledge_pool,
+    export_phase5_v6_safetensors,
+    load_phase5_v6_planner,
 )
 
 
@@ -1312,6 +1314,244 @@ class TestPhase5V6ReasoningDeltaNet(unittest.TestCase):
         self.assertLess(
             float((tr_recorded["macro_u_last_micro"] - p_u_expected[:, 1]).abs().max().item()), 1e-5
         )
+
+    def test_pure_scalar_gate_zero_entity_input_invariance_and_bf16_safety(self) -> None:
+        torch.manual_seed(20261216)
+        d_z = 64
+        d_model = 64
+        d_level = 16
+        bsz = 4
+        m_p = 5
+
+        # Legacy default remains False (backward compatibility)
+        ptr_legacy = LatentPromptPointerHeadV6(
+            d_model=d_model, d_z=d_z, d_ptr=64, num_heads=4, d_role=16, d_level=d_level
+        )
+        self.assertFalse(ptr_legacy.pure_scalar_gate)
+        self.assertEqual(ptr_legacy.ptr_gate_head[0].normalized_shape, (2 * d_model + d_level + 3,))
+
+        # Pure-scalar gate takes ONLY [lvl_e, ptr_max_prob, ptr_entropy, sink_prob, top1_top2_margin]
+        ptr_scalar = LatentPromptPointerHeadV6(
+            d_model=d_model,
+            d_z=d_z,
+            d_ptr=64,
+            num_heads=4,
+            d_role=16,
+            d_level=d_level,
+            pure_scalar_gate=True,
+        )
+        self.assertTrue(ptr_scalar.pure_scalar_gate)
+        self.assertEqual(ptr_scalar.ptr_gate_head[0].normalized_shape, (d_level + 4,))
+        for n, _ in list(ptr_scalar.named_parameters()) + list(ptr_scalar.named_buffers()):
+            self.assertNotIn("pos", n.lower())
+
+        q_state = torch.randn(bsz, d_model)
+        r_prompt = torch.randn(bsz, d_model)
+        u_gen = F.normalize(torch.randn(bsz, d_z), p=2, dim=-1)
+        p_u = F.normalize(torch.randn(bsz, m_p, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 1, 0]] * bsz, dtype=torch.long)
+        p_mask = torch.tensor([[True, True, True, True, False]] * bsz, dtype=torch.bool)
+        u_anc = p_u[:, 2]
+
+        out0 = ptr_scalar(
+            q_state, r_prompt, u_gen, p_u, p_role, p_mask, level_id=1, u_anchor=u_anc
+        )
+
+        # Verify exact top1_top2_margin and exact pure-scalar gate input contract (zero q_state/r_prompt/cos_prior)
+        top2_exp = out0["probs_facts"].topk(2, dim=-1).values
+        margin_exp = (top2_exp[:, 0] - top2_exp[:, 1]).clamp(min=0.0)
+        self.assertLess(float((out0["top1_top2_margin"] - margin_exp).abs().max().item()), 1e-6)
+
+        lvl_e = ptr_scalar.level_emb(torch.full((bsz,), 1, dtype=torch.long)).float()
+        n_valid = p_mask.float().sum(dim=-1, keepdim=True).clamp(min=1.0)
+        max_p = out0["probs_facts"].max(dim=-1, keepdim=True).values
+        ent_p = -(out0["probs_facts"] * torch.log(out0["probs_facts"].clamp(min=1e-8))).sum(
+            dim=-1, keepdim=True
+        ) / torch.log(n_valid.clamp(min=2.0))
+        direct_gate_in = torch.cat(
+            [
+                lvl_e,
+                max_p,
+                ent_p,
+                out0["sink_prob"].unsqueeze(-1),
+                out0["top1_top2_margin"].unsqueeze(-1),
+            ],
+            dim=-1,
+        )
+        direct_logit = ptr_scalar.ptr_gate_head(direct_gate_in).squeeze(-1)
+        self.assertLess(float((out0["ptr_gate_logit"] - direct_logit).abs().max().item()), 1e-6)
+
+        # m_p == 1 fallback: top1_top2_margin == ptr_max_prob; m_p == 0 fallback: finite
+        out_m1 = ptr_scalar(
+            q_state, r_prompt, u_gen, p_u[:, :1], p_role[:, :1], p_mask[:, :1], level_id=0
+        )
+        self.assertLess(
+            float((out_m1["top1_top2_margin"] - out_m1["probs_facts"][:, 0]).abs().max().item()),
+            1e-6,
+        )
+        out_m0 = ptr_scalar(
+            q_state,
+            r_prompt,
+            u_gen,
+            torch.zeros(bsz, 0, d_z),
+            torch.zeros(bsz, 0, dtype=torch.long),
+            torch.zeros(bsz, 0, dtype=torch.bool),
+            level_id=2,
+        )
+        self.assertTrue(bool(torch.isfinite(out_m0["ptr_gate_logit"]).all()))
+        self.assertTrue(bool((out_m0["pi"] == 0.0).all()))
+
+        # #040 strict permutation invariance with pure_scalar_gate=True + u_anchor
+        for seed_p in (17, 53, 101):
+            perm = torch.randperm(m_p, generator=torch.Generator().manual_seed(seed_p))
+            inv_perm = torch.argsort(perm)
+            out_p = ptr_scalar(
+                q_state,
+                r_prompt,
+                u_gen,
+                p_u[:, perm],
+                p_role[:, perm],
+                p_mask[:, perm],
+                level_id=1,
+                u_anchor=u_anc,
+            )
+            self.assertLess(float((out0["u_copy_unit"] - out_p["u_copy_unit"]).abs().max().item()), 1e-5)
+            self.assertLess(float((out0["pi"] - out_p["pi"]).abs().max().item()), 1e-5)
+            self.assertLess(
+                float((out0["top1_top2_margin"] - out_p["top1_top2_margin"]).abs().max().item()),
+                1e-5,
+            )
+            self.assertLess(
+                float((out0["probs_facts"] - out_p["probs_facts"][:, inv_perm]).abs().max().item()),
+                1e-5,
+            )
+
+        # BF16 autocast forward + backward safety on Phase5V6ReasoningPlanner(pure_scalar_gate=True)
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=1,
+            num_micro_layers=1,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+            pure_scalar_gate=True,
+        )
+        self.assertTrue(planner.pure_scalar_gate)
+        self.assertTrue(planner.get_config()["pure_scalar_gate"])
+        planner.whitener.fit(math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1))
+
+        p_z_raw = math.sqrt(float(d_z)) * p_u
+        th_z_raw = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 2, d_z), p=2, dim=-1)
+        ans_mac = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 1, d_z), p=2, dim=-1)
+        ans_beat = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, 1, 2, d_z), p=2, dim=-1)
+        planner.zero_grad(set_to_none=True)
+        with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+            loss, metrics = planner.compute_loss(
+                prompt_beat_z_raw=p_z_raw,
+                prompt_beat_role=p_role,
+                prompt_beat_mask=p_mask,
+                need_think=torch.tensor([1.0, 0.0, 1.0, 0.0]),
+                think_beat_z_raw=th_z_raw,
+                think_beat_valid=torch.tensor(
+                    [[True, True], [False, False], [True, False], [False, False]]
+                ),
+                ans_sent_macro_z_raw=ans_mac,
+                ans_sent_valid=torch.ones((bsz, 1), dtype=torch.bool),
+                ans_beat_z_raw=ans_beat,
+                ans_beat_valid=torch.ones((bsz, 1, 2), dtype=torch.bool),
+            )
+        self.assertTrue(math.isfinite(float(loss.item())))
+        self.assertTrue(math.isfinite(metrics["loss_ptr_gate"]))
+        loss.backward()
+        assert planner.prompt_pointer_head is not None
+        gate_grad_sum = sum(
+            float(p.grad.abs().sum().item())
+            for p in planner.prompt_pointer_head.ptr_gate_head.parameters()
+            if p.grad is not None
+        )
+        self.assertGreater(gate_grad_sum, 0.0)
+        for n, p in planner.named_parameters():
+            if p.grad is not None:
+                self.assertTrue(bool(torch.isfinite(p.grad).all()), msg=f"BF16 non-finite grad on {n}")
+
+    def test_export_and_load_phase5_v6_safetensors_roundtrip(self) -> None:
+        torch.manual_seed(20261217)
+        d_z = 64
+        d_model = 64
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=2,
+            num_micro_layers=2,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+            pure_scalar_gate=True,
+        ).eval()
+        planner.whitener.fit(math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sf_path, cfg_path = export_phase5_v6_safetensors(
+                planner=planner,
+                out_dir=tmpdir,
+                stem="phase5_v6_unit_test",
+                extra_config={"step": 123, "need_think_threshold": 0.42},
+            )
+            self.assertTrue(os.path.isfile(sf_path))
+            self.assertTrue(os.path.isfile(cfg_path))
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg_saved = json.load(f)
+            self.assertEqual(cfg_saved["backbone_mode"], "gated_deltanet_ptrgen")
+            self.assertTrue(cfg_saved["pure_scalar_gate"])
+            self.assertEqual(cfg_saved["step"], 123)
+            self.assertAlmostEqual(float(cfg_saved["need_think_threshold"]), 0.42, places=6)
+            self.assertIn("whitener_stats", cfg_saved)
+
+            # 1. Load directly from .safetensors (with _config.json)
+            loaded = load_phase5_v6_planner(sf_path, device="cpu")
+            self.assertEqual(loaded["format"], "safetensors")
+            self.assertAlmostEqual(loaded["need_think_threshold"], 0.42, places=6)
+            p2 = loaded["planner"]
+            self.assertTrue(p2.pure_scalar_gate)
+            self.assertEqual(p2.backbone_mode, "gated_deltanet_ptrgen")
+
+            sd1 = planner.state_dict()
+            sd2 = p2.state_dict()
+            self.assertEqual(set(sd1.keys()), set(sd2.keys()))
+            for k in sd1:
+                self.assertLess(float((sd1[k].float() - sd2[k].float()).abs().max().item()), 1e-6)
+
+            # Deterministic latent rollout parity
+            p_z = math.sqrt(float(d_z)) * F.normalize(torch.randn(2, 4, d_z), p=2, dim=-1)
+            p_role = torch.tensor([[0, 0, 0, 1], [0, 0, 0, 1]], dtype=torch.long)
+            p_mask = torch.ones((2, 4), dtype=torch.bool)
+            r1 = planner.rollout_latent_answer(p_z, p_role, p_mask, flow_steps=2, deterministic=True, seed=99)
+            r2 = p2.rollout_latent_answer(p_z, p_role, p_mask, flow_steps=2, deterministic=True, seed=99)
+            self.assertLess(float((r1["u_macro_0"] - r2["u_macro_0"]).abs().max().item()), 1e-5)
+            self.assertLess(float((r1["macro_ptr_pi"] - r2["macro_ptr_pi"]).abs().max().item()), 1e-5)
+
+            # 2. Load from directory without sidecar config JSON (tests pure state_dict inference)
+            os.remove(cfg_path)
+            loaded_nocfg = load_phase5_v6_planner(tmpdir, device="cpu")
+            self.assertTrue(loaded_nocfg["planner"].pure_scalar_gate)
+            self.assertEqual(loaded_nocfg["planner"].backbone_mode, "gated_deltanet_ptrgen")
 
 
 if __name__ == "__main__":
