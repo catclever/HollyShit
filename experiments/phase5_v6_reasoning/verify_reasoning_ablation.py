@@ -241,12 +241,26 @@ def _make_item_dict(
             cks = [s[:12] or " "]
         ans_beats_per_sent.append(cks[:6])
 
+    prompt_micro_beats: List[str] = []
+    prompt_micro_roles: List[int] = []
+    for pb, pr in zip(prompt_beats, prompt_roles):
+        p_cks = split_into_micro_chunks_by_tokens(
+            pb, tokenizer, target_chunk_tokens=10, max_chunk_tokens=max_chunk_tokens
+        )
+        if not p_cks:
+            p_cks = [pb[:max_chunk_tokens] or " "]
+        for p_ck in p_cks:
+            prompt_micro_beats.append(p_ck)
+            prompt_micro_roles.append(int(pr))
+
     return {
         "item_id": item_id,
         "family": family,
         "prompt_text": "".join(prompt_beats),
         "prompt_beats": prompt_beats,
         "prompt_roles": prompt_roles,
+        "prompt_micro_beats": prompt_micro_beats,
+        "prompt_micro_roles": prompt_micro_roles,
         "need_think": bool(need_think),
         "think_beats": think_beats,
         "ans_sents": ans_sents,
@@ -684,10 +698,28 @@ def preencode_reasoning_split(
             flat_strs.append(key)
         return str_to_idx[key]
 
+    item_micro_pairs: List[Tuple[List[str], List[int]]] = []
     for it in items:
         _reg(it["prompt_text"])
         for pb in it["prompt_beats"]:
             _reg(pb)
+        p_mic_b = it.get("prompt_micro_beats")
+        p_mic_r = it.get("prompt_micro_roles")
+        if not p_mic_b or not p_mic_r or len(p_mic_b) != len(p_mic_r):
+            p_mic_b = []
+            p_mic_r = []
+            for pb, pr in zip(it["prompt_beats"], it["prompt_roles"]):
+                p_cks = split_into_micro_chunks_by_tokens(
+                    pb, tokenizer, target_chunk_tokens=10, max_chunk_tokens=12
+                )
+                if not p_cks:
+                    p_cks = [pb[:12] or " "]
+                for p_ck in p_cks:
+                    p_mic_b.append(p_ck)
+                    p_mic_r.append(int(pr))
+        item_micro_pairs.append((list(p_mic_b), [int(r) for r in p_mic_r]))
+        for pmb in p_mic_b:
+            _reg(pmb)
         for tb in it["think_beats"]:
             _reg(tb)
         for s_txt in it["ans_sents"]:
@@ -701,8 +733,9 @@ def preencode_reasoning_split(
     z_table = _encode_strings_p1(flat_strs, encoder, tokenizer, device=device)
     encoded_items: List[Dict[str, Any]] = []
 
-    for it in items:
+    for it, (p_mic_b, p_mic_r) in zip(items, item_micro_pairs):
         p_beats_z = torch.stack([z_table[_reg(pb)] for pb in it["prompt_beats"]], dim=0)
+        p_micro_z = torch.stack([z_table[_reg(pmb)] for pmb in p_mic_b], dim=0)
         t_beats_z = (
             torch.stack([z_table[_reg(tb)] for tb in it["think_beats"]], dim=0)
             if it["think_beats"]
@@ -725,8 +758,11 @@ def preencode_reasoning_split(
         encoded_items.append(
             {
                 **it,
+                "prompt_micro_beats": p_mic_b,
+                "prompt_micro_roles": p_mic_r,
                 "ctx_z_raw": z_table[_reg(it["prompt_text"])],
                 "prompt_beat_z_raw": p_beats_z,
+                "prompt_micro_z_raw": p_micro_z,
                 "think_beat_z_raw": t_beats_z,
                 "ans_macro_z_raw": ans_macro_z,
                 "ans_beats_z_raw": ans_beats_z,
@@ -836,6 +872,17 @@ def collate_reasoning_batch(
 ) -> Dict[str, Any]:
     bsz = len(batch)
     mp_max = max(max(len(it["prompt_beats"]) for it in batch), 1)
+    mp_mic_max = max(
+        max(
+            (
+                int(it["prompt_micro_z_raw"].size(0))
+                if "prompt_micro_z_raw" in it
+                else len(it["prompt_beats"])
+            )
+            for it in batch
+        ),
+        1,
+    )
     t_th_max = max(max(len(it["think_beats"]) for it in batch), 1)
     s_max = max(max(len(it["ans_sents"]) for it in batch), 1)
     m_max = max(
@@ -854,6 +901,9 @@ def collate_reasoning_batch(
     p_z = torch.zeros((bsz, mp_max, d_z), device=device, dtype=torch.float32)
     p_role = torch.zeros((bsz, mp_max), device=device, dtype=torch.long)
     p_mask = torch.zeros((bsz, mp_max), device=device, dtype=torch.bool)
+    p_mic_z = torch.zeros((bsz, mp_mic_max, d_z), device=device, dtype=torch.float32)
+    p_mic_role = torch.zeros((bsz, mp_mic_max), device=device, dtype=torch.long)
+    p_mic_mask = torch.zeros((bsz, mp_mic_max), device=device, dtype=torch.bool)
 
     need_think = torch.tensor([1.0 if it["need_think"] else 0.0 for it in batch], device=device)
     th_z = torch.zeros((bsz, t_th_max, d_z), device=device, dtype=torch.float32)
@@ -871,6 +921,18 @@ def collate_reasoning_batch(
         p_z[b, :mp] = it["prompt_beat_z_raw"].to(device)
         p_role[b, :mp] = torch.tensor(it["prompt_roles"], device=device, dtype=torch.long)
         p_mask[b, :mp] = True
+
+        if "prompt_micro_z_raw" in it:
+            pm_z_src = it["prompt_micro_z_raw"]
+            pm_r_src = it.get("prompt_micro_roles", [0] * int(pm_z_src.size(0)))
+            mp_m = int(pm_z_src.size(0))
+            p_mic_z[b, :mp_m] = pm_z_src.to(device)
+            p_mic_role[b, :mp_m] = torch.tensor(pm_r_src[:mp_m], device=device, dtype=torch.long)
+            p_mic_mask[b, :mp_m] = True
+        else:
+            p_mic_z[b, :mp] = it["prompt_beat_z_raw"].to(device)
+            p_mic_role[b, :mp] = torch.tensor(it["prompt_roles"], device=device, dtype=torch.long)
+            p_mic_mask[b, :mp] = True
 
         nt = len(it["think_beats"])
         if nt > 0:
@@ -896,6 +958,9 @@ def collate_reasoning_batch(
         "prompt_beat_z_raw": p_z,
         "prompt_beat_role": p_role,
         "prompt_beat_mask": p_mask,
+        "prompt_micro_z_raw": p_mic_z,
+        "prompt_micro_role": p_mic_role,
+        "prompt_micro_mask": p_mic_mask,
         "need_think": need_think,
         "think_beat_z_raw": th_z,
         "think_beat_valid": th_val,
@@ -1007,6 +1072,9 @@ def train_arm(
             ans_beat_target_mask=batch["ans_beat_target_mask"],
             scheduled_cavity_rollout_prob=0.25 if step > (steps // 4) else 0.0,
             vocab_size=vocab_size,
+            prompt_micro_z_raw=batch["prompt_micro_z_raw"],
+            prompt_micro_role=batch["prompt_micro_role"],
+            prompt_micro_mask=batch["prompt_micro_mask"],
         )
         loss.backward()
         torch.nn.utils.clip_grad_norm_(planner.parameters(), max_norm=1.0)
@@ -1014,11 +1082,18 @@ def train_arm(
         last_metrics = metrics
 
         if step == 1 or step % max(1, steps // 5) == 0 or step == steps:
+            ptr_str = (
+                f" ptr={metrics.get('loss_ptr', 0.0):.4f}"
+                f" ptr_g={metrics.get('loss_ptr_gate', 0.0):.4f}"
+                f" pi={metrics.get('ptr_pi_mean', 0.0):.3f}"
+                if (backbone_mode == "gated_deltanet_ptrgen" or metrics.get("loss_ptr", 0.0) > 0.0)
+                else ""
+            )
             print(
                 f"  [{backbone_mode}] step {step}/{steps} | loss={metrics['loss_total']:.4f} "
                 f"micro={metrics['loss_micro_flow']:.4f} macro={metrics['loss_macro_flow']:.4f} "
                 f"sel={metrics['loss_selector']:.4f} nt={metrics['loss_need_think']:.4f} "
-                f"ts={metrics['loss_think_stop']:.4f}"
+                f"ts={metrics['loss_think_stop']:.4f}{ptr_str}"
             )
 
     return planner, {
@@ -1230,6 +1305,9 @@ def _evaluate_latent_selector_diagnostics(
         force_zero_think=False,
         deterministic=True,
         seed=42,
+        prompt_micro_z_raw=col["prompt_micro_z_raw"],
+        prompt_micro_role=col["prompt_micro_role"],
+        prompt_micro_mask=col["prompt_micro_mask"],
     )
     z_m_wht = planner.whitener.unit_to_wht_shell(out["u_macro_0"])
     z_c_wht = planner.whitener.unit_to_wht_shell(out["u_beats_mean"])
@@ -1325,6 +1403,9 @@ def evaluate_arm_four_gates(
             force_zero_think=False,
             deterministic=True,
             seed=seed + st,
+            prompt_micro_z_raw=col["prompt_micro_z_raw"],
+            prompt_micro_role=col["prompt_micro_role"],
+            prompt_micro_mask=col["prompt_micro_mask"],
         )
         for i, it in enumerate(sub):
             z_pred_raw = out["z_macro_raw_0"][i].detach().cpu()
@@ -1351,6 +1432,12 @@ def evaluate_arm_four_gates(
                 r1_wht = 1.0
                 margin_wht = 0.0
 
+            macro_ptr_pi_val = (
+                float(out["macro_ptr_pi"][i].item()) if "macro_ptr_pi" in out else 0.0
+            )
+            micro_ptr_pi_val = (
+                float(out["micro_ptr_pi_mean"][i].item()) if "micro_ptr_pi_mean" in out else 0.0
+            )
             latent_preds.append(
                 {
                     "item_id": it.get("item_id", ""),
@@ -1364,6 +1451,8 @@ def evaluate_arm_four_gates(
                     "margin_raw": margin_raw,
                     "r1_wht": r1_wht,
                     "margin_wht": margin_wht,
+                    "macro_ptr_pi": macro_ptr_pi_val,
+                    "micro_ptr_pi": micro_ptr_pi_val,
                 }
             )
 
@@ -1409,6 +1498,10 @@ def evaluate_arm_four_gates(
         "mean_think_beats_zero_items": mean_th_zero,
         "mean_think_beats_reasoning_items": mean_th_reason,
     }
+    ptr_diagnostics: Dict[str, float] = {}
+    for fam in ABLATION_FAMILIES:
+        ptr_diagnostics[f"{fam}_macro_pi"] = _mean_metric(fam, "macro_ptr_pi")
+        ptr_diagnostics[f"{fam}_micro_pi"] = _mean_metric(fam, "micro_ptr_pi")
 
     selector_latent = _evaluate_latent_selector_diagnostics(
         planner=planner,
@@ -1594,6 +1687,7 @@ def evaluate_arm_four_gates(
         "gate2_latent": gate2_latent,
         "gate5_latent": gate5_latent,
         "gate3_routing": gate3_routing,
+        "ptr_diagnostics": ptr_diagnostics,
         "selector_latent": selector_latent,
         "closed_loop": closed_loop_metrics,
         "gate4_examples": gate4_examples,
@@ -1728,6 +1822,7 @@ def aggregate_seed_evals(
         },
         "gate5_latent": {k: _m("gate5_paraphrase", k) for k in LATENT_CI_KEYS},
         "gate3_routing": _avg_dict([ev["gate3_routing"] for ev in per_seed_evals]),
+        "ptr_diagnostics": _avg_dict([ev.get("ptr_diagnostics", {}) for ev in per_seed_evals]),
         "selector_latent": _avg_dict([ev["selector_latent"] for ev in per_seed_evals]),
         "closed_loop": _avg_dict([ev["closed_loop"] for ev in per_seed_evals if ev.get("closed_loop")]),
         "gate4_examples": list(per_seed_evals[0].get("gate4_examples", [])),
@@ -1817,6 +1912,8 @@ def decide_winner_arm(results_by_arm: Dict[str, Dict[str, Any]]) -> Dict[str, An
         out["arm_b_score_pp"] = scores_pp["gated_deltanet_hybrid1"]
     if "gated_deltanet_pure_r2" in scores_pp:
         out["arm_r2_score_pp"] = scores_pp["gated_deltanet_pure_r2"]
+    if "gated_deltanet_ptrgen" in scores_pp:
+        out["arm_ptrgen_score_pp"] = scores_pp["gated_deltanet_ptrgen"]
     if "gated_deltanet_pure" in scores_pp and "gated_deltanet_hybrid1" in scores_pp:
         out["arm_b_minus_a_pp"] = round(
             scores_pp["gated_deltanet_hybrid1"] - scores_pp["gated_deltanet_pure"], 2
@@ -2046,6 +2143,29 @@ def write_ablation_reports(
             f"{sel.get('a_active_target_coverage', 0.0)*100:.1f}% | "
             f"{g2.get('overwrite_cos_tgt_wht', 0.0):.3f} / {g2.get('overwrite_cos_tgt_raw', 0.0):.3f} |"
         )
+
+    if any(arm == "gated_deltanet_ptrgen" for arm in arm_names):
+        lines.extend(
+            [
+                "",
+                "### 2b. Pointer-Generator Diagnostics (`gated_deltanet_ptrgen`, mean over seeds, `macro_pi / micro_pi`)",
+                "",
+                "| Arm | `loss_ptr` | `loss_ptr_gate` | G1 `ptr_pi` (mac/mic) | G2A `ptr_pi` (mac/mic) | G2B `ptr_pi` (mac/mic) | G5 Paraphrase `ptr_pi` (mac/mic) | Direct `ptr_pi` (mac/mic) |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for arm in arm_names:
+            r = summary["arms"][arm]
+            ft = r["train"].get("final_train_metrics", {})
+            pd = r["eval"].get("ptr_diagnostics", {})
+            lines.append(
+                f"| `{arm}` | {ft.get('loss_ptr', 0.0):.4f} | {ft.get('loss_ptr_gate', 0.0):.4f} | "
+                f"{pd.get('gate1_multi_entity_macro_pi', 0.0):.3f} / {pd.get('gate1_multi_entity_micro_pi', 0.0):.3f} | "
+                f"{pd.get('gate2a_multi_hop_macro_pi', 0.0):.3f} / {pd.get('gate2a_multi_hop_micro_pi', 0.0):.3f} | "
+                f"{pd.get('gate2b_state_overwrite_macro_pi', 0.0):.3f} / {pd.get('gate2b_state_overwrite_micro_pi', 0.0):.3f} | "
+                f"{pd.get('gate5_paraphrase_macro_pi', 0.0):.3f} / {pd.get('gate5_paraphrase_micro_pi', 0.0):.3f} | "
+                f"{pd.get('direct_zero_think_macro_pi', 0.0):.3f} / {pd.get('direct_zero_think_micro_pi', 0.0):.3f} |"
+            )
 
     lines.extend(["", "## 3. Gate 4 Side-by-Side Decoded `<think>` + `<answer>` Examples (seed 0)", ""])
     for arm in arm_names:
@@ -2338,6 +2458,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         cl = ev.get("closed_loop", {})
         sel = cl if "selector_top1_hit_rate" in cl else ev.get("selector_latent", {})
         loss_sel = results_by_arm[arm]["train"].get("final_train_metrics", {}).get("loss_selector", 0.0)
+        ptr_extra = ""
+        if arm == "gated_deltanet_ptrgen":
+            ft = results_by_arm[arm]["train"].get("final_train_metrics", {})
+            pd = ev.get("ptr_diagnostics", {})
+            ptr_extra = (
+                f" | ptr={ft.get('loss_ptr', 0.0):.4f}, ptr_g={ft.get('loss_ptr_gate', 0.0):.4f}, "
+                f"pi_mac/mic(G1={pd.get('gate1_multi_entity_macro_pi', 0.0):.3f}/"
+                f"{pd.get('gate1_multi_entity_micro_pi', 0.0):.3f},"
+                f"G5={pd.get('gate5_paraphrase_macro_pi', 0.0):.3f}/"
+                f"{pd.get('gate5_paraphrase_micro_pi', 0.0):.3f})"
+            )
         print(
             f"  [{arm}] Primary={_fmt_ci(ci.get(PRIMARY_CI_KEY))} | "
             f"G1_R1={g1['r1_wht']*100:.1f}% (cos_wht={g1['cos_tgt_wht']:.3f}) | "
@@ -2346,7 +2477,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"G5_R1={g5['r1_wht']*100:.1f}% (cos_wht={g5['cos_tgt_wht']:.3f}) | "
             f"loss_sel={loss_sel:.4f}, top1={sel.get('selector_top1_hit_rate', 0.0)*100:.1f}%, "
             f"top6={sel.get('selector_top6_recall', 0.0)*100:.1f}%, sink={sel.get('mean_sink_prob', 0.0):.3f}, "
-            f"A_cov={sel.get('a_active_target_coverage', 0.0)*100:.1f}%"
+            f"A_cov={sel.get('a_active_target_coverage', 0.0)*100:.1f}%{ptr_extra}"
         )
 
     print(f"\n[Phase 5 v6 Decision] {decision['winner']}: {decision['reason']}")

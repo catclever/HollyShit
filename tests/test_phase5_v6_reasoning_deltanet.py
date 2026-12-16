@@ -26,6 +26,7 @@ from model.phase5_v6_reasoning_deltanet import (
     GatedDeltaNetBlockV6,
     GatedDeltaNetStreamV6,
     KnowledgeSelectorV5,
+    LatentPromptPointerHeadV6,
     Phase5V6ReasoningPlanner,
     PromptCrossReadoutV6,
     SharedBeatRetrievalHeadV6,
@@ -808,6 +809,509 @@ class TestPhase5V6ReasoningDeltaNet(unittest.TestCase):
         )
         self.assertEqual(dec_tie["winner"], "tie")
         self.assertEqual(dec_tie["preferred_on_tie"], "gated_deltanet_pure")
+
+    def test_ptrgen_zero_self_attn_and_clean_unidirectional_config(self) -> None:
+        self.assertIn("gated_deltanet_ptrgen", VALID_BACKBONE_MODES)
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=128,
+            d_model=128,
+            principal_rank=32,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+        )
+        self.assertIsNone(planner.beat_retrieval_head)
+        self.assertIsNone(planner.prompt_bwd_stream)
+        self.assertFalse(planner.uses_bidirectional_prompt)
+        self.assertTrue(planner.uses_r_prev_feedback)
+        self.assertTrue(planner.uses_selector_hidden_adapter)
+        self.assertTrue(planner.uses_selector_onpolicy_jitter)
+        self.assertTrue(planner.uses_clause_intact_pool)
+        self.assertTrue(planner.uses_latent_pointer)
+        self.assertIsInstance(planner.prompt_pointer_head, LatentPromptPointerHeadV6)
+        assert planner.prompt_readout is not None
+        self.assertFalse(planner.prompt_readout.use_ctx_h)
+        self.assertFalse(
+            any(isinstance(m, nn.MultiheadAttention) for m in planner.modules()),
+            msg="gated_deltanet_ptrgen must contain ZERO nn.MultiheadAttention modules",
+        )
+        self.assertFalse(
+            any(isinstance(m, SharedBeatRetrievalHeadV6) for m in planner.modules()),
+            msg="gated_deltanet_ptrgen must contain ZERO SharedBeatRetrievalHeadV6 modules",
+        )
+
+    def test_ptrgen_pointer_perm_invariance_st_jacobian_and_visited_exclusion(self) -> None:
+        torch.manual_seed(20261215)
+        d_z = 64
+        d_model = 64
+        bsz = 4
+        m_p = 5
+        ptr_head = LatentPromptPointerHeadV6(
+            d_model=d_model, d_z=d_z, d_ptr=64, num_heads=4, d_role=16, d_level=16
+        )
+
+        # #040: ZERO pos_emb parameters or buffers anywhere in LatentPromptPointerHeadV6
+        for n, _ in list(ptr_head.named_parameters()) + list(ptr_head.named_buffers()):
+            self.assertNotIn("pos", n.lower())
+
+        q_state = torch.randn(bsz, d_model)
+        r_prompt = torch.randn(bsz, d_model)
+        u_gen = F.normalize(torch.randn(bsz, d_z), p=2, dim=-1)
+        p_u = F.normalize(torch.randn(bsz, m_p, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 1, 0]] * bsz, dtype=torch.long)
+        p_mask = torch.tensor([[True, True, True, True, False]] * bsz, dtype=torch.bool)
+
+        out0 = ptr_head(q_state, r_prompt, u_gen, p_u, p_role, p_mask, level_id=0)
+
+        # Forward exact alpha = 1.00 check: u_copy_unit equals exact hard top-1 prompt beat
+        u_hard_expected = p_u.gather(
+            1, out0["top1_idx"].view(bsz, 1, 1).expand(bsz, 1, d_z)
+        ).squeeze(1)
+        self.assertLess(float((out0["u_copy_unit"] - u_hard_expected).abs().max().item()), 1e-6)
+
+        # #040 strict permutation invariance across prompt slots
+        for seed_p in (7, 31, 97):
+            perm = torch.randperm(m_p, generator=torch.Generator().manual_seed(seed_p))
+            inv_perm = torch.argsort(perm)
+            out_p = ptr_head(
+                q_state,
+                r_prompt,
+                u_gen,
+                p_u[:, perm],
+                p_role[:, perm],
+                p_mask[:, perm],
+                level_id=0,
+            )
+            self.assertLess(float((out0["u_copy_unit"] - out_p["u_copy_unit"]).abs().max().item()), 1e-5)
+            self.assertLess(float((out0["pi"] - out_p["pi"]).abs().max().item()), 1e-5)
+            self.assertLess(float((out0["sink_prob"] - out_p["sink_prob"]).abs().max().item()), 1e-5)
+            self.assertLess(
+                float((out0["probs_facts"] - out_p["probs_facts"][:, inv_perm]).abs().max().item()),
+                1e-5,
+            )
+
+        # #040 ST Top-1 Jacobian check: non-zero gradient flows through u_copy_unit -> u_soft_unit -> q_proj & k_proj
+        ptr_head.zero_grad(set_to_none=True)
+        out_g = ptr_head(q_state, r_prompt, u_gen, p_u, p_role, p_mask, level_id=1)
+        u_tgt = F.normalize(torch.randn(bsz, d_z), p=2, dim=-1)
+        st_loss = (1.0 - (out_g["u_copy_unit"] * u_tgt).sum(dim=-1)).mean()
+        st_loss.backward()
+        assert ptr_head.q_proj.weight.grad is not None
+        assert ptr_head.k_proj.weight.grad is not None
+        self.assertGreater(float(ptr_head.q_proj.weight.grad.abs().sum().item()), 0.0)
+        self.assertGreater(float(ptr_head.k_proj.weight.grad.abs().sum().item()), 0.0)
+
+        # Visited-beat exclusion during <think> multi-hop (Hop-1 beat is masked on Hop-2)
+        visited = torch.zeros((bsz, m_p), dtype=torch.bool)
+        visited.scatter_(1, out0["top1_idx"].unsqueeze(1), True)
+        out_hop2 = ptr_head(
+            q_state, r_prompt, u_gen, p_u, p_role, p_mask, visited_mask=visited, level_id=0
+        )
+        for b in range(bsz):
+            hop1_idx = int(out0["top1_idx"][b].item())
+            hop2_idx = int(out_hop2["top1_idx"][b].item())
+            self.assertNotEqual(hop1_idx, hop2_idx)
+            self.assertEqual(float(out_hop2["probs_facts"][b, hop1_idx].item()), 0.0)
+
+        # End-to-end rollout_latent_answer visited-beat exclusion check
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=1,
+            num_micro_layers=1,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+        )
+        planner.whitener.fit(math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1))
+        p_z_raw = math.sqrt(float(d_z)) * p_u
+        roll = planner.rollout_latent_answer(
+            prompt_beat_z_raw=p_z_raw,
+            prompt_beat_role=p_role,
+            prompt_beat_mask=p_mask,
+            force_zero_think=False,
+            need_think_threshold=0.0,
+            think_stop_threshold=1.1,
+            max_think_beats=2,
+            max_ans_beats=2,
+            flow_steps=2,
+            deterministic=True,
+            seed=42,
+        )
+        self.assertEqual(len(roll["think_ptr_top1_trace"]), 2)
+        for b in range(bsz):
+            self.assertNotEqual(
+                int(roll["think_ptr_top1_trace"][0][b].item()),
+                int(roll["think_ptr_top1_trace"][1][b].item()),
+            )
+
+    def test_ptrgen_ablation_smoke_dry_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rc = _e_v6.main(
+                [
+                    "--smoke_test",
+                    "--steps",
+                    "4",
+                    "--seeds",
+                    "42,43",
+                    "--data_seed",
+                    "42",
+                    "--arms",
+                    "gated_deltanet_pure,gated_deltanet_ptrgen",
+                    "--batch_size",
+                    "4",
+                    "--d_model",
+                    "128",
+                    "--train_items",
+                    "20",
+                    "--val_items",
+                    "15",
+                    "--out_dir",
+                    tmpdir,
+                ]
+            )
+            self.assertEqual(rc, 0)
+            rep_json = os.path.join(tmpdir, "phase5_v6_reasoning_ablation_report.json")
+            rep_md = os.path.join(tmpdir, "phase5_v6_reasoning_ablation_report.md")
+            self.assertTrue(os.path.isfile(rep_json))
+            self.assertTrue(os.path.isfile(rep_md))
+            with open(rep_json, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            with open(rep_md, "r", encoding="utf-8") as f:
+                md_text = f.read()
+            self.assertEqual(
+                data["evaluated_arms"],
+                ["gated_deltanet_pure", "gated_deltanet_ptrgen"],
+            )
+            self.assertIn("Pointer-Generator Diagnostics", md_text)
+            ptr_arm = data["arms"]["gated_deltanet_ptrgen"]
+            self.assertIn("loss_ptr", ptr_arm["train"]["final_train_metrics"])
+            self.assertIn("loss_ptr_gate", ptr_arm["train"]["final_train_metrics"])
+            self.assertIn("gate1_multi_entity_macro_pi", ptr_arm["eval"]["ptr_diagnostics"])
+            self.assertIn("gate1_multi_entity_micro_pi", ptr_arm["eval"]["ptr_diagnostics"])
+            self.assertIn("gate5_paraphrase_macro_pi", ptr_arm["eval"]["ptr_diagnostics"])
+            self.assertIn("gate5_paraphrase_micro_pi", ptr_arm["eval"]["ptr_diagnostics"])
+
+    def test_ptrgen_micro_pool_and_1024d_anchor_residual_zero_shot(self) -> None:
+        torch.manual_seed(20261216)
+        d_z = 128
+        d_model = 64
+        bsz = 4
+        m_p = 6
+
+        # 1. Zero-shot unseen-entity matching at random init via frozen 1024-D cosine residual
+        ptr_head = LatentPromptPointerHeadV6(
+            d_model=d_model, d_z=d_z, d_ptr=64, num_heads=4, d_role=16, d_level=16
+        )
+        for n, _ in list(ptr_head.named_parameters()) + list(ptr_head.named_buffers()):
+            self.assertNotIn("pos", n.lower())
+
+        # Construct orthogonal-ish unseen entity slots; u_anchor aligns with target_slots[b]
+        q_state = torch.randn(bsz, d_model)
+        r_prompt = torch.randn(bsz, d_model)
+        u_gen = F.normalize(torch.randn(bsz, d_z), p=2, dim=-1)
+        p_u = F.normalize(torch.randn(bsz, m_p, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 0, 0, 1]] * bsz, dtype=torch.long)
+        p_mask = torch.ones((bsz, m_p), dtype=torch.bool)
+        target_slots = torch.tensor([2, 0, 4, 1], dtype=torch.long)
+        u_anchor = p_u[torch.arange(bsz), target_slots]
+
+        out0 = ptr_head(
+            q_state, r_prompt, u_gen, p_u, p_role, p_mask, level_id=0, u_anchor=u_anchor
+        )
+        self.assertTrue(
+            bool((out0["top1_idx"] == target_slots).all()),
+            msg=f"Expected zero-shot u_anchor top1={target_slots.tolist()}, got {out0['top1_idx'].tolist()}",
+        )
+
+        # #040 strict permutation invariance WITH u_anchor
+        for seed_p in (13, 41, 89):
+            perm = torch.randperm(m_p, generator=torch.Generator().manual_seed(seed_p))
+            inv_perm = torch.argsort(perm)
+            out_p = ptr_head(
+                q_state,
+                r_prompt,
+                u_gen,
+                p_u[:, perm],
+                p_role[:, perm],
+                p_mask[:, perm],
+                level_id=0,
+                u_anchor=u_anchor,
+            )
+            self.assertLess(float((out0["u_copy_unit"] - out_p["u_copy_unit"]).abs().max().item()), 1e-5)
+            self.assertLess(float((out0["pi"] - out_p["pi"]).abs().max().item()), 1e-5)
+            self.assertLess(float((out0["sink_prob"] - out_p["sink_prob"]).abs().max().item()), 1e-5)
+            self.assertLess(
+                float((out0["probs_facts"] - out_p["probs_facts"][:, inv_perm]).abs().max().item()),
+                1e-5,
+            )
+
+        # 2. Micro-beat prompt pool granularity (<=12t chunks, Turn-Start read-only #039)
+        from training.core.char_tokenizer import CharTokenizer
+
+        tok = CharTokenizer()
+        enc = _MockTinyP1Encoder(vocab_size=tok.vocab_size, d_model=d_z, z_dim=d_z).eval()
+        _, val_items = _e_v6.generate_reasoning_ablation_splits(
+            tokenizer=tok, n_train=25, n_val=20, corpus_path=None, seed=42
+        )
+        g1_items = [it for it in val_items if it["family"] == "gate1_multi_entity"]
+        self.assertTrue(len(g1_items) >= 2)
+        for it in g1_items:
+            self.assertIn("prompt_micro_beats", it)
+            self.assertGreater(len(it["prompt_micro_beats"]), len(it["prompt_beats"]))
+            for pmb in it["prompt_micro_beats"]:
+                self.assertLessEqual(len(tok.encode(pmb, add_special_tokens=False)), 12)
+            # Gate 1 first answer micro-beat matches a prompt micro-beat verbatim
+            ans_b0 = it["ans_beats_per_sent"][0][0]
+            self.assertIn(ans_b0, it["prompt_micro_beats"])
+
+        val_enc = _e_v6.preencode_reasoning_split(g1_items[:4], enc, tok, device=torch.device("cpu"))
+        col = _e_v6.collate_reasoning_batch(val_enc, device=torch.device("cpu"), d_z=d_z)
+        self.assertIn("prompt_micro_z_raw", col)
+        self.assertEqual(col["prompt_micro_z_raw"].shape[-1], d_z)
+        self.assertGreater(col["prompt_micro_z_raw"].shape[1], col["prompt_beat_z_raw"].shape[1])
+
+        # 3. `anchor_cos_scale` receives non-zero gradient in `compute_loss` across all 3 levels
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=1,
+            num_micro_layers=1,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+        )
+        planner.whitener.fit(math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1))
+        planner.zero_grad(set_to_none=True)
+        loss, metrics = planner.compute_loss(
+            prompt_beat_z_raw=col["prompt_beat_z_raw"],
+            prompt_beat_role=col["prompt_beat_role"],
+            prompt_beat_mask=col["prompt_beat_mask"],
+            need_think=col["need_think"],
+            think_beat_z_raw=col["think_beat_z_raw"],
+            think_beat_valid=col["think_beat_valid"],
+            ans_sent_macro_z_raw=col["ans_sent_macro_z_raw"],
+            ans_sent_valid=col["ans_sent_valid"],
+            ans_beat_z_raw=col["ans_beat_z_raw"],
+            ans_beat_valid=col["ans_beat_valid"],
+            ctx_z_raw=col["ctx_z_raw"],
+            prompt_micro_z_raw=col["prompt_micro_z_raw"],
+            prompt_micro_role=col["prompt_micro_role"],
+            prompt_micro_mask=col["prompt_micro_mask"],
+            vocab_size=tok.vocab_size,
+        )
+        self.assertTrue(math.isfinite(float(loss.item())))
+        self.assertIn("ptr_pi_macro_mean", metrics)
+        self.assertIn("ptr_pi_micro_mean", metrics)
+        loss.backward()
+        assert planner.prompt_pointer_head is not None
+        assert planner.prompt_pointer_head.anchor_cos_scale.grad is not None
+        anc_grad = planner.prompt_pointer_head.anchor_cos_scale.grad
+        self.assertTrue(bool(torch.isfinite(anc_grad).all()))
+        self.assertGreater(float(anc_grad.abs().sum().item()), 0.0)
+        for lvl in range(3):
+            self.assertGreater(
+                float(anc_grad[lvl].abs().item()),
+                0.0,
+                msg=f"anchor_cos_scale[{lvl}] grad should be non-zero",
+            )
+
+        # Verify _encode_prompt_beats_for_rollout(..., return_micro=True) produces <=12t micro pool
+        _, _, _, _, pm_z, pm_r, pm_m = planner._encode_prompt_beats_for_rollout(
+            prompt_texts=[it["prompt_text"] for it in g1_items[:2]],
+            encoder=enc,
+            tokenizer=tok,
+            device=torch.device("cpu"),
+            prompt_beat_texts=[it["prompt_beats"] for it in g1_items[:2]],
+            prompt_beat_roles=[it["prompt_roles"] for it in g1_items[:2]],
+            return_micro=True,
+        )
+        self.assertEqual(pm_z.shape[0], 2)
+        self.assertEqual(pm_z.shape[2], d_z)
+        self.assertGreater(int(pm_m[0].sum().item()), len(g1_items[0]["prompt_beats"]))
+        self.assertEqual(pm_r.shape, pm_m.shape)
+
+    def test_ptrgen_last_copied_think_handoff_preserves_high_pi_fact(self) -> None:
+        torch.manual_seed(20261216)
+        d_z = 64
+        d_model = 64
+        bsz = 2
+        m_p = 4
+
+        planner = Phase5V6ReasoningPlanner(
+            backbone_mode="gated_deltanet_ptrgen",
+            d_z=d_z,
+            d_model=d_model,
+            cond_dim=d_model,
+            principal_rank=16,
+            num_modes=4,
+            num_macro_layers=1,
+            num_micro_layers=1,
+            num_flow_layers=2,
+            train_ode_steps=2,
+            deltanet_heads=4,
+            deltanet_d_k=16,
+            deltanet_d_v=16,
+            d_sel=32,
+            d_ptr=64,
+        )
+        planner.whitener.fit(math.sqrt(float(d_z)) * F.normalize(torch.randn(64, d_z), p=2, dim=-1))
+
+        # Construct orthonormal-ish prompt slots: 3 facts (role 0) + 1 query (role 1)
+        p_z_raw = math.sqrt(float(d_z)) * F.normalize(torch.randn(bsz, m_p, d_z), p=2, dim=-1)
+        p_role = torch.tensor([[0, 0, 0, 1]] * bsz, dtype=torch.long)
+        p_mask = torch.ones((bsz, m_p), dtype=torch.bool)
+        p_u_expected = planner.whitener.whiten_unit(p_z_raw.reshape(-1, d_z)).view(bsz, m_p, d_z)
+
+        # 1. Rollout check: step 0 has high pi (0.95 -> copied fact), step 1 has low pi (0.05 -> non-copyable)
+        assert planner.prompt_pointer_head is not None
+        orig_ptr_fwd = planner.prompt_pointer_head.forward
+        orig_step_macro = planner.step_macro
+        recorded: Dict[str, Any] = {"think_step": 0, "step0_u_copy": None, "macro_u_anchor": None, "macro_u_last_micro": None}
+
+        def _spy_ptr_fwd(*args: Any, **kwargs: Any) -> Dict[str, torch.Tensor]:
+            out = orig_ptr_fwd(*args, **kwargs)
+            lvl = int(kwargs.get("level_id", 0))
+            if lvl == 0:
+                t_idx = int(recorded["think_step"])
+                recorded["think_step"] = t_idx + 1
+                if t_idx == 0:
+                    # Force high pointer confidence on beat 0
+                    out = {**out, "pi": torch.full_like(out["pi"], 0.95)}
+                    recorded["step0_u_copy"] = out["u_copy_unit"].detach().clone()
+                else:
+                    # Force low pointer confidence on trailing verification beat 1
+                    out = {**out, "pi": torch.full_like(out["pi"], 0.05)}
+            elif lvl == 2:
+                recorded["macro_u_anchor"] = kwargs.get("u_anchor").detach().clone()
+            return out
+
+        def _spy_step_macro(
+            h_ctx: torch.Tensor,
+            r_prefill: torch.Tensor,
+            u_prev_macro: torch.Tensor,
+            u_last_micro: torch.Tensor,
+            sent_idx: int,
+            macro_states: Any,
+        ) -> Any:
+            recorded["macro_u_last_micro"] = u_last_micro.detach().clone()
+            return orig_step_macro(h_ctx, r_prefill, u_prev_macro, u_last_micro, sent_idx, macro_states)
+
+        planner.prompt_pointer_head.forward = _spy_ptr_fwd  # type: ignore[method-assign]
+        planner.step_macro = _spy_step_macro  # type: ignore[method-assign]
+        try:
+            roll = planner.rollout_latent_answer(
+                prompt_beat_z_raw=p_z_raw,
+                prompt_beat_role=p_role,
+                prompt_beat_mask=p_mask,
+                force_zero_think=False,
+                need_think_threshold=0.0,
+                think_stop_threshold=1.1,
+                max_think_beats=2,
+                max_ans_beats=1,
+                flow_steps=2,
+                deterministic=True,
+                seed=42,
+            )
+        finally:
+            planner.prompt_pointer_head.forward = orig_ptr_fwd  # type: ignore[method-assign]
+            planner.step_macro = orig_step_macro  # type: ignore[method-assign]
+
+        self.assertEqual(recorded["think_step"], 2)
+        self.assertTrue(bool(roll["has_copied_think"].all()))
+        assert recorded["step0_u_copy"] is not None
+        assert recorded["macro_u_anchor"] is not None
+        assert recorded["macro_u_last_micro"] is not None
+        # Trailing low-pi think beat 1 must NOT overwrite u_last_copied_think from beat 0!
+        self.assertLess(
+            float((roll["u_last_copied_think"] - recorded["step0_u_copy"]).abs().max().item()), 1e-6
+        )
+        self.assertLess(
+            float((recorded["macro_u_anchor"] - recorded["step0_u_copy"]).abs().max().item()), 1e-6
+        )
+        self.assertLess(
+            float((recorded["macro_u_last_micro"] - recorded["step0_u_copy"]).abs().max().item()), 1e-6
+        )
+
+        # 2. Training (`compute_loss`) check: beat 0 matches fact 1 exactly (`is_copy=True`),
+        #    beat 1 is orthogonal (`is_copy=False`) -> macro receives exact fact 1 (`prompt_u[:, 1]`)!
+        th_z_raw = torch.zeros((bsz, 2, d_z), dtype=torch.float32)
+        th_z_raw[:, 0] = p_z_raw[:, 1]  # Exact match to prompt fact slot 1
+        # Beat 1: construct vector orthogonal to all prompt_u slots in whitened space
+        rand_v = torch.randn(bsz, d_z)
+        for j in range(m_p):
+            u_j = p_u_expected[:, j]
+            rand_v = rand_v - (rand_v * u_j).sum(dim=-1, keepdim=True) * u_j
+        u_orth = F.normalize(rand_v, p=2, dim=-1)
+        z_orth_raw, _ = planner.whitener.to_left_brain_pair(planner.whitener.unit_to_wht_shell(u_orth))
+        th_z_raw[:, 1] = z_orth_raw
+
+        tr_recorded: Dict[str, Any] = {"macro_u_anchor": None, "macro_u_last_micro": None}
+
+        def _spy_ptr_train(*args: Any, **kwargs: Any) -> Dict[str, torch.Tensor]:
+            if int(kwargs.get("level_id", 0)) == 2:
+                tr_recorded["macro_u_anchor"] = kwargs.get("u_anchor").detach().clone()
+            return orig_ptr_fwd(*args, **kwargs)
+
+        def _spy_macro_train(
+            h_ctx: torch.Tensor,
+            r_prefill: torch.Tensor,
+            u_prev_macro: torch.Tensor,
+            u_last_micro: torch.Tensor,
+            sent_idx: int,
+            macro_states: Any,
+        ) -> Any:
+            tr_recorded["macro_u_last_micro"] = u_last_micro.detach().clone()
+            return orig_step_macro(h_ctx, r_prefill, u_prev_macro, u_last_micro, sent_idx, macro_states)
+
+        planner.prompt_pointer_head.forward = _spy_ptr_train  # type: ignore[method-assign]
+        planner.step_macro = _spy_macro_train  # type: ignore[method-assign]
+        try:
+            loss, _ = planner.compute_loss(
+                prompt_beat_z_raw=p_z_raw,
+                prompt_beat_role=p_role,
+                prompt_beat_mask=p_mask,
+                need_think=torch.ones(bsz),
+                think_beat_z_raw=th_z_raw,
+                think_beat_valid=torch.ones((bsz, 2), dtype=torch.bool),
+                ans_sent_macro_z_raw=p_z_raw[:, 1:2],
+                ans_sent_valid=torch.ones((bsz, 1), dtype=torch.bool),
+                ans_beat_z_raw=p_z_raw[:, 1:2].unsqueeze(2),
+                ans_beat_valid=torch.ones((bsz, 1, 1), dtype=torch.bool),
+                scheduled_cavity_rollout_prob=0.5,
+            )
+            self.assertTrue(math.isfinite(float(loss.item())))
+        finally:
+            planner.prompt_pointer_head.forward = orig_ptr_fwd  # type: ignore[method-assign]
+            planner.step_macro = orig_step_macro  # type: ignore[method-assign]
+
+        assert tr_recorded["macro_u_anchor"] is not None
+        assert tr_recorded["macro_u_last_micro"] is not None
+        self.assertLess(
+            float((tr_recorded["macro_u_anchor"] - p_u_expected[:, 1]).abs().max().item()), 1e-5
+        )
+        self.assertLess(
+            float((tr_recorded["macro_u_last_micro"] - p_u_expected[:, 1]).abs().max().item()), 1e-5
+        )
 
 
 if __name__ == "__main__":

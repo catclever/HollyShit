@@ -22,6 +22,12 @@ Phase 4 v4.3 (`SimplexFlowBrocaV43`), supporting controlled ablation arms:
       2) Query-side residual hidden adapter (`sel_hidden_proj` + zero-init `selector_query_proj`)
          + on-policy noisy query mixing during training + intact-clause `FrozenKnowledgePool`
          (`build_clause_intact_knowledge_pool`) keeping `Entity+Action+Value` intact in one span.
+  - Scheme B (`gated_deltanet_ptrgen`):
+    Pure-linear unidirectional `GatedDeltaNet` (ZERO Transformer softmax self-attention, NO
+    `Bi-GatedDeltaNet` prompt blending) + isolated `PromptCrossReadoutV6(use_ctx_h=False)` +
+    `r_prev_prompt` feedback + `LatentPromptPointerHeadV6` (`#039`/`#040` compliant, zero `pos_emb`,
+    `0.5*mean + 0.5*amax` multi-head scoring, sphere-normalized ST Top-1 copy, visited-beat masking
+    during `<think>`, domain-agnostic cosine self-supervision, pointer-narrowed `A_active` pool).
 
 Graveyard compliance:
   - `#035`, `#036`, `#076`, `#080`: Per-dim whitening via `PureZGodWhitenerV5`, Principal-128
@@ -73,6 +79,7 @@ __all__ = [
     "GatedDeltaNetBlockV6",
     "GatedDeltaNetStreamV6",
     "PromptCrossReadoutV6",
+    "LatentPromptPointerHeadV6",
     "SharedBeatRetrievalHeadV6",
     "build_clause_intact_knowledge_pool",
     "Phase5V6ReasoningPlanner",
@@ -99,6 +106,7 @@ VALID_BACKBONE_MODES = (
     "gated_deltanet_pure",
     "gated_deltanet_hybrid1",
     "gated_deltanet_pure_r2",
+    "gated_deltanet_ptrgen",
 )
 
 _PRIMARY_CLAUSE_DELIMS = set("。！？!?；;\n")
@@ -680,6 +688,246 @@ class PromptCrossReadoutV6(nn.Module):
         return out, attn_mean
 
 
+class LatentPromptPointerHeadV6(nn.Module):
+    """Pure-linear latent pointer-generator head over read-only prompt beats (`#039`/`#040`).
+
+    Scores ONLY turn-start read-only `(prompt_u, prompt_role, prompt_mask)` — NEVER self-generated
+    `<think>` or `<answer>` beats (`#039`). Contains ZERO `pos_emb` anywhere (`#040` strict
+    permutation invariance across prompt slots).
+
+    Key mathematical invariants:
+      - Multi-head (`num_heads=4`) content+role scoring aggregated strictly via
+        `0.5 * mean_h + 0.5 * amax_h` (`#040`), plus length-invariant sink logit
+        `sink_logit + sink_proj(q) + 0.5 * log(n_valid)`.
+      - Optional `visited_mask` (`(B, M_p)` bool) masks out already-pointed prompt beats during
+        `<think>` multi-hop steps while always keeping the null/sink logit finite.
+      - Sphere-Normalized Straight-Through Top-1 Copy (`#040` Jacobian rule):
+        normalizes `u_soft` onto the unit sphere (`u_soft_unit`) BEFORE the straight-through swap
+        `u_copy_unit = u_hard.detach() + (u_soft_unit - u_soft_unit.detach())`, yielding exact
+        `alpha = 1.00` prompt beats forward and non-zero normalized Jacobian backward.
+      - Pointer gate `pi = sigmoid(ptr_gate_logit)` decides copy vs flow-generation blend.
+    """
+
+    def __init__(
+        self,
+        d_model: int = 256,
+        d_z: int = 1024,
+        d_ptr: int = 128,
+        num_heads: int = 4,
+        d_role: int = 32,
+        d_level: int = 32,
+    ) -> None:
+        super().__init__()
+        self.d_model = int(d_model)
+        self.d_z = int(d_z)
+        self.d_ptr = int(d_ptr)
+        self.num_heads = int(num_heads)
+        if self.d_ptr % self.num_heads != 0:
+            raise ValueError(
+                f"d_ptr={self.d_ptr} must be divisible by num_heads={self.num_heads}"
+            )
+        self.d_head = self.d_ptr // self.num_heads
+        self.d_role = int(d_role)
+        self.d_level = int(d_level)
+
+        # ZERO pos_emb anywhere (#040 strict permutation invariance)
+        self.role_emb = nn.Embedding(2, self.d_role)  # 0=[FACT], 1=[QUERY]
+        self.level_emb = nn.Embedding(3, self.d_level)  # 0=think, 1=ans_micro, 2=ans_macro
+
+        q_in_dim = 2 * self.d_model + self.d_level
+        self.q_norm = MPSafeLayerNorm(q_in_dim)
+        self.k_norm = MPSafeLayerNorm(self.d_z)
+        self.q_proj = nn.Linear(q_in_dim, self.d_ptr)
+        self.k_proj = nn.Linear(self.d_z + self.d_role, self.d_ptr)
+
+        self.sink_logit = nn.Parameter(torch.tensor(0.0, dtype=torch.float32))
+        self.sink_proj = nn.Linear(q_in_dim, 1)
+        with torch.no_grad():
+            nn.init.zeros_(self.sink_proj.weight)
+            nn.init.zeros_(self.sink_proj.bias)
+
+        # Bug Fix / #109 Round-2 Metric-Preserving 1024-D Residual Score:
+        # (1) Problem: Scoring solely via learned `1024 -> d_ptr` projections (`q_proj`, `k_proj`)
+        #     overfitted the 40 training entities and lost zero-shot entity matching on unseen Val
+        #     entities (Gate 2A = 51.4% vs zero-param 1024-D cosine B1 = 72.9%).
+        # (2) Resolution: Add a learnable positive per-level scale (`softplus(anchor_cos_scale[lvl])`,
+        #     initialized to ~4.0) multiplying the frozen 1024-D unit-space cosine similarity
+        #     `cos(u_anchor, prompt_u_j)` directly into `raw_fact_logits`.
+        # (3) Caveat: Strictly zero `pos_emb` (#040 permutation invariant) and strictly read-only
+        #     over prompt beats (#039). Callers passing `u_anchor = u_query` should exclude `[QUERY]`
+        #     slots via `visited_mask` whenever `[FACT]` slots exist so the query does not self-match.
+        init_inv_sp = math.log(math.expm1(4.0))
+        self.anchor_cos_scale = nn.Parameter(torch.full((3,), init_inv_sp, dtype=torch.float32))
+
+        # Gate features: [q_state (D), r_prompt (D), level_emb (d_level),
+        #                 ptr_max_prob, ptr_entropy, sink_prob]
+        # (Explicitly omits cos(u_copy_unit, u_gen_prior) to avoid train-entity memorization shortcut #109c.)
+        gate_in_dim = 2 * self.d_model + self.d_level + 3
+        self.ptr_gate_head = nn.Sequential(
+            MPSafeLayerNorm(gate_in_dim),
+            nn.Linear(gate_in_dim, max(32, self.d_model // 2)),
+            nn.SiLU(),
+            nn.Linear(max(32, self.d_model // 2), 1),
+        )
+
+    def forward(
+        self,
+        q_state: torch.Tensor,
+        r_prompt: Optional[torch.Tensor],
+        u_gen_prior: torch.Tensor,
+        prompt_u: torch.Tensor,
+        prompt_role: torch.Tensor,
+        prompt_mask: torch.Tensor,
+        visited_mask: Optional[torch.Tensor] = None,
+        level_id: int = 0,
+        u_anchor: Optional[torch.Tensor] = None,
+    ) -> Dict[str, torch.Tensor]:
+        bsz, m_p, _ = prompt_u.shape
+        device = q_state.device
+
+        r_p = (
+            torch.zeros((bsz, self.d_model), device=device, dtype=torch.float32)
+            if r_prompt is None
+            else r_prompt.to(device=device, dtype=torch.float32)
+        )
+        lvl_ids = torch.full((bsz,), int(level_id), device=device, dtype=torch.long).clamp(0, 2)
+        lvl_e = self.level_emb(lvl_ids).float()
+        q_raw = torch.cat([q_state.float(), r_p, lvl_e], dim=-1)
+        q_normed = self.q_norm(q_raw)
+
+        with _fp32_guard(device):
+            u_gen_n = F.normalize(u_gen_prior.to(device=device, dtype=torch.float32), p=2, dim=-1, eps=1e-6)
+            if m_p == 0:
+                sink_val = (
+                    self.sink_logit.float().view(1, 1).expand(bsz, 1)
+                    + self.sink_proj(q_normed).float()
+                )
+                zero_s = torch.zeros((bsz, 1), device=device, dtype=torch.float32)
+                one_s = torch.ones((bsz, 1), device=device, dtype=torch.float32)
+                gate_in = torch.cat([q_state.float(), r_p, lvl_e, zero_s, zero_s, one_s], dim=-1)
+                gate_logit = self.ptr_gate_head(gate_in).float().squeeze(-1)
+                return {
+                    "all_logits": sink_val,
+                    "fact_logits": torch.zeros((bsz, 0), device=device, dtype=torch.float32),
+                    "probs_facts": torch.zeros((bsz, 0), device=device, dtype=torch.float32),
+                    "sink_prob": torch.ones((bsz,), device=device, dtype=torch.float32),
+                    "top1_idx": torch.zeros((bsz,), device=device, dtype=torch.long),
+                    "u_copy_unit": u_gen_n,
+                    "u_soft_unit": u_gen_n,
+                    "ptr_gate_logit": gate_logit,
+                    "pi": torch.zeros((bsz,), device=device, dtype=torch.float32),
+                    "has_any_eff": torch.zeros((bsz,), device=device, dtype=torch.bool),
+                }
+
+            p_mask = (
+                prompt_mask.to(device=device)
+                if prompt_mask.dtype == torch.bool
+                else (prompt_mask.to(device=device) > 0.5)
+            )
+            if visited_mask is not None:
+                v_mask = (
+                    visited_mask.to(device=device)
+                    if visited_mask.dtype == torch.bool
+                    else (visited_mask.to(device=device) > 0.5)
+                )
+                eff_mask = p_mask & (~v_mask)
+            else:
+                eff_mask = p_mask
+
+            has_any_eff = eff_mask.any(dim=-1)  # (B,)
+            n_valid = eff_mask.float().sum(dim=-1, keepdim=True).clamp(min=1.0)  # (B, 1)
+
+            roles = prompt_role.to(device=device, dtype=torch.long).clamp(0, 1)
+            r_emb = self.role_emb(roles).float()
+            p_u_f = prompt_u.to(device=device, dtype=torch.float32)
+            p_u_unit = F.normalize(p_u_f, p=2, dim=-1, eps=1e-6)
+            k_in = torch.cat([self.k_norm(p_u_f).float(), r_emb], dim=-1)
+
+            q_h = self.q_proj(q_normed).float().view(bsz, self.num_heads, 1, self.d_head)
+            k_h = (
+                self.k_proj(k_in)
+                .float()
+                .view(bsz, m_p, self.num_heads, self.d_head)
+                .transpose(1, 2)
+            )
+            # Multi-head content+role logits aggregated strictly via 0.5*mean_h + 0.5*amax_h (#040)
+            head_logits = torch.matmul(q_h, k_h.transpose(-1, -2)).squeeze(2) * (
+                self.d_head ** -0.5
+            )  # (B, H, M_p)
+            raw_fact_logits = 0.5 * head_logits.mean(dim=1) + 0.5 * head_logits.amax(dim=1)  # (B, M_p)
+            if u_anchor is not None:
+                u_anc_f = u_anchor.to(device=device, dtype=torch.float32)
+                has_anc = u_anc_f.norm(p=2, dim=-1, keepdim=True) > 1e-4  # (B, 1)
+                u_anc_unit = F.normalize(u_anc_f, p=2, dim=-1, eps=1e-6)
+                raw_cos_1024 = (u_anc_unit.unsqueeze(1) * p_u_unit).sum(dim=-1)  # (B, M_p)
+                lvl_clamped = max(0, min(int(level_id), 2))
+                anc_scale = F.softplus(self.anchor_cos_scale[lvl_clamped].float())
+                raw_fact_logits = raw_fact_logits + torch.where(
+                    has_anc, anc_scale * raw_cos_1024, torch.zeros_like(raw_cos_1024)
+                )
+            masked_fact_logits = raw_fact_logits.masked_fill(~eff_mask, float("-inf"))
+
+            sink_eff = (
+                self.sink_logit.float().view(1, 1)
+                + self.sink_proj(q_normed).float()
+                + 0.5 * torch.log(n_valid)
+            )  # (B, 1)
+            all_logits = torch.cat([masked_fact_logits, sink_eff], dim=-1)  # (B, M_p + 1)
+            all_probs = F.softmax(all_logits, dim=-1)
+            sink_prob = all_probs[:, -1:]  # (B, 1)
+
+            # Softmax over valid unmasked prompt beats (excluding sink) for ST Top-1 copy
+            safe_fact_mask = eff_mask.clone()
+            safe_fact_mask[:, 0] = safe_fact_mask[:, 0] | (~has_any_eff)
+            safe_fact_logits = raw_fact_logits.masked_fill(~safe_fact_mask, float("-inf"))
+            probs_facts = F.softmax(safe_fact_logits, dim=-1) * eff_mask.float()  # (B, M_p)
+
+            # Sphere-Normalized Straight-Through Top-1 Copy (#040 Jacobian Rule):
+            # Normalize u_soft onto the unit sphere BEFORE the straight-through swap!
+            u_soft = torch.bmm(probs_facts.unsqueeze(1), p_u_unit).squeeze(1)  # (B, d_z)
+            u_soft_unit = F.normalize(u_soft, p=2, dim=-1, eps=1e-6)
+            top1_idx = probs_facts.argmax(dim=-1)  # (B,)
+            u_hard = p_u_unit.gather(
+                1, top1_idx.view(bsz, 1, 1).expand(bsz, 1, self.d_z)
+            ).squeeze(1)
+            u_copy_unit = u_hard.detach() + (u_soft_unit - u_soft_unit.detach())
+            u_copy_unit = torch.where(has_any_eff.unsqueeze(-1), u_copy_unit, u_gen_n)
+            u_soft_unit_eff = torch.where(has_any_eff.unsqueeze(-1), u_soft_unit, u_gen_n)
+
+            ptr_max_prob = probs_facts.max(dim=-1, keepdim=True).values
+            safe_p = probs_facts.clamp(min=1e-8)
+            raw_ent = -(probs_facts * torch.log(safe_p)).sum(dim=-1, keepdim=True)
+            ptr_entropy = raw_ent / torch.log(n_valid.clamp(min=2.0))
+
+        gate_in = torch.cat(
+            [
+                q_state.float(),
+                r_p,
+                lvl_e,
+                ptr_max_prob,
+                ptr_entropy,
+                sink_prob,
+            ],
+            dim=-1,
+        )
+        ptr_gate_logit = self.ptr_gate_head(gate_in).float().squeeze(-1)
+        pi = torch.sigmoid(ptr_gate_logit)
+        pi = torch.where(has_any_eff, pi, torch.zeros_like(pi))
+
+        return {
+            "all_logits": all_logits,
+            "fact_logits": masked_fact_logits,
+            "probs_facts": probs_facts,
+            "sink_prob": sink_prob.squeeze(-1),
+            "top1_idx": top1_idx,
+            "u_copy_unit": u_copy_unit,
+            "u_soft_unit": u_soft_unit_eff,
+            "ptr_gate_logit": ptr_gate_logit,
+            "pi": pi,
+            "has_any_eff": has_any_eff,
+        }
+
+
 class SharedBeatRetrievalHeadV6(nn.Module):
     """Single shared multi-head causal cross-beat retrieval head (ONLY enabled in Arm B)."""
 
@@ -794,6 +1042,10 @@ class Phase5V6ReasoningPlanner(nn.Module):
         `Bi-GatedDeltaNet` prompt prefix encoder, `r_prev_prompt` recurrent readout feedback,
         query-side selector hidden adapter + on-policy noise-robust selector training, and
         clause-intact `FrozenKnowledgePool`.
+      - `"gated_deltanet_ptrgen"`: Scheme B Pure-Linear Pointer-Generator (0 self-attention)
+        using clean unidirectional `GatedDeltaNet`, isolated `PromptCrossReadoutV6(use_ctx_h=False)`,
+        `r_prev_prompt` feedback, `LatentPromptPointerHeadV6` (`#039`/`#040` compliant), and
+        pointer-narrowed `A_active` pool selection.
     """
 
     FUEL_DIM = 8
@@ -825,6 +1077,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
         use_selector_hidden_adapter: Optional[bool] = None,
         use_selector_onpolicy_jitter: Optional[bool] = None,
         use_clause_intact_pool: Optional[bool] = None,
+        d_ptr: int = 128,
+        copy_snap_threshold: float = 0.80,
     ) -> None:
         super().__init__()
         if backbone_mode not in VALID_BACKBONE_MODES:
@@ -852,31 +1106,42 @@ class Phase5V6ReasoningPlanner(nn.Module):
         self.d_sel = int(d_sel)
 
         self.is_r2 = self.backbone_mode == "gated_deltanet_pure_r2"
+        self.is_ptrgen = self.backbone_mode == "gated_deltanet_ptrgen"
         self.is_deltanet = self.backbone_mode in (
             "gated_deltanet_pure",
             "gated_deltanet_hybrid1",
             "gated_deltanet_pure_r2",
+            "gated_deltanet_ptrgen",
         )
         self.uses_prompt_readout = self.is_deltanet
         self.uses_hybrid_retrieval = self.backbone_mode == "gated_deltanet_hybrid1"
+        self.uses_latent_pointer = self.is_ptrgen
+        self.d_ptr = int(d_ptr)
+        self.copy_snap_threshold = float(copy_snap_threshold)
 
         self.uses_bidirectional_prompt = bool(
             self.is_r2 if use_bidirectional_prompt is None else use_bidirectional_prompt
         )
         self.uses_r_prev_feedback = bool(
-            self.is_r2 if use_r_prev_feedback is None else use_r_prev_feedback
+            (self.is_r2 or self.is_ptrgen) if use_r_prev_feedback is None else use_r_prev_feedback
         )
         self.uses_selector_hidden_adapter = bool(
-            self.is_r2 if use_selector_hidden_adapter is None else use_selector_hidden_adapter
+            (self.is_r2 or self.is_ptrgen)
+            if use_selector_hidden_adapter is None
+            else use_selector_hidden_adapter
         )
         self.uses_selector_onpolicy_jitter = bool(
-            self.is_r2 if use_selector_onpolicy_jitter is None else use_selector_onpolicy_jitter
+            (self.is_r2 or self.is_ptrgen)
+            if use_selector_onpolicy_jitter is None
+            else use_selector_onpolicy_jitter
         )
         self.uses_clause_intact_pool = bool(
-            self.is_r2 if use_clause_intact_pool is None else use_clause_intact_pool
+            (self.is_r2 or self.is_ptrgen)
+            if use_clause_intact_pool is None
+            else use_clause_intact_pool
         )
         self.selector_loss_weight = float(
-            (0.85 if self.is_r2 else 0.30)
+            (0.85 if (self.is_r2 or self.is_ptrgen) else 0.30)
             if selector_loss_weight is None
             else selector_loss_weight
         )
@@ -1090,6 +1355,21 @@ class Phase5V6ReasoningPlanner(nn.Module):
             self.sel_hidden_proj = None
             self.selector_query_proj = None
 
+        # Scheme B: Latent Prompt Pointer-Generator head (strict #039/#040, 0% self-attention)
+        if self.uses_latent_pointer:
+            self.prompt_pointer_head: Optional[LatentPromptPointerHeadV6] = (
+                LatentPromptPointerHeadV6(
+                    d_model=self.d_model,
+                    d_z=self.d_z,
+                    d_ptr=self.d_ptr,
+                    num_heads=self.deltanet_heads,
+                    d_role=32,
+                    d_level=32,
+                )
+            )
+        else:
+            self.prompt_pointer_head = None
+
     def get_config(self) -> Dict[str, Any]:
         return {
             "model_kind": "phase5_v6_reasoning_deltanet",
@@ -1119,6 +1399,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "uses_selector_hidden_adapter": bool(self.uses_selector_hidden_adapter),
             "uses_selector_onpolicy_jitter": bool(self.uses_selector_onpolicy_jitter),
             "uses_clause_intact_pool": bool(self.uses_clause_intact_pool),
+            "uses_latent_pointer": bool(self.uses_latent_pointer),
+            "d_ptr": int(self.d_ptr),
+            "copy_snap_threshold": float(self.copy_snap_threshold),
         }
 
     def _apply_selector_query_adapter(
@@ -1141,6 +1424,281 @@ class Phase5V6ReasoningPlanner(nn.Module):
         delta_q = self.selector_query_proj(hid)
         dz_m, dz_c = delta_q.chunk(2, dim=-1)
         return z_macro_wht.float() + dz_m, z_chunk_wht.float() + dz_c
+
+    def _compute_pointer_step_losses(
+        self,
+        ptr_out: Dict[str, torch.Tensor],
+        u_tgt: torch.Tensor,
+        mu_gen: torch.Tensor,
+        prompt_u: torch.Tensor,
+        prompt_mask: torch.Tensor,
+        active_mask: torch.Tensor,
+        visited_mask: Optional[torch.Tensor] = None,
+        copy_hi_thresh: float = 0.80,
+        copy_lo_thresh: float = 0.72,
+        margin_thresh: Optional[float] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Domain-agnostic pointer-generator self-supervision using `cos(prompt_u_j, u_tgt)` only.
+
+        - `best_sim >= copy_hi_thresh` (or optional margin rule `best_sim >= copy_lo_thresh` with
+          `best_sim - second_sim >= margin_thresh` for `<think>` hops): copyable beat -> CE target
+          = `best_idx`, gate BCE target = `1.0`.
+        - `best_sim < copy_lo_thresh` (or no unmasked prompt beat): non-copyable -> CE target = sink
+          (`M_p`), gate BCE target = `0.0`.
+        - Mid-band `copy_lo_thresh <= best_sim < copy_hi_thresh`: masked out of pointer CE, soft
+          gate target in `[0, 1]`.
+        - Also supervises `u_blend = normalize(pi * u_copy_unit + (1 - pi) * mu_gen)` against `u_tgt`
+          for `#040` ST Top-1 Jacobian flow and anti-atrophy alignment.
+        """
+        device = u_tgt.device
+        bsz, m_p, _ = prompt_u.shape
+        act = active_mask.to(device=device).bool()
+        act_f = act.float()
+        denom_act = act_f.sum().clamp(min=1.0)
+
+        with _fp32_guard(device):
+            u_tgt_n = F.normalize(u_tgt.float(), p=2, dim=-1, eps=1e-6)
+            mu_gen_n = F.normalize(mu_gen.float(), p=2, dim=-1, eps=1e-6)
+            has_any_eff = ptr_out["has_any_eff"].to(device=device).bool()
+
+            if m_p > 0:
+                p_mask = (
+                    prompt_mask.to(device=device)
+                    if prompt_mask.dtype == torch.bool
+                    else (prompt_mask.to(device=device) > 0.5)
+                )
+                if visited_mask is not None:
+                    v_mask = (
+                        visited_mask.to(device=device)
+                        if visited_mask.dtype == torch.bool
+                        else (visited_mask.to(device=device) > 0.5)
+                    )
+                    eff_mask = p_mask & (~v_mask)
+                else:
+                    eff_mask = p_mask
+                p_u_n = F.normalize(prompt_u.to(device=device, dtype=torch.float32), p=2, dim=-1, eps=1e-6)
+                sim_p = (p_u_n * u_tgt_n.unsqueeze(1)).sum(dim=-1)  # (B, M_p)
+                sim_p_masked = sim_p.masked_fill(~eff_mask, -2.0)
+                best_sim, best_idx = sim_p_masked.max(dim=-1)  # (B,), (B,)
+                if m_p >= 2:
+                    second_sim = sim_p_masked.topk(2, dim=-1).values[:, 1]
+                else:
+                    second_sim = torch.full((bsz,), -2.0, device=device, dtype=torch.float32)
+            else:
+                best_sim = torch.full((bsz,), -2.0, device=device, dtype=torch.float32)
+                second_sim = torch.full((bsz,), -2.0, device=device, dtype=torch.float32)
+                best_idx = torch.zeros((bsz,), device=device, dtype=torch.long)
+
+            if margin_thresh is not None:
+                clear_margin = (best_sim >= float(copy_lo_thresh)) & (
+                    (best_sim - second_sim) >= float(margin_thresh)
+                )
+                is_copy = ((best_sim >= float(copy_hi_thresh)) | clear_margin) & has_any_eff
+            else:
+                is_copy = (best_sim >= float(copy_hi_thresh)) & has_any_eff
+            is_non_copy = (best_sim < float(copy_lo_thresh)) | (~has_any_eff)
+            ce_valid = act & (is_copy | is_non_copy)
+
+            sink_idx = torch.full((bsz,), m_p, device=device, dtype=torch.long)
+            ptr_targets = torch.where(is_copy, best_idx, sink_idx)
+            log_probs_all = F.log_softmax(ptr_out["all_logits"].float(), dim=-1)
+            nll_row = -log_probs_all.gather(1, ptr_targets.unsqueeze(1)).squeeze(1)
+            nll_row = torch.where(ce_valid, nll_row, torch.zeros_like(nll_row))
+            loss_ptr_ce = nll_row.sum() / ce_valid.float().sum().clamp(min=1.0)
+
+            span_w = max(float(copy_hi_thresh) - float(copy_lo_thresh), 1e-4)
+            soft_pi_tgt = ((best_sim - float(copy_lo_thresh)) / span_w).clamp(0.0, 1.0)
+            pi_tgt = torch.where(
+                is_copy,
+                torch.ones_like(soft_pi_tgt),
+                torch.where(is_non_copy, torch.zeros_like(soft_pi_tgt), soft_pi_tgt),
+            )
+            gate_bce_row = F.binary_cross_entropy_with_logits(
+                ptr_out["ptr_gate_logit"].float(), pi_tgt, reduction="none"
+            )
+            gate_bce_row = torch.where(act, gate_bce_row, torch.zeros_like(gate_bce_row))
+            loss_ptr_gate = gate_bce_row.sum() / denom_act
+
+            pi = ptr_out["pi"].float()
+            u_copy = ptr_out["u_copy_unit"].float()
+            u_blend = F.normalize(
+                pi.unsqueeze(-1) * u_copy + (1.0 - pi.unsqueeze(-1)) * mu_gen_n,
+                p=2,
+                dim=-1,
+                eps=1e-6,
+            )
+            blend_cos_loss = 1.0 - (u_blend * u_tgt_n).sum(dim=-1)
+            blend_cos_loss = torch.where(act, blend_cos_loss, torch.zeros_like(blend_cos_loss))
+            loss_ptr_blend = blend_cos_loss.sum() / denom_act
+
+            mean_pi = (torch.where(act, pi, torch.zeros_like(pi))).sum() / denom_act
+
+        return loss_ptr_ce, loss_ptr_gate, loss_ptr_blend, mean_pi, best_idx, is_copy
+
+    @torch.no_grad()
+    def _apply_pointer_fusion_inference(
+        self,
+        ptr_out: Dict[str, torch.Tensor],
+        u_gen: torch.Tensor,
+        prompt_beat_z_raw: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Fuse pointer copy and flow generation at inference with exact `alpha=1.00` snap."""
+        device = u_gen.device
+        bsz = u_gen.size(0)
+        with _fp32_guard(device):
+            u_gen_n = F.normalize(u_gen.float(), p=2, dim=-1, eps=1e-6)
+            u_copy = ptr_out["u_copy_unit"].float()
+            pi = ptr_out["pi"].float()
+            has_any_eff = ptr_out["has_any_eff"].bool()
+
+            u_blend = F.normalize(
+                pi.unsqueeze(-1) * u_copy + (1.0 - pi.unsqueeze(-1)) * u_gen_n,
+                p=2,
+                dim=-1,
+                eps=1e-6,
+            )
+            snap = (pi >= float(self.copy_snap_threshold)) & has_any_eff
+            u_out = torch.where(snap.unsqueeze(-1), u_copy, u_blend)
+
+            z_raw_blend, z_wht_blend = self.whitener.to_left_brain_pair(
+                self.whitener.unit_to_wht_shell(u_blend)
+            )
+            if prompt_beat_z_raw is not None and prompt_beat_z_raw.size(1) > 0:
+                top1_idx = ptr_out["top1_idx"].long().clamp(0, prompt_beat_z_raw.size(1) - 1)
+                z_raw_hard = (
+                    prompt_beat_z_raw.to(device=device, dtype=torch.float32)
+                    .gather(1, top1_idx.view(bsz, 1, 1).expand(bsz, 1, self.d_z))
+                    .squeeze(1)
+                )
+                z_wht_hard = self.whitener.whiten(z_raw_hard)
+                z_raw_out = torch.where(snap.unsqueeze(-1), z_raw_hard, z_raw_blend)
+                z_wht_out = torch.where(snap.unsqueeze(-1), z_wht_hard, z_wht_blend)
+            else:
+                z_raw_out, z_wht_out = self.whitener.to_left_brain_pair(
+                    self.whitener.unit_to_wht_shell(u_out)
+                )
+        return u_out, z_raw_out, z_wht_out, snap
+
+    @torch.no_grad()
+    def _select_and_pack_with_pointer(
+        self,
+        z_macro_sel_eff: torch.Tensor,
+        z_chunk_sel_eff: torch.Tensor,
+        frozen_pool: FrozenKnowledgePool,
+        ptr_u_copy: torch.Tensor,
+        ptr_pi: torch.Tensor,
+        max_active_len: int = 192,
+        pad_token_id: int = 256,
+        narrow_top_m: int = 2,
+        fallback_top_m: int = 6,
+        fallback_min_prob: float = 0.02,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Dict[str, Any]]:
+        """Pointer-narrowed `A_active` packing (`#107` Probe A, `#039`/`#040` compliant).
+
+        When `ptr_pi >= 0.5`, narrows `A_active` to `top_m_spans=2` prioritizing the turn-start
+        frozen clause span with highest content cosine to `ptr_u_copy`; when `ptr_pi < 0.5`, falls
+        back to `top_m_spans=6`. Strictly zero slot `pos_emb` (tie-broken only by content hash).
+        """
+        scores = self.knowledge_selector.score_spans(z_macro_sel_eff, z_chunk_sel_eff, frozen_pool)
+        device = z_chunk_sel_eff.device
+        bsz = z_chunk_sel_eff.size(0)
+        d_model = int(frozen_pool.span_tokens.size(-1))
+        max_act = max(1, int(max_active_len))
+
+        with _fp32_guard(device):
+            p_copy_n = F.normalize(ptr_u_copy.to(device=device, dtype=torch.float32), p=2, dim=-1, eps=1e-6)
+            span_u = F.normalize(
+                frozen_pool.span_z_wht.to(device=device, dtype=torch.float32), p=2, dim=-1, eps=1e-6
+            )
+            ptr_span_cos = (span_u * p_copy_n.unsqueeze(1)).sum(dim=-1)  # (B, S)
+
+        raw_logits_cpu = scores["raw_logits"].detach().cpu().tolist()
+        span_probs_cpu = scores["span_probs"].detach().cpu().tolist()
+        sink_probs_cpu = scores["sink_prob"].detach().cpu().tolist()
+        ptr_cos_cpu = ptr_span_cos.detach().cpu().tolist()
+        ptr_pi_cpu = ptr_pi.detach().cpu().tolist()
+        valid_cpu = frozen_pool.span_valid.detach().cpu().tolist()
+        tok_mask_cpu = frozen_pool.span_tok_mask.detach().cpu()
+        ids_dev = frozen_pool.span_ids.to(device=device, dtype=torch.long)
+        toks_dev = frozen_pool.span_tokens.to(device=device, dtype=torch.float32)
+
+        packed_toks_rows: List[torch.Tensor] = []
+        packed_ids_rows: List[torch.Tensor] = []
+        packed_lens: List[int] = []
+
+        for b in range(bsz):
+            is_copy_mode = float(ptr_pi_cpu[b]) >= 0.5
+            if (not is_copy_mode) and float(sink_probs_cpu[b]) > 0.94:
+                packed_toks_rows.append(torch.zeros((0, d_model), device=device, dtype=torch.float32))
+                packed_ids_rows.append(torch.zeros((0,), device=device, dtype=torch.long))
+                packed_lens.append(0)
+                continue
+
+            cands: List[Tuple[float, int, Tuple[int, ...], int]] = []
+            for s_idx, is_v in enumerate(valid_cpu[b]):
+                if not is_v:
+                    continue
+                c_hash = int(frozen_pool.span_content_hashes[b][s_idx])
+                s_len = int(tok_mask_cpu[b, s_idx].sum().item())
+                id_tuple = tuple(
+                    int(x) for x in frozen_pool.span_ids[b, s_idx, :s_len].detach().cpu().tolist()
+                )
+                if is_copy_mode:
+                    # Boost pointer-matched intact clause span first (strictly content-based, zero pos_emb)
+                    sort_score = -(2.0 * float(ptr_cos_cpu[b][s_idx]) + 0.25 * float(raw_logits_cpu[b][s_idx]))
+                else:
+                    sort_score = -float(raw_logits_cpu[b][s_idx])
+                cands.append((sort_score, c_hash, id_tuple, s_idx))
+
+            cands.sort(key=lambda item: (item[0], item[1], item[2]))
+            top_m_eff = int(narrow_top_m) if is_copy_mode else int(fallback_top_m)
+            min_p_eff = 0.0 if is_copy_mode else float(fallback_min_prob)
+
+            chosen_toks: List[torch.Tensor] = []
+            chosen_ids: List[torch.Tensor] = []
+            running_len = 0
+            kept_spans = 0
+            for rank_i, (_, _, _, s_idx) in enumerate(cands):
+                if kept_spans >= top_m_eff or running_len >= max_act:
+                    break
+                prob_s = float(span_probs_cpu[b][s_idx])
+                if rank_i > 0 and prob_s < min_p_eff:
+                    continue
+                t_mask = frozen_pool.span_tok_mask[b, s_idx].to(device=device)
+                n_tok = int(t_mask.sum().item())
+                if n_tok <= 0:
+                    continue
+                take = min(n_tok, max_act - running_len)
+                chosen_toks.append(toks_dev[b, s_idx][t_mask][:take])
+                chosen_ids.append(ids_dev[b, s_idx][t_mask][:take])
+                running_len += take
+                kept_spans += 1
+
+            if chosen_toks:
+                packed_toks_rows.append(torch.cat(chosen_toks, dim=0))
+                packed_ids_rows.append(torch.cat(chosen_ids, dim=0))
+                packed_lens.append(running_len)
+            else:
+                packed_toks_rows.append(torch.zeros((0, d_model), device=device, dtype=torch.float32))
+                packed_ids_rows.append(torch.zeros((0,), device=device, dtype=torch.long))
+                packed_lens.append(0)
+
+        eff_len = max(max(packed_lens, default=0), 1)
+        a_tokens = torch.zeros((bsz, eff_len, d_model), device=device, dtype=torch.float32)
+        a_ids = torch.full((bsz, eff_len), int(pad_token_id), device=device, dtype=torch.long)
+        a_mask = torch.zeros((bsz, eff_len), device=device, dtype=torch.bool)
+
+        for b, ln in enumerate(packed_lens):
+            if ln > 0:
+                a_tokens[b, :ln] = packed_toks_rows[b]
+                a_ids[b, :ln] = packed_ids_rows[b]
+                a_mask[b, :ln] = True
+
+        return a_tokens, a_ids, a_mask, {
+            "span_probs": scores["span_probs"],
+            "sink_prob": scores["sink_prob"],
+            "active_token_lens": packed_lens,
+        }
 
     def _pool_prompt_ctx_raw(
         self,
@@ -1538,6 +2096,97 @@ class Phase5V6ReasoningPlanner(nn.Module):
             out.append(torch.where(active.view(*view_shape), ns, os_t))
         return out
 
+    @staticmethod
+    def _compute_prompt_query_anchor(
+        prompt_u: torch.Tensor,
+        prompt_role: torch.Tensor,
+        prompt_mask: torch.Tensor,
+        u_ctx: torch.Tensor,
+    ) -> torch.Tensor:
+        """Mean normalized `prompt_u` where `prompt_role == 1` ([QUERY]), fallback to `u_ctx`."""
+        device = u_ctx.device
+        with _fp32_guard(device):
+            u_ctx_n = F.normalize(u_ctx.float(), p=2, dim=-1, eps=1e-6)
+            if prompt_u.size(1) == 0:
+                return u_ctx_n
+            p_m = (
+                prompt_mask.to(device=device)
+                if prompt_mask.dtype == torch.bool
+                else (prompt_mask.to(device=device) > 0.5)
+            )
+            q_mask = p_m & (prompt_role.to(device=device, dtype=torch.long) == 1)
+            has_q = q_mask.any(dim=-1, keepdim=True)
+            q_sum = (prompt_u.to(device=device, dtype=torch.float32) * q_mask.float().unsqueeze(-1)).sum(
+                dim=1
+            )
+            q_mean = F.normalize(q_sum, p=2, dim=-1, eps=1e-6)
+            return torch.where(has_q, q_mean, u_ctx_n)
+
+    @staticmethod
+    def _build_query_exclusion_mask(
+        prompt_role: torch.Tensor,
+        prompt_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        """Exclude `[QUERY]` slots (`role == 1`) from pointer targets whenever `[FACT]` slots exist."""
+        device = prompt_role.device
+        if prompt_role.size(1) == 0:
+            return torch.zeros_like(prompt_role, dtype=torch.bool)
+        p_m = (
+            prompt_mask.to(device=device)
+            if prompt_mask.dtype == torch.bool
+            else (prompt_mask.to(device=device) > 0.5)
+        )
+        roles = prompt_role.to(device=device, dtype=torch.long)
+        has_facts = (p_m & (roles == 0)).any(dim=-1, keepdim=True)
+        return (roles == 1) & has_facts
+
+    def _prepare_prompt_micro_pool(
+        self,
+        prompt_micro_z_raw: Optional[torch.Tensor],
+        prompt_micro_role: Optional[torch.Tensor],
+        prompt_micro_mask: Optional[torch.Tensor],
+        prompt_beat_z_raw: torch.Tensor,
+        prompt_u: torch.Tensor,
+        prompt_role: torch.Tensor,
+        prompt_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Prepare turn-start read-only `<=12t` micro-beat pointer pool with clause-level fallback.
+
+        Bug Fix / #109 Round-2 Micro-Beat Granularity Alignment:
+        (1) Problem: Clause-level `prompt_beats` (~17t) had `cos < 0.72` against `<=12t` answer
+            micro-beats, suppressing Gate 1 micro `ptr_pi` to 0.221 and blocking `alpha=1.00` snap.
+        (2) Resolution: Index turn-start read-only `<=12t` prompt micro-chunks (`#039`/`#040`)
+            for `<answer>` micro pointer steps (`level_id=1`), while keeping clause-level beats
+            for `<think>` and `macro` steps. Seamlessly falls back to clause-level beats if omitted.
+        (3) Caveat: `prompt_micro_*` MUST ONLY come from read-only turn-start user prompts (`#039`).
+        """
+        device = prompt_u.device
+        if prompt_micro_z_raw is None:
+            return prompt_beat_z_raw, prompt_u, prompt_role, prompt_mask
+        bsz_m, m_pm, _ = prompt_micro_z_raw.shape
+        p_mic_z_raw = prompt_micro_z_raw.to(device=device, dtype=torch.float32)
+        if m_pm > 0:
+            p_mic_u = self.whitener.whiten_unit(p_mic_z_raw.reshape(-1, self.d_z)).view(
+                bsz_m, m_pm, self.d_z
+            )
+        else:
+            p_mic_u = torch.zeros((bsz_m, 0, self.d_z), device=device, dtype=torch.float32)
+        p_mic_role = (
+            prompt_micro_role.to(device=device, dtype=torch.long).clamp(0, 1)
+            if prompt_micro_role is not None
+            else torch.zeros((bsz_m, m_pm), device=device, dtype=torch.long)
+        )
+        p_mic_mask = (
+            (
+                prompt_micro_mask.to(device=device)
+                if prompt_micro_mask.dtype == torch.bool
+                else (prompt_micro_mask.to(device=device) > 0.5)
+            )
+            if prompt_micro_mask is not None
+            else torch.ones((bsz_m, m_pm), device=device, dtype=torch.bool)
+        )
+        return p_mic_z_raw, p_mic_u, p_mic_role, p_mic_mask
+
     def compute_loss(
         self,
         prompt_beat_z_raw: torch.Tensor,
@@ -1557,6 +2206,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
         scheduled_cavity_rollout_prob: float = 0.0,
         vocab_size: int = 8000,
         turn_ends_at_last_sent: Optional[torch.Tensor] = None,
+        prompt_micro_z_raw: Optional[torch.Tensor] = None,
+        prompt_micro_role: Optional[torch.Tensor] = None,
+        prompt_micro_mask: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Jointly train prompt prefill/readout, `need_think`, `<think>` phase, `<answer>` phase & selector."""
         device = prompt_beat_z_raw.device
@@ -1676,10 +2328,47 @@ class Phase5V6ReasoningPlanner(nn.Module):
         hist_mask_list: List[torch.Tensor] = [prompt_mask]
 
         # 2. <think> Phase (phase_id = 0)
+        u_query = self._compute_prompt_query_anchor(prompt_u, prompt_role, prompt_mask, u_ctx)
+        query_excl_mask = self._build_query_exclusion_mask(prompt_role, prompt_mask)
+        _, p_mic_u, p_mic_role, p_mic_mask = self._prepare_prompt_micro_pool(
+            prompt_micro_z_raw=prompt_micro_z_raw,
+            prompt_micro_role=prompt_micro_role,
+            prompt_micro_mask=prompt_micro_mask,
+            prompt_beat_z_raw=prompt_beat_z_raw,
+            prompt_u=prompt_u,
+            prompt_role=prompt_role,
+            prompt_mask=prompt_mask,
+        )
+        mic_query_excl_mask = self._build_query_exclusion_mask(p_mic_role, p_mic_mask)
+
+        # Bug Fix / #109 Round-3 Pointer-Grounded <think> -> <answer> Handoff (Fix A & Fix B):
+        # (1) Problem: (A) `u_last_think_anchor` blindly overwrote with the final `<think>` beat,
+        #     so trailing non-copyable verification beats (e.g. `排除干扰...`) poisoned `macro`'s
+        #     `u_anchor`, crashing Gate 1 `macro_pi -> 0.026` / `micro_pi -> 0.044`; (B) training fed
+        #     synthetic GT `<think>` text vectors into `u_prev_think` and `step_macro`, whereas
+        #     rollout fed exact pointer-copied prompt fact vectors, causing train/rollout mismatch.
+        # (2) Resolution: Track `u_last_copied_think` + `has_copied_think` updated ONLY on
+        #     pointer-grounded `<think>` steps (training: `is_copy`; inference: `pi >= 0.50`), feed
+        #     exact matched `prompt_u[best_idx]` as on-policy `u_fb_t` on copyable `<think>` steps,
+        #     and hand `u_last_copied_think` (fallback `u_query` / `u_last_think`) to both
+        #     `step_macro` and `macro` pointer `u_anchor` identically across train and rollout.
+        # (3) Caveat: Strictly zero task-family labels; `u_last_copied_think` updates purely from
+        #     domain-agnostic cosine/margin (train) and pointer confidence `pi >= 0.50` (inference).
         think_counts = th_val.long().sum(dim=1)
         u_prev_think = zeros_u.clone()
         u_last_think = zeros_u.clone()
+        u_prev_think_anchor = zeros_u.clone()
+        u_last_copied_think = zeros_u.clone()
+        has_copied_think = torch.zeros((bsz,), device=device, dtype=torch.bool)
         r_prev_prompt = r_prefill.clone()
+        think_visited = query_excl_mask.clone()
+
+        ptr_ce_losses: List[torch.Tensor] = []
+        ptr_gate_losses: List[torch.Tensor] = []
+        ptr_blend_losses: List[torch.Tensor] = []
+        ptr_pi_means: List[torch.Tensor] = []
+        ptr_pi_macro_means: List[torch.Tensor] = []
+        ptr_pi_micro_means: List[torch.Tensor] = []
 
         th_z1_steps: List[torch.Tensor] = []
         th_cond_steps: List[torch.Tensor] = []
@@ -1755,6 +2444,71 @@ class Phase5V6ReasoningPlanner(nn.Module):
             th_sig_steps.append(sig_t)
             th_mask_steps.append(act_t)
 
+            is_copy_th = torch.zeros((bsz,), device=device, dtype=torch.bool)
+            u_ptr_th_fb: Optional[torch.Tensor] = None
+            if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                u_anc_th = u_query if t == 0 else u_prev_think_anchor
+                ptr_th = self.prompt_pointer_head(
+                    q_state=h_micro_t,
+                    r_prompt=r_prompt_t,
+                    u_gen_prior=mu_t,
+                    prompt_u=prompt_u,
+                    prompt_role=prompt_role,
+                    prompt_mask=prompt_mask,
+                    visited_mask=think_visited,
+                    level_id=0,
+                    u_anchor=u_anc_th,
+                )
+                l_ce, l_gate, l_blend, m_pi, best_idx, is_copy = self._compute_pointer_step_losses(
+                    ptr_out=ptr_th,
+                    u_tgt=u_gt_t,
+                    mu_gen=mu_t,
+                    prompt_u=prompt_u,
+                    prompt_mask=prompt_mask,
+                    active_mask=act_t,
+                    visited_mask=think_visited,
+                    copy_hi_thresh=0.55,
+                    copy_lo_thresh=0.45,
+                    margin_thresh=0.10,
+                )
+                ptr_ce_losses.append(l_ce)
+                ptr_gate_losses.append(l_gate)
+                ptr_blend_losses.append(l_blend)
+                ptr_pi_means.append(m_pi)
+                if prompt_u.size(1) > 0:
+                    is_copy_th = is_copy
+                    upd_vis = act_t & is_copy_th
+                    new_vis = torch.zeros_like(think_visited)
+                    new_vis.scatter_(
+                        1,
+                        best_idx.unsqueeze(1).clamp(0, prompt_u.size(1) - 1),
+                        upd_vis.unsqueeze(1),
+                    )
+                    think_visited = think_visited | new_vis
+                    u_matched_fact = (
+                        prompt_u.gather(
+                            1,
+                            best_idx.view(bsz, 1, 1)
+                            .clamp(0, prompt_u.size(1) - 1)
+                            .expand(bsz, 1, self.d_z),
+                        )
+                        .squeeze(1)
+                        .detach()
+                    )
+                    u_last_copied_think = torch.where(
+                        upd_vis.unsqueeze(-1), u_matched_fact, u_last_copied_think
+                    )
+                    has_copied_think = has_copied_think | upd_vis
+                    u_hop_anc = torch.where(
+                        is_copy_th.unsqueeze(-1),
+                        u_matched_fact,
+                        torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_gt_t),
+                    )
+                    u_ptr_th_fb = torch.where(is_copy_th.unsqueeze(-1), u_matched_fact, u_gt_t)
+                else:
+                    u_hop_anc = u_gt_t
+                u_prev_think_anchor = torch.where(act_t.unsqueeze(-1), u_hop_anc, u_prev_think_anchor)
+
             if n_t >= 2:
                 nce_hist_u = torch.cat(hist_u_list, dim=1)[idx_t]
                 nce_hist_m = torch.cat(hist_mask_list, dim=1)[idx_t]
@@ -1768,11 +2522,16 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     )
                 )
 
+            u_fb_base = u_ptr_th_fb if u_ptr_th_fb is not None else u_gt_t
             if cav_prob > 0.0:
-                use_cav = (torch.rand((bsz, 1), device=device) < cav_prob) & act_t.unsqueeze(-1)
-                u_fb_t = torch.where(use_cav, _spherical_cavity_jitter_unit(mu_t.detach()), u_gt_t)
+                use_cav = (
+                    (torch.rand((bsz, 1), device=device) < cav_prob)
+                    & act_t.unsqueeze(-1)
+                    & (~is_copy_th.unsqueeze(-1))
+                )
+                u_fb_t = torch.where(use_cav, _spherical_cavity_jitter_unit(mu_t.detach()), u_fb_base)
             else:
-                u_fb_t = u_gt_t
+                u_fb_t = u_fb_base
 
             th_stop_h_list.append(h_micro_t)
             th_stop_r_list.append(r_prompt_t)
@@ -1834,7 +2593,11 @@ class Phase5V6ReasoningPlanner(nn.Module):
 
         macro_states = self.macro_stream.init_state(bsz, device)
         u_prev_macro = zeros_u.clone()
-        u_last_micro = u_last_think.clone()
+        u_last_micro = (
+            torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_last_think)
+            if self.uses_latent_pointer
+            else u_last_think.clone()
+        )
         u_prev_ans_beat = zeros_u.clone()
 
         macro_nce_losses: List[torch.Tensor] = []
@@ -1903,6 +2666,38 @@ class Phase5V6ReasoningPlanner(nn.Module):
             macro_mu_steps.append(mu_macro_all)
             macro_sig_steps.append(sig_macro_all)
 
+            if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                u_anc_mac = (
+                    torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_query)
+                    if s == 0
+                    else u_prev_macro
+                )
+                ptr_mac = self.prompt_pointer_head(
+                    q_state=h_macro_s,
+                    r_prompt=r_macro_ctx,
+                    u_gen_prior=mu_macro_all,
+                    prompt_u=prompt_u,
+                    prompt_role=prompt_role,
+                    prompt_mask=prompt_mask,
+                    visited_mask=query_excl_mask,
+                    level_id=2,
+                    u_anchor=u_anc_mac,
+                )
+                l_ce, l_gate, l_blend, m_pi, _, _ = self._compute_pointer_step_losses(
+                    ptr_out=ptr_mac,
+                    u_tgt=u_macro_gt_s,
+                    mu_gen=mu_macro_all,
+                    prompt_u=prompt_u,
+                    prompt_mask=prompt_mask,
+                    active_mask=active_s,
+                    visited_mask=query_excl_mask,
+                )
+                ptr_ce_losses.append(l_ce)
+                ptr_gate_losses.append(l_gate)
+                ptr_blend_losses.append(l_blend)
+                ptr_pi_means.append(m_pi)
+                ptr_pi_macro_means.append(m_pi)
+
             if n_s >= 2:
                 prev_m_sub = u_prev_macro[idx_s] if s > 0 else None
                 if t_mac > 0 and u_macro_gt_steps is not None and v_macro_gt_steps is not None:
@@ -1936,6 +2731,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
             ts_target_steps.append(((sent_counts == (s + 1)) & turn_ends_b).float())
 
             u_cum_sum = zeros_u.clone()
+            ans_micro_visited = mic_query_excl_mask.clone()
             for k in range(m_max):
                 n_b = b_step_counts_cpu[s][k]
                 if n_b == 0:
@@ -1983,6 +2779,44 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 micro_umacro_steps.append(u_macro_for_micro)
                 micro_mu_steps.append(mu_micro_all)
                 micro_sig_steps.append(sig_micro_all)
+
+                if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                    ptr_mic = self.prompt_pointer_head(
+                        q_state=h_micro_sk,
+                        r_prompt=r_prompt_sk,
+                        u_gen_prior=mu_micro_all,
+                        prompt_u=p_mic_u,
+                        prompt_role=p_mic_role,
+                        prompt_mask=p_mic_mask,
+                        visited_mask=ans_micro_visited,
+                        level_id=1,
+                        u_anchor=u_macro_for_micro,
+                    )
+                    l_ce, l_gate, l_blend, m_pi, best_mic_idx, is_mic_copy = (
+                        self._compute_pointer_step_losses(
+                            ptr_out=ptr_mic,
+                            u_tgt=u_gt_sk,
+                            mu_gen=mu_micro_all,
+                            prompt_u=p_mic_u,
+                            prompt_mask=p_mic_mask,
+                            active_mask=active_b,
+                            visited_mask=ans_micro_visited,
+                        )
+                    )
+                    ptr_ce_losses.append(l_ce)
+                    ptr_gate_losses.append(l_gate)
+                    ptr_blend_losses.append(l_blend)
+                    ptr_pi_means.append(m_pi)
+                    ptr_pi_micro_means.append(m_pi)
+                    if p_mic_u.size(1) > 0:
+                        upd_m_vis = active_b & is_mic_copy
+                        new_m_vis = torch.zeros_like(ans_micro_visited)
+                        new_m_vis.scatter_(
+                            1,
+                            best_mic_idx.unsqueeze(1).clamp(0, p_mic_u.size(1) - 1),
+                            upd_m_vis.unsqueeze(1),
+                        )
+                        ans_micro_visited = ans_micro_visited | new_m_vis
 
                 if n_b >= 2:
                     prev_b_sub = u_prev_ans_beat[idx_b] if has_prev_beat else None
@@ -2181,6 +3015,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
         else:
             loss_selector = zero
 
+        loss_ptr = torch.stack(ptr_ce_losses).mean() if ptr_ce_losses else zero
+        loss_ptr_gate = torch.stack(ptr_gate_losses).mean() if ptr_gate_losses else zero
+        loss_ptr_blend = torch.stack(ptr_blend_losses).mean() if ptr_blend_losses else zero
+        ptr_pi_mean = torch.stack(ptr_pi_means).mean() if ptr_pi_means else zero
+        ptr_pi_macro_mean = torch.stack(ptr_pi_macro_means).mean() if ptr_pi_macro_means else zero
+        ptr_pi_micro_mean = torch.stack(ptr_pi_micro_means).mean() if ptr_pi_micro_means else zero
+
         total = (
             1.0 * loss_micro_flow
             + 0.35 * loss_micro_nce
@@ -2192,6 +3033,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
             + 0.60 * loss_beat_stop
             + 0.50 * loss_turn_stop
             + self.selector_loss_weight * loss_selector
+            + 0.60 * loss_ptr
+            + 0.50 * loss_ptr_gate
+            + 0.40 * loss_ptr_blend
         )
         return total, {
             "loss_total": float(total.detach().item()),
@@ -2204,6 +3048,12 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "loss_beat_stop": float(loss_beat_stop.detach().item()),
             "loss_turn_stop": float(loss_turn_stop.detach().item()),
             "loss_selector": float(loss_selector.detach().item()),
+            "loss_ptr": float(loss_ptr.detach().item()),
+            "loss_ptr_gate": float(loss_ptr_gate.detach().item()),
+            "loss_ptr_blend": float(loss_ptr_blend.detach().item()),
+            "ptr_pi_mean": float(ptr_pi_mean.detach().item()),
+            "ptr_pi_macro_mean": float(ptr_pi_macro_mean.detach().item()),
+            "ptr_pi_micro_mean": float(ptr_pi_micro_mean.detach().item()),
         }
 
     @torch.no_grad()
@@ -2217,7 +3067,19 @@ class Phase5V6ReasoningPlanner(nn.Module):
         prompt_beat_roles: Optional[Sequence[Sequence[int]]] = None,
         max_ctx_len: int = 96,
         max_beat_tokens: int = 16,
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        return_micro: bool = False,
+    ) -> Union[
+        Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
+        Tuple[
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+        ],
+    ]:
         bsz = len(prompt_texts)
         pad_id = int(getattr(tokenizer, "pad_token_id", 256))
         unk_id = int(getattr(tokenizer, "unk_token_id", 0))
@@ -2235,10 +3097,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
             ctx_ids, attention_mask=(ctx_ids != pad_id).float(), return_hidden=False
         )["z_god"].float()
 
-        # Prepare ordered prompt micro-beats & roles
+        # Prepare ordered prompt clause-level beats & roles (and optional <=12t micro-beats)
         beat_id_lists: List[List[List[int]]] = []
         role_lists: List[List[int]] = []
+        micro_id_lists: List[List[List[int]]] = []
+        micro_role_lists: List[List[int]] = []
         max_mp = 1
+        max_mp_micro = 1
         eff_max_beat_tokens = max(int(max_beat_tokens), 28) if self.uses_clause_intact_pool else int(max_beat_tokens)
         for b in range(bsz):
             if prompt_beat_texts is not None and b < len(prompt_beat_texts) and prompt_beat_texts[b]:
@@ -2269,43 +3134,72 @@ class Phase5V6ReasoningPlanner(nn.Module):
 
             b_ids = []
             b_r_clean = []
+            m_ids_b: List[List[int]] = []
+            m_r_b: List[int] = []
             for txt_c, role_c in zip(b_txts, r_vals):
                 ids = tokenizer.encode(txt_c, add_special_tokens=False)[:eff_max_beat_tokens]
                 b_ids.append(ids if ids else [unk_id])
                 b_r_clean.append(int(role_c))
+                if return_micro:
+                    sub_cks = split_into_micro_chunks_by_tokens(
+                        txt_c, tokenizer, target_chunk_tokens=10, max_chunk_tokens=12
+                    )
+                    if not sub_cks:
+                        sub_cks = [txt_c[:12] or " "]
+                    for ck in sub_cks:
+                        ck_ids = tokenizer.encode(ck, add_special_tokens=False)[:12]
+                        m_ids_b.append(ck_ids if ck_ids else [unk_id])
+                        m_r_b.append(int(role_c))
             beat_id_lists.append(b_ids)
             role_lists.append(b_r_clean)
             max_mp = max(max_mp, len(b_ids))
+            if return_micro:
+                if not m_ids_b:
+                    m_ids_b = [[unk_id]]
+                    m_r_b = [0]
+                micro_id_lists.append(m_ids_b)
+                micro_role_lists.append(m_r_b)
+                max_mp_micro = max(max_mp_micro, len(m_ids_b))
 
-        p_z_raw = torch.zeros((bsz, max_mp, self.d_z), device=device, dtype=torch.float32)
-        p_role = torch.zeros((bsz, max_mp), device=device, dtype=torch.long)
-        p_mask = torch.zeros((bsz, max_mp), device=device, dtype=torch.bool)
+        def _batch_encode_grid(
+            id_lists: List[List[List[int]]],
+            r_lists: List[List[int]],
+            max_slots: int,
+        ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+            z_grid = torch.zeros((bsz, max_slots, self.d_z), device=device, dtype=torch.float32)
+            r_grid = torch.zeros((bsz, max_slots), device=device, dtype=torch.long)
+            m_grid = torch.zeros((bsz, max_slots), device=device, dtype=torch.bool)
+            f_coords: List[Tuple[int, int]] = []
+            f_seqs: List[List[int]] = []
+            max_l = 1
+            for b_i, (seqs_b, roles_b) in enumerate(zip(id_lists, r_lists)):
+                for m_i, (seq, rl) in enumerate(zip(seqs_b, roles_b)):
+                    r_grid[b_i, m_i] = int(rl)
+                    m_grid[b_i, m_i] = True
+                    f_coords.append((b_i, m_i))
+                    f_seqs.append(seq)
+                    max_l = max(max_l, len(seq))
+            if f_seqs:
+                f_ids = torch.full((len(f_seqs), max_l), pad_id, device=device, dtype=torch.long)
+                f_m = torch.zeros((len(f_seqs), max_l), device=device, dtype=torch.float32)
+                for idx, seq in enumerate(f_seqs):
+                    f_ids[idx, : len(seq)] = torch.tensor(seq, device=device, dtype=torch.long)
+                    f_m[idx, : len(seq)] = 1.0
+                for st in range(0, len(f_seqs), 128):
+                    ed = min(st + 128, len(f_seqs))
+                    z_out = encoder.encode_dual(
+                        f_ids[st:ed], attention_mask=f_m[st:ed], return_hidden=False
+                    )["z_god"].float()
+                    for local_i, (b_i, m_i) in enumerate(f_coords[st:ed]):
+                        z_grid[b_i, m_i] = z_out[local_i]
+            return z_grid, r_grid, m_grid
 
-        flat_coords: List[Tuple[int, int]] = []
-        flat_seqs: List[List[int]] = []
-        max_l = 1
-        for b, (seqs_b, roles_b) in enumerate(zip(beat_id_lists, role_lists)):
-            for m_i, (seq, rl) in enumerate(zip(seqs_b, roles_b)):
-                p_role[b, m_i] = int(rl)
-                p_mask[b, m_i] = True
-                flat_coords.append((b, m_i))
-                flat_seqs.append(seq)
-                max_l = max(max_l, len(seq))
-
-        if flat_seqs:
-            flat_ids = torch.full((len(flat_seqs), max_l), pad_id, device=device, dtype=torch.long)
-            flat_m = torch.zeros((len(flat_seqs), max_l), device=device, dtype=torch.float32)
-            for idx, seq in enumerate(flat_seqs):
-                flat_ids[idx, : len(seq)] = torch.tensor(seq, device=device, dtype=torch.long)
-                flat_m[idx, : len(seq)] = 1.0
-            for st in range(0, len(flat_seqs), 128):
-                ed = min(st + 128, len(flat_seqs))
-                z_out = encoder.encode_dual(
-                    flat_ids[st:ed], attention_mask=flat_m[st:ed], return_hidden=False
-                )["z_god"].float()
-                for local_i, (b, m_i) in enumerate(flat_coords[st:ed]):
-                    p_z_raw[b, m_i] = z_out[local_i]
-
+        p_z_raw, p_role, p_mask = _batch_encode_grid(beat_id_lists, role_lists, max_mp)
+        if return_micro:
+            p_mic_z_raw, p_mic_role, p_mic_mask = _batch_encode_grid(
+                micro_id_lists, micro_role_lists, max_mp_micro
+            )
+            return p_z_raw, p_role, p_mask, ctx_z_raw, p_mic_z_raw, p_mic_role, p_mic_mask
         return p_z_raw, p_role, p_mask, ctx_z_raw
 
     @torch.no_grad()
@@ -2325,6 +3219,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
         flow_steps: int = 8,
         deterministic: bool = True,
         seed: int = 42,
+        prompt_micro_z_raw: Optional[torch.Tensor] = None,
+        prompt_micro_role: Optional[torch.Tensor] = None,
+        prompt_micro_mask: Optional[torch.Tensor] = None,
     ) -> Dict[str, Any]:
         """Fast latent-only `<think>` -> `<answer>` rollout for Gate 1/2/3 R@1 & routing eval."""
         was_training = self.training
@@ -2369,10 +3266,30 @@ class Phase5V6ReasoningPlanner(nn.Module):
         hist_role_list: List[torch.Tensor] = [prompt_role]
         hist_mask_list: List[torch.Tensor] = [prompt_mask]
 
+        u_query = self._compute_prompt_query_anchor(prompt_u, prompt_role, prompt_mask, u_ctx)
+        query_excl_mask = self._build_query_exclusion_mask(prompt_role, prompt_mask)
+        p_mic_z_raw, p_mic_u, p_mic_role, p_mic_mask = self._prepare_prompt_micro_pool(
+            prompt_micro_z_raw=prompt_micro_z_raw,
+            prompt_micro_role=prompt_micro_role,
+            prompt_micro_mask=prompt_micro_mask,
+            prompt_beat_z_raw=prompt_beat_z_raw,
+            prompt_u=prompt_u,
+            prompt_role=prompt_role,
+            prompt_mask=prompt_mask,
+        )
+        mic_query_excl_mask = self._build_query_exclusion_mask(p_mic_role, p_mic_mask)
+
         actual_think_beats = torch.zeros((bsz,), device=device, dtype=torch.long)
         u_prev_think = zeros_u.clone()
         u_last_think = zeros_u.clone()
+        u_prev_think_anchor = zeros_u.clone()
+        u_last_copied_think = zeros_u.clone()
+        has_copied_think = torch.zeros((bsz,), device=device, dtype=torch.bool)
         r_prev_prompt = r_prefill.clone()
+        think_visited = query_excl_mask.clone()
+        think_ptr_top1_trace: List[torch.Tensor] = []
+        macro_ptr_pi = torch.zeros((bsz,), device=device, dtype=torch.float32)
+        micro_ptr_pi_list: List[torch.Tensor] = []
 
         for t_th in range(int(max_think_beats)):
             if not bool(think_active.any()):
@@ -2411,7 +3328,45 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 deterministic=deterministic,
                 generator=rb_gen,
             )
-            u_fb_th = th_out["u_pred"]
+            if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                u_anc_th = u_query if t_th == 0 else u_prev_think_anchor
+                ptr_th = self.prompt_pointer_head(
+                    q_state=h_micro_t,
+                    r_prompt=r_prompt_t,
+                    u_gen_prior=th_out["u_pred"],
+                    prompt_u=prompt_u,
+                    prompt_role=prompt_role,
+                    prompt_mask=prompt_mask,
+                    visited_mask=think_visited,
+                    level_id=0,
+                    u_anchor=u_anc_th,
+                )
+                u_fb_th, _, _, _ = self._apply_pointer_fusion_inference(
+                    ptr_th, th_out["u_pred"], prompt_beat_z_raw=prompt_beat_z_raw
+                )
+                think_ptr_top1_trace.append(ptr_th["top1_idx"].detach())
+                is_copied_th = act_t & ptr_th["has_any_eff"] & (ptr_th["pi"] >= 0.50)
+                u_last_copied_think = torch.where(
+                    is_copied_th.unsqueeze(-1), ptr_th["u_copy_unit"], u_last_copied_think
+                )
+                has_copied_think = has_copied_think | is_copied_th
+                u_hop_anc = torch.where(
+                    is_copied_th.unsqueeze(-1),
+                    ptr_th["u_copy_unit"],
+                    torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_fb_th),
+                )
+                u_prev_think_anchor = torch.where(act_t.unsqueeze(-1), u_hop_anc, u_prev_think_anchor)
+                if prompt_u.size(1) > 0:
+                    upd_vis = act_t & ptr_th["has_any_eff"]
+                    new_vis = torch.zeros_like(think_visited)
+                    new_vis.scatter_(
+                        1,
+                        ptr_th["top1_idx"].unsqueeze(1).clamp(0, prompt_u.size(1) - 1),
+                        upd_vis.unsqueeze(1),
+                    )
+                    think_visited = think_visited | new_vis
+            else:
+                u_fb_th = th_out["u_pred"]
             th_stop_prob = torch.sigmoid(
                 self.predict_think_stop_logit(
                     h_micro_t, r_prompt_t, u_fb_th, u_ctx, u_prev_think, t_th
@@ -2429,8 +3384,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
         # Answer Sentence 0 macro compass + up to max_ans_beats micro beats
         macro_states = self.macro_stream.init_state(bsz, device)
         r_macro_ctx = r_prev_prompt if self.uses_r_prev_feedback else r_prefill
+        u_macro_in_micro = (
+            torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_last_think)
+            if self.uses_latent_pointer
+            else u_last_think
+        )
         h_macro_0, macro_cond_0, _ = self.step_macro(
-            h_ctx, r_macro_ctx, zeros_u, u_last_think, 0, macro_states
+            h_ctx, r_macro_ctx, zeros_u, u_macro_in_micro, 0, macro_states
         )
         m_out = self.macro_flow_head.sample(
             macro_cond_0,
@@ -2441,8 +3401,26 @@ class Phase5V6ReasoningPlanner(nn.Module):
             deterministic=deterministic,
             generator=rb_gen,
         )
-        u_macro_0 = m_out["u_pred"]
-        z_macro_raw_0 = m_out["z_raw_sphere"]
+        if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+            u_anc_mac = torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_query)
+            ptr_mac = self.prompt_pointer_head(
+                q_state=h_macro_0,
+                r_prompt=r_macro_ctx,
+                u_gen_prior=m_out["u_pred"],
+                prompt_u=prompt_u,
+                prompt_role=prompt_role,
+                prompt_mask=prompt_mask,
+                visited_mask=query_excl_mask,
+                level_id=2,
+                u_anchor=u_anc_mac,
+            )
+            u_macro_0, z_macro_raw_0, _, _ = self._apply_pointer_fusion_inference(
+                ptr_mac, m_out["u_pred"], prompt_beat_z_raw=prompt_beat_z_raw
+            )
+            macro_ptr_pi = ptr_mac["pi"].detach()
+        else:
+            u_macro_0 = m_out["u_pred"]
+            z_macro_raw_0 = m_out["z_raw_sphere"]
 
         ans_beat_u_list: List[torch.Tensor] = []
         ans_beat_raw_list: List[torch.Tensor] = []
@@ -2450,6 +3428,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
         ans_beat_valid_list: List[torch.Tensor] = []
         u_prev_ans = zeros_u.clone()
         u_cum_sum = zeros_u.clone()
+        ans_micro_visited = mic_query_excl_mask.clone()
 
         for k in range(int(max_ans_beats)):
             if not bool(ans_active.any()):
@@ -2488,8 +3467,34 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 deterministic=deterministic,
                 generator=rb_gen,
             )
-            u_b_k = b_out["u_pred"]
-            z_b_raw_k = b_out["z_raw_sphere"]
+            if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                ptr_mic = self.prompt_pointer_head(
+                    q_state=h_micro_k,
+                    r_prompt=r_prompt_k,
+                    u_gen_prior=b_out["u_pred"],
+                    prompt_u=p_mic_u,
+                    prompt_role=p_mic_role,
+                    prompt_mask=p_mic_mask,
+                    visited_mask=ans_micro_visited,
+                    level_id=1,
+                    u_anchor=u_macro_0,
+                )
+                u_b_k, z_b_raw_k, _, _ = self._apply_pointer_fusion_inference(
+                    ptr_mic, b_out["u_pred"], prompt_beat_z_raw=p_mic_z_raw
+                )
+                micro_ptr_pi_list.append(ptr_mic["pi"].detach())
+                if p_mic_u.size(1) > 0:
+                    upd_m_vis = act_k & ptr_mic["has_any_eff"] & (ptr_mic["pi"] >= 0.5)
+                    new_m_vis = torch.zeros_like(ans_micro_visited)
+                    new_m_vis.scatter_(
+                        1,
+                        ptr_mic["top1_idx"].unsqueeze(1).clamp(0, p_mic_u.size(1) - 1),
+                        upd_m_vis.unsqueeze(1),
+                    )
+                    ans_micro_visited = ans_micro_visited | new_m_vis
+            else:
+                u_b_k = b_out["u_pred"]
+                z_b_raw_k = b_out["z_raw_sphere"]
             ans_beat_u_list.append(u_b_k)
             ans_beat_raw_list.append(z_b_raw_k)
             ans_beat_valid_list.append(act_k)
@@ -2523,6 +3528,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
             beats_u = u_macro_0.unsqueeze(1)
             u_beats_mean = u_macro_0
 
+        if micro_ptr_pi_list:
+            micro_ptr_pi_stack = torch.stack(micro_ptr_pi_list, dim=1)  # (B, K_a)
+            beats_m_1d = torch.stack(ans_beat_valid_list, dim=1).float()
+            micro_ptr_pi_mean = (micro_ptr_pi_stack * beats_m_1d).sum(dim=1) / beats_m_1d.sum(dim=1).clamp(min=1.0)
+        else:
+            micro_ptr_pi_mean = torch.zeros((bsz,), device=device, dtype=torch.float32)
+
         if was_training:
             self.train()
 
@@ -2535,6 +3547,11 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "u_beats_mean": u_beats_mean.detach(),
             "ans_beats_raw": beats_raw.detach(),
             "ans_beats_u": beats_u.detach(),
+            "macro_ptr_pi": macro_ptr_pi.detach(),
+            "micro_ptr_pi_mean": micro_ptr_pi_mean.detach(),
+            "think_ptr_top1_trace": think_ptr_top1_trace,
+            "u_last_copied_think": u_last_copied_think.detach(),
+            "has_copied_think": has_copied_think.detach(),
         }
 
     @torch.no_grad()
@@ -2588,15 +3605,39 @@ class Phase5V6ReasoningPlanner(nn.Module):
         unk_id = int(getattr(tokenizer, "unk_token_id", 0))
 
         # 1. Encode prompt beats + build immutable turn-start FrozenKnowledgePool (#039)
-        p_z_raw, p_role, p_mask, ctx_z_raw = self._encode_prompt_beats_for_rollout(
-            prompt_texts=prompt_texts,
-            encoder=encoder,
-            tokenizer=tokenizer,
-            device=device,
-            prompt_beat_texts=prompt_beat_texts,
-            prompt_beat_roles=prompt_beat_roles,
-            max_ctx_len=max_ctx_len,
-        )
+        if self.uses_latent_pointer:
+            (
+                p_z_raw,
+                p_role,
+                p_mask,
+                ctx_z_raw,
+                p_mic_z_raw_enc,
+                p_mic_role_enc,
+                p_mic_mask_enc,
+            ) = self._encode_prompt_beats_for_rollout(
+                prompt_texts=prompt_texts,
+                encoder=encoder,
+                tokenizer=tokenizer,
+                device=device,
+                prompt_beat_texts=prompt_beat_texts,
+                prompt_beat_roles=prompt_beat_roles,
+                max_ctx_len=max_ctx_len,
+                return_micro=True,
+            )
+        else:
+            p_z_raw, p_role, p_mask, ctx_z_raw = self._encode_prompt_beats_for_rollout(
+                prompt_texts=prompt_texts,
+                encoder=encoder,
+                tokenizer=tokenizer,
+                device=device,
+                prompt_beat_texts=prompt_beat_texts,
+                prompt_beat_roles=prompt_beat_roles,
+                max_ctx_len=max_ctx_len,
+                return_micro=False,
+            )
+            p_mic_z_raw_enc = None
+            p_mic_role_enc = None
+            p_mic_mask_enc = None
         if self.uses_clause_intact_pool:
             eff_span_tokens = 28 if max_pool_span_tokens is None else int(max_pool_span_tokens)
             frozen_pool = build_clause_intact_knowledge_pool(
@@ -2676,19 +3717,35 @@ class Phase5V6ReasoningPlanner(nn.Module):
             step_seed: int,
             h_micro_sel: Optional[torch.Tensor] = None,
             r_prompt_sel: Optional[torch.Tensor] = None,
+            ptr_u_copy: Optional[torch.Tensor] = None,
+            ptr_pi: Optional[torch.Tensor] = None,
         ) -> Tuple[List[str], torch.Tensor, torch.Tensor, Dict[str, Any]]:
             z_macro_sel_eff, z_chunk_sel_eff = self._apply_selector_query_adapter(
                 z_macro_sel, z_chunk_wht, h_micro=h_micro_sel, r_prompt=r_prompt_sel
             )
-            a_tokens, a_ids, a_mask, sel_info = self.knowledge_selector.select_and_pack(
-                z_macro_sel_eff,
-                z_chunk_sel_eff,
-                frozen_pool,
-                max_active_len=max_active_len,
-                top_m_spans=sel_top_m,
-                min_span_prob=sel_min_prob,
-                pad_token_id=pad_id,
-            )
+            if self.uses_latent_pointer and ptr_u_copy is not None and ptr_pi is not None:
+                a_tokens, a_ids, a_mask, sel_info = self._select_and_pack_with_pointer(
+                    z_macro_sel_eff=z_macro_sel_eff,
+                    z_chunk_sel_eff=z_chunk_sel_eff,
+                    frozen_pool=frozen_pool,
+                    ptr_u_copy=ptr_u_copy,
+                    ptr_pi=ptr_pi,
+                    max_active_len=max_active_len,
+                    pad_token_id=pad_id,
+                    narrow_top_m=2,
+                    fallback_top_m=6,
+                    fallback_min_prob=0.02,
+                )
+            else:
+                a_tokens, a_ids, a_mask, sel_info = self.knowledge_selector.select_and_pack(
+                    z_macro_sel_eff,
+                    z_chunk_sel_eff,
+                    frozen_pool,
+                    max_active_len=max_active_len,
+                    top_m_spans=sel_top_m,
+                    min_span_prob=sel_min_prob,
+                    pad_token_id=pad_id,
+                )
             pfx_seqs: List[List[int]] = []
             for txt in pfx_texts:
                 p_ids = tokenizer.encode(txt or "", add_special_tokens=False)[-max_ctx_len:]
@@ -2745,12 +3802,29 @@ class Phase5V6ReasoningPlanner(nn.Module):
             return list(dec_out["gen_texts"]), u_rt, rt_cos, sel_diag
 
         # 2. Adaptive <think> Phase
+        u_query = self._compute_prompt_query_anchor(prompt_u, prompt_role, prompt_mask, u_ctx)
+        query_excl_mask = self._build_query_exclusion_mask(prompt_role, prompt_mask)
+        p_mic_z_raw, p_mic_u, p_mic_role, p_mic_mask = self._prepare_prompt_micro_pool(
+            prompt_micro_z_raw=p_mic_z_raw_enc,
+            prompt_micro_role=p_mic_role_enc,
+            prompt_micro_mask=p_mic_mask_enc,
+            prompt_beat_z_raw=p_z_raw,
+            prompt_u=prompt_u,
+            prompt_role=prompt_role,
+            prompt_mask=prompt_mask,
+        )
+        mic_query_excl_mask = self._build_query_exclusion_mask(p_mic_role, p_mic_mask)
+
         decoded_think_beats: List[List[str]] = [[] for _ in range(bsz)]
         think_u_trace: List[List[torch.Tensor]] = [[] for _ in range(bsz)]
         actual_think_beats: List[int] = [0 for _ in range(bsz)]
         u_prev_think = zeros_u.clone()
         u_last_think = zeros_u.clone()
+        u_prev_think_anchor = zeros_u.clone()
+        u_last_copied_think = zeros_u.clone()
+        has_copied_think = torch.zeros((bsz,), device=device, dtype=torch.bool)
         r_prev_prompt = r_prefill.clone()
+        think_visited = query_excl_mask.clone()
         think_active = list(do_think)
 
         if any(think_active) and int(max_think_beats) > 0:
@@ -2791,16 +3865,63 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     deterministic=deterministic_right_brain,
                     generator=rb_gen,
                 )
-                u_pred_th = th_out["u_pred"]
+                ptr_th_u_copy: Optional[torch.Tensor] = None
+                ptr_th_pi: Optional[torch.Tensor] = None
+                snap_th: Optional[torch.Tensor] = None
+                if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                    u_anc_th = u_query if t_th == 0 else u_prev_think_anchor
+                    ptr_th = self.prompt_pointer_head(
+                        q_state=h_micro_t,
+                        r_prompt=r_prompt_t,
+                        u_gen_prior=th_out["u_pred"],
+                        prompt_u=prompt_u,
+                        prompt_role=prompt_role,
+                        prompt_mask=prompt_mask,
+                        visited_mask=think_visited,
+                        level_id=0,
+                        u_anchor=u_anc_th,
+                    )
+                    u_pred_th, z_th_raw, z_th_wht, snap_th = self._apply_pointer_fusion_inference(
+                        ptr_th, th_out["u_pred"], prompt_beat_z_raw=p_z_raw
+                    )
+                    ptr_th_u_copy = ptr_th["u_copy_unit"]
+                    ptr_th_pi = ptr_th["pi"]
+                    is_copied_th = act_tensor & ptr_th["has_any_eff"] & (ptr_th["pi"] >= 0.50)
+                    u_last_copied_think = torch.where(
+                        is_copied_th.unsqueeze(-1), ptr_th["u_copy_unit"], u_last_copied_think
+                    )
+                    has_copied_think = has_copied_think | is_copied_th
+                    u_hop_anc = torch.where(
+                        is_copied_th.unsqueeze(-1),
+                        ptr_th["u_copy_unit"],
+                        torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_pred_th),
+                    )
+                    u_prev_think_anchor = torch.where(
+                        act_tensor.unsqueeze(-1), u_hop_anc, u_prev_think_anchor
+                    )
+                    if prompt_u.size(1) > 0:
+                        upd_vis = act_tensor & ptr_th["has_any_eff"]
+                        new_vis = torch.zeros_like(think_visited)
+                        new_vis.scatter_(
+                            1,
+                            ptr_th["top1_idx"].unsqueeze(1).clamp(0, prompt_u.size(1) - 1),
+                            upd_vis.unsqueeze(1),
+                        )
+                        think_visited = think_visited | new_vis
+                else:
+                    u_pred_th = th_out["u_pred"]
+                    z_th_raw = th_out["z_raw_sphere"]
+                    z_th_wht = th_out["z_wht_exact"]
+
                 if decode_think_beats:
                     pfx_th = [
                         (prompt_texts[b_i] or "") + "".join(decoded_think_beats[b_i])
                         for b_i in range(bsz)
                     ]
                     th_texts, u_rt_th, _, _ = _decode_micro_batch(
-                        z_chunk_raw=th_out["z_raw_sphere"],
-                        z_chunk_wht=th_out["z_wht_exact"],
-                        z_macro_sel=th_out["z_wht_exact"],
+                        z_chunk_raw=z_th_raw,
+                        z_chunk_wht=z_th_wht,
+                        z_macro_sel=z_th_wht,
                         z_macro_broca=None,
                         has_macro_flag=0.0,
                         broca_b_idx=torch.full(
@@ -2810,8 +3931,17 @@ class Phase5V6ReasoningPlanner(nn.Module):
                         step_seed=int(seed) + 1000 + t_th * 10007,
                         h_micro_sel=h_micro_t,
                         r_prompt_sel=r_prompt_t,
+                        ptr_u_copy=ptr_th_u_copy,
+                        ptr_pi=ptr_th_pi,
                     )
-                    u_fb_th = u_rt_th if feedback_mode == "p1_reencode" else u_pred_th
+                    if feedback_mode == "p1_reencode":
+                        u_fb_th = (
+                            torch.where(snap_th.unsqueeze(-1), u_pred_th, u_rt_th)
+                            if snap_th is not None
+                            else u_rt_th
+                        )
+                    else:
+                        u_fb_th = u_pred_th
                 else:
                     th_texts = [f"<think_{t_th}>" for _ in range(bsz)]
                     u_fb_th = u_pred_th
@@ -2843,7 +3973,11 @@ class Phase5V6ReasoningPlanner(nn.Module):
         # 3. <answer> Phase
         macro_states = self.macro_stream.init_state(bsz, device)
         u_prev_macro = zeros_u.clone()
-        u_last_micro = u_last_think.clone()
+        u_last_micro = (
+            torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_last_think)
+            if self.uses_latent_pointer
+            else u_last_think.clone()
+        )
         u_prev_ans_beat = zeros_u.clone()
         u_cum_sum = zeros_u.clone()
 
@@ -2862,6 +3996,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
         spoken_natural_beats: List[List[str]] = [[] for _ in range(bsz)]
         ans_u_trace: List[List[torch.Tensor]] = [[] for _ in range(bsz)]
         beat_traces: List[Dict[str, Any]] = []
+        ans_micro_visited = mic_query_excl_mask.clone()
 
         for t_beat in range(int(max_ans_total_beats)):
             need_mask = torch.tensor(needs_new_macro, device=device, dtype=torch.bool)
@@ -2890,15 +4025,41 @@ class Phase5V6ReasoningPlanner(nn.Module):
                         deterministic=deterministic_right_brain,
                         generator=rb_gen,
                     )
-                    u_m_new = m_out["u_pred"]
+                    if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                        if sent_idx[b_i] == 0:
+                            u_anc_mac_b = (
+                                u_last_copied_think[sb]
+                                if bool(has_copied_think[b_i].item())
+                                else u_query[sb]
+                            )
+                        else:
+                            u_anc_mac_b = u_prev_macro[sb]
+                        ptr_mac = self.prompt_pointer_head(
+                            q_state=hm,
+                            r_prompt=r_macro_ctx,
+                            u_gen_prior=m_out["u_pred"],
+                            prompt_u=prompt_u[sb],
+                            prompt_role=prompt_role[sb],
+                            prompt_mask=prompt_mask[sb],
+                            visited_mask=query_excl_mask[sb],
+                            level_id=2,
+                            u_anchor=u_anc_mac_b,
+                        )
+                        u_m_new, _, z_m_wht_new, _ = self._apply_pointer_fusion_inference(
+                            ptr_mac, m_out["u_pred"], prompt_beat_z_raw=p_z_raw[sb]
+                        )
+                    else:
+                        u_m_new = m_out["u_pred"]
+                        z_m_wht_new = m_out["z_wht_exact"]
                     ts_logit = self.predict_turn_stop_logit(
                         hm, u_m_new, u_ctx[sb], u_prev_macro[sb], sent_idx[b_i]
                     )
                     h_macro_cur[sb] = hm
                     u_macro_cur[sb] = u_m_new
-                    z_macro_wht_cur[sb] = m_out["z_wht_exact"]
+                    z_macro_wht_cur[sb] = z_m_wht_new
                     turn_stop_prob_cur[sb] = torch.sigmoid(ts_logit)
                     u_cum_sum[sb] = 0.0
+                    ans_micro_visited[sb] = mic_query_excl_mask[sb]
                     needs_new_macro[b_i] = False
 
             b_idx_t = torch.tensor(
@@ -2942,9 +4103,38 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 deterministic=deterministic_right_brain,
                 generator=rb_gen,
             )
-            z_chunk_raw = micro_out["z_raw_sphere"]
-            z_chunk_wht = micro_out["z_wht_exact"]
-            u_pred_curr = micro_out["u_pred"]
+            ptr_mic_u_copy: Optional[torch.Tensor] = None
+            ptr_mic_pi: Optional[torch.Tensor] = None
+            if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                ptr_mic = self.prompt_pointer_head(
+                    q_state=h_micro,
+                    r_prompt=r_prompt,
+                    u_gen_prior=micro_out["u_pred"],
+                    prompt_u=p_mic_u,
+                    prompt_role=p_mic_role,
+                    prompt_mask=p_mic_mask,
+                    visited_mask=ans_micro_visited,
+                    level_id=1,
+                    u_anchor=u_macro_cur,
+                )
+                u_pred_curr, z_chunk_raw, z_chunk_wht, _ = self._apply_pointer_fusion_inference(
+                    ptr_mic, micro_out["u_pred"], prompt_beat_z_raw=p_mic_z_raw
+                )
+                ptr_mic_u_copy = ptr_mic["u_copy_unit"]
+                ptr_mic_pi = ptr_mic["pi"]
+                if p_mic_u.size(1) > 0:
+                    upd_m_vis = active_ans_mask & ptr_mic["has_any_eff"] & (ptr_mic["pi"] >= 0.5)
+                    new_m_vis = torch.zeros_like(ans_micro_visited)
+                    new_m_vis.scatter_(
+                        1,
+                        ptr_mic["top1_idx"].unsqueeze(1).clamp(0, p_mic_u.size(1) - 1),
+                        upd_m_vis.unsqueeze(1),
+                    )
+                    ans_micro_visited = ans_micro_visited | new_m_vis
+            else:
+                z_chunk_raw = micro_out["z_raw_sphere"]
+                z_chunk_wht = micro_out["z_wht_exact"]
+                u_pred_curr = micro_out["u_pred"]
 
             pfx_ans = [
                 (prompt_texts[b_i] or "") + "".join(spoken_all_beats[b_i])
@@ -2966,6 +4156,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 step_seed=int(seed) + 50000 + t_beat * 10007,
                 h_micro_sel=h_micro,
                 r_prompt_sel=r_prompt,
+                ptr_u_copy=ptr_mic_u_copy,
+                ptr_pi=ptr_mic_pi,
             )
             u_feedback = u_rt if feedback_mode == "p1_reencode" else u_pred_curr
 
@@ -3028,6 +4220,11 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     "sink_prob": sel_diag["sink_prob"],
                     "active_token_lens": sel_diag["active_token_lens"],
                     "active_ids": sel_diag["active_ids"],
+                    "ptr_pi": (
+                        ptr_mic_pi.detach().cpu()
+                        if ptr_mic_pi is not None
+                        else torch.zeros((bsz,), dtype=torch.float32)
+                    ),
                 }
             )
             if all(turn_stopped):

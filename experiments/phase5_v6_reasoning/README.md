@@ -11,6 +11,10 @@
   - `r1_3arm_ablation_104/`：`#104` 三臂四门 Mac MPS 900 步原始报告（`.md` / `.json`）
   - `r2_linear_ablation_105/`：`#105` 纯线性 `gated_deltanet_pure` vs `gated_deltanet_pure_r2` Mac MPS 900 步报告（`.md` / `.json`）
   - `probe_a_left_brain_107/`：`#107` 60 条 × 27 组 `#098` 左脑容忍度实测全表（`probe_a_results.json`）
+  - `r3_ptrgen_ablation_109/`：`#109` 方案 B（`gated_deltanet_pure` vs `gated_deltanet_ptrgen`）3 种子新门禁 Mac MPS 报告（`.md` / `.json`）
+  - `r3b_ptrgen_fix_seed42_109/`：`#109b` 微拍粒度对齐 + 1024-D 原空间余弦残差单种子快测（首次在 `<think>` 中完整跑通 4 跳未见实体链）
+  - `r3c_ptrgen_handoff_seed42_109/`：`#109c` `<think> -> <answer>` 交接修复复测（定位 `ptr_gate_head` 依赖 `cos(u_copy, mu_gen)` 导致的 40 实体训练捷径）
+  - `r3d_ptrgen_nocos_seed42_109/`：`#109d` 移除 `cos_prior` 后最终止损复测（微拍 `G1 ptr_pi` 升至 `0.156`，确认 40 实体合成集已达泛化瓶颈，封板 `#109`）
 
 ## 核心阶段性结论
 

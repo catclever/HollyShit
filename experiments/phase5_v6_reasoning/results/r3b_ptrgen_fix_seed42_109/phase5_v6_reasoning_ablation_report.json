@@ -1,0 +1,901 @@
+{
+  "device": "mps",
+  "steps": 700,
+  "d_model": 256,
+  "train_items": 1800,
+  "val_items": 240,
+  "seeds": [
+    42
+  ],
+  "data_seed": 42,
+  "closed_loop_per_family": 32,
+  "bootstrap": {
+    "n_resamples": 1000,
+    "alpha": 0.05,
+    "seed": 20261214
+  },
+  "evaluated_arms": [
+    "gated_deltanet_ptrgen"
+  ],
+  "arm_param_diff_pct": null,
+  "zero_param_baselines": {
+    "raw": {
+      "gate1_multi_entity": {
+        "n": 48,
+        "B0_r1": 1.0,
+        "B0_cos_tgt": 0.9674050211906433,
+        "B1_r1": 0.0,
+        "B1_cos_tgt": 0.489955738807718,
+        "B2_r1": 0.3333333333333333,
+        "B2_cos_tgt": 0.7011214767893156,
+        "tgt_vs_dist_max_cos": 0.5719079356640577
+      },
+      "gate2a_multi_hop": {
+        "n": 48,
+        "B0_r1": 0.6041666666666666,
+        "B0_cos_tgt": 0.5576912860075632,
+        "B1_r1": 0.7083333333333334,
+        "B1_cos_tgt": 0.42541053363432485,
+        "B2_r1": 0.3958333333333333,
+        "B2_cos_tgt": 0.45465247084697086,
+        "tgt_vs_dist_max_cos": 0.857740598420302
+      },
+      "gate2b_state_overwrite": {
+        "n": 48,
+        "B0_r1": 0.0,
+        "B0_cos_tgt": 0.7264548974732558,
+        "B1_r1": 0.6875,
+        "B1_cos_tgt": 0.35470704672237235,
+        "B2_r1": 0.6875,
+        "B2_cos_tgt": 0.35470704672237235,
+        "tgt_vs_dist_max_cos": 0.8476728685200214
+      },
+      "gate5_paraphrase": {
+        "n": 48,
+        "B0_r1": 1.0,
+        "B0_cos_tgt": 0.7888226074477037,
+        "B1_r1": 0.0,
+        "B1_cos_tgt": 0.40415144711732864,
+        "B2_r1": 0.3333333333333333,
+        "B2_cos_tgt": 0.5536614178369442,
+        "tgt_vs_dist_max_cos": 0.6465492161611716
+      }
+    },
+    "wht": {
+      "gate1_multi_entity": {
+        "n": 48,
+        "B0_r1": 1.0,
+        "B0_cos_tgt": 0.9570961060623328,
+        "B1_r1": 0.0,
+        "B1_cos_tgt": 0.33468408789485693,
+        "B2_r1": 0.3333333333333333,
+        "B2_cos_tgt": 0.6192940563584367,
+        "tgt_vs_dist_max_cos": 0.457170432433486
+      },
+      "gate2a_multi_hop": {
+        "n": 48,
+        "B0_r1": 0.625,
+        "B0_cos_tgt": 0.39503892852614325,
+        "B1_r1": 0.7291666666666666,
+        "B1_cos_tgt": 0.22677125395663703,
+        "B2_r1": 0.4583333333333333,
+        "B2_cos_tgt": 0.29075504063318175,
+        "tgt_vs_dist_max_cos": 0.8126659082869688
+      },
+      "gate2b_state_overwrite": {
+        "n": 48,
+        "B0_r1": 0.0,
+        "B0_cos_tgt": 0.6428832399348418,
+        "B1_r1": 0.9166666666666666,
+        "B1_cos_tgt": 0.2208787752315402,
+        "B2_r1": 0.9166666666666666,
+        "B2_cos_tgt": 0.2208787752315402,
+        "tgt_vs_dist_max_cos": 0.8080964970091978
+      },
+      "gate5_paraphrase": {
+        "n": 48,
+        "B0_r1": 1.0,
+        "B0_cos_tgt": 0.717621506502231,
+        "B1_r1": 0.0,
+        "B1_cos_tgt": 0.21688183303922415,
+        "B2_r1": 0.3333333333333333,
+        "B2_cos_tgt": 0.4183548977598548,
+        "tgt_vs_dist_max_cos": 0.5256766515473524
+      }
+    }
+  },
+  "decision": {
+    "winner": "gated_deltanet_ptrgen",
+    "scores_pp": {
+      "gated_deltanet_ptrgen": 79.17
+    },
+    "ci_pp": {
+      "gated_deltanet_ptrgen": [
+        72.92,
+        85.42
+      ]
+    },
+    "ranking": [
+      "gated_deltanet_ptrgen"
+    ],
+    "tied_arms": [],
+    "preferred_on_tie": "gated_deltanet_ptrgen",
+    "primary_metric": "pooled per-item latent R@1 (wht) over ['gate2a_multi_hop', 'gate2b_state_overwrite', 'gate5_paraphrase']",
+    "rule": "winner iff top-arm CI lower bound > every other arm's CI upper bound; else tie",
+    "reason": "`gated_deltanet_ptrgen` is the only evaluated arm (primary=79.17 pp, CI [72.92, 85.42]).",
+    "arm_ptrgen_score_pp": 79.17
+  },
+  "arms": {
+    "gated_deltanet_ptrgen": {
+      "seeds": [
+        42
+      ],
+      "train": {
+        "n_params": 18146965,
+        "train_seconds": 564.04,
+        "whitener_fit": {
+          "explained_var_ratio": 0.9643354688163516,
+          "participation_ratio": 48.497893487574544,
+          "ortho_max_err": 1.3322676295501878e-15,
+          "phys_norm_mean": 32.00000002668485
+        },
+        "final_train_metrics": {
+          "loss_total": 1.809078574180603,
+          "loss_micro_flow": 0.6471750736236572,
+          "loss_micro_nce": 0.11331770569086075,
+          "loss_think_nce": 0.38685011863708496,
+          "loss_macro_flow": 0.5217628479003906,
+          "loss_need_think": 1.6987313529170933e-06,
+          "loss_think_stop": 5.1295861339895055e-05,
+          "loss_beat_stop": 0.0009986303048208356,
+          "loss_turn_stop": 2.851073986676056e-06,
+          "loss_selector": 0.5962135195732117,
+          "loss_ptr": 0.021026089787483215,
+          "loss_ptr_gate": 0.02393692545592785,
+          "loss_ptr_blend": 0.13581818342208862,
+          "ptr_pi_mean": 0.3120364248752594,
+          "ptr_pi_macro_mean": 0.1978757381439209,
+          "ptr_pi_micro_mean": 0.06057370826601982
+        },
+        "seed": 42
+      },
+      "per_seed_train": [
+        {
+          "n_params": 18146965,
+          "train_seconds": 564.04,
+          "whitener_fit": {
+            "explained_var_ratio": 0.9643354688163516,
+            "participation_ratio": 48.497893487574544,
+            "ortho_max_err": 1.3322676295501878e-15,
+            "phys_norm_mean": 32.00000002668485
+          },
+          "final_train_metrics": {
+            "loss_total": 1.809078574180603,
+            "loss_micro_flow": 0.6471750736236572,
+            "loss_micro_nce": 0.11331770569086075,
+            "loss_think_nce": 0.38685011863708496,
+            "loss_macro_flow": 0.5217628479003906,
+            "loss_need_think": 1.6987313529170933e-06,
+            "loss_think_stop": 5.1295861339895055e-05,
+            "loss_beat_stop": 0.0009986303048208356,
+            "loss_turn_stop": 2.851073986676056e-06,
+            "loss_selector": 0.5962135195732117,
+            "loss_ptr": 0.021026089787483215,
+            "loss_ptr_gate": 0.02393692545592785,
+            "loss_ptr_blend": 0.13581818342208862,
+            "ptr_pi_mean": 0.3120364248752594,
+            "ptr_pi_macro_mean": 0.1978757381439209,
+            "ptr_pi_micro_mean": 0.06057370826601982
+          },
+          "seed": 42
+        }
+      ],
+      "eval": {
+        "gate1_latent": {
+          "r1_wht": 0.7916666666666666,
+          "margin_wht": 0.05916039894024531,
+          "cos_tgt_wht": 0.5203422872970501,
+          "r1_raw": 0.8333333333333334,
+          "margin_raw": 0.04538684835036596,
+          "cos_tgt_raw": 0.6400653161108494
+        },
+        "gate2_latent": {
+          "multihop_r1_wht": 0.5208333333333334,
+          "multihop_margin_wht": 0.0015443215767542522,
+          "multihop_cos_tgt_wht": 0.6418240144848824,
+          "multihop_cos_tgt_raw": 0.7351687575380007,
+          "overwrite_r1_wht": 1.0,
+          "overwrite_margin_wht": 0.06581917901833852,
+          "overwrite_cos_tgt_wht": 0.6977830938994884,
+          "overwrite_cos_tgt_raw": 0.7655543585618337
+        },
+        "gate5_latent": {
+          "r1_wht": 0.8541666666666666,
+          "margin_wht": 0.07031098070243995,
+          "cos_tgt_wht": 0.5442555639892817,
+          "r1_raw": 0.75,
+          "margin_raw": 0.04655612756808599,
+          "cos_tgt_raw": 0.6714334972202778
+        },
+        "gate3_routing": {
+          "need_think_f1": 1.0,
+          "need_think_f1_per_seed": [
+            1.0
+          ],
+          "zero_think_recall": 1.0,
+          "zero_think_recall_per_seed": [
+            1.0
+          ],
+          "reasoning_recall": 1.0,
+          "reasoning_recall_per_seed": [
+            1.0
+          ],
+          "mean_think_beats_zero_items": 0.0,
+          "mean_think_beats_zero_items_per_seed": [
+            0.0
+          ],
+          "mean_think_beats_reasoning_items": 3.1041666666666665,
+          "mean_think_beats_reasoning_items_per_seed": [
+            3.1041666666666665
+          ]
+        },
+        "ptr_diagnostics": {
+          "direct_zero_think_macro_pi": 0.00021989268952893326,
+          "direct_zero_think_macro_pi_per_seed": [
+            0.00021989268952893326
+          ],
+          "direct_zero_think_micro_pi": 0.0008032014687463137,
+          "direct_zero_think_micro_pi_per_seed": [
+            0.0008032014687463137
+          ],
+          "gate1_multi_entity_macro_pi": 0.025610006113614265,
+          "gate1_multi_entity_macro_pi_per_seed": [
+            0.025610006113614265
+          ],
+          "gate1_multi_entity_micro_pi": 0.044107098679281385,
+          "gate1_multi_entity_micro_pi_per_seed": [
+            0.044107098679281385
+          ],
+          "gate2a_multi_hop_macro_pi": 0.0001627485904691639,
+          "gate2a_multi_hop_macro_pi_per_seed": [
+            0.0001627485904691639
+          ],
+          "gate2a_multi_hop_micro_pi": 0.001986363681870292,
+          "gate2a_multi_hop_micro_pi_per_seed": [
+            0.001986363681870292
+          ],
+          "gate2b_state_overwrite_macro_pi": 0.00019681120560714285,
+          "gate2b_state_overwrite_macro_pi_per_seed": [
+            0.00019681120560714285
+          ],
+          "gate2b_state_overwrite_micro_pi": 0.0014927170489234716,
+          "gate2b_state_overwrite_micro_pi_per_seed": [
+            0.0014927170489234716
+          ],
+          "gate5_paraphrase_macro_pi": 0.008598449673930494,
+          "gate5_paraphrase_macro_pi_per_seed": [
+            0.008598449673930494
+          ],
+          "gate5_paraphrase_micro_pi": 0.0018983806072962277,
+          "gate5_paraphrase_micro_pi_per_seed": [
+            0.0018983806072962277
+          ]
+        },
+        "selector_latent": {
+          "selector_top1_hit_rate": 0.4583333333333333,
+          "selector_top1_hit_rate_per_seed": [
+            0.4583333333333333
+          ],
+          "selector_top6_recall": 1.0,
+          "selector_top6_recall_per_seed": [
+            1.0
+          ],
+          "mean_sink_prob": 0.11332697545488675,
+          "mean_sink_prob_per_seed": [
+            0.11332697545488675
+          ],
+          "a_active_target_coverage": 0.96875,
+          "a_active_target_coverage_per_seed": [
+            0.96875
+          ]
+        },
+        "closed_loop": {
+          "gate1_target_entity_hit_rate": 0.0625,
+          "gate1_target_entity_hit_rate_per_seed": [
+            0.0625
+          ],
+          "gate1_distractor_leak_rate": 0.0,
+          "gate1_distractor_leak_rate_per_seed": [
+            0.0
+          ],
+          "gate2a_multihop_exact_acc": 0.0,
+          "gate2a_multihop_exact_acc_per_seed": [
+            0.0
+          ],
+          "gate2b_overwrite_exact_acc": 0.0,
+          "gate2b_overwrite_exact_acc_per_seed": [
+            0.0
+          ],
+          "gate2_combined_natural_acc": 0.0,
+          "gate2_combined_natural_acc_per_seed": [
+            0.0
+          ],
+          "gate3_forced_zero_think_acc": 0.0,
+          "gate3_forced_zero_think_acc_per_seed": [
+            0.0
+          ],
+          "gate3_causal_think_lift": 0.0,
+          "gate3_causal_think_lift_per_seed": [
+            0.0
+          ],
+          "gate5_target_entity_hit_rate": 0.0,
+          "gate5_target_entity_hit_rate_per_seed": [
+            0.0
+          ],
+          "gate5_full_hit_rate": 0.0,
+          "gate5_full_hit_rate_per_seed": [
+            0.0
+          ],
+          "gate5_distractor_leak_rate": 0.0,
+          "gate5_distractor_leak_rate_per_seed": [
+            0.0
+          ],
+          "selector_top1_hit_rate": 0.7061855670103093,
+          "selector_top1_hit_rate_per_seed": [
+            0.7061855670103093
+          ],
+          "selector_top6_recall": 0.9987113402061856,
+          "selector_top6_recall_per_seed": [
+            0.9987113402061856
+          ],
+          "mean_sink_prob": 0.12005284382510431,
+          "mean_sink_prob_per_seed": [
+            0.12005284382510431
+          ],
+          "a_active_target_coverage": 0.9317010309278351,
+          "a_active_target_coverage_per_seed": [
+            0.9317010309278351
+          ],
+          "gate1_selector_top1_hit_rate": 0.5,
+          "gate1_selector_top1_hit_rate_per_seed": [
+            0.5
+          ],
+          "gate1_a_active_target_coverage": 0.9242424242424242,
+          "gate1_a_active_target_coverage_per_seed": [
+            0.9242424242424242
+          ],
+          "n_items_per_family": {
+            "direct_zero_think": 32,
+            "gate1_multi_entity": 32,
+            "gate2a_multi_hop": 32,
+            "gate2b_state_overwrite": 32,
+            "gate5_paraphrase": 32
+          }
+        },
+        "gate4_examples": [
+          {
+            "family": "direct_zero_think",
+            "prompt": "HTTP状态码503代表什么？",
+            "gt_answer": "503表示服务端暂时过载或维护中，当前无法处理请求。",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "X表5040客户的口源在服务内没找发现。"
+          },
+          {
+            "family": "direct_zero_think",
+            "prompt": "What is an idempotent API?",
+            "gt_answer": "An idempotent API yields the same state across repeated identical calls.",
+            "predicted_need_think": false,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "decoded_answer": "Aptints a fides that ean isolated fundection as tespones."
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "缓存Sigma负责部署镜像，指标为295；索引Lyra负责激活热备，指标为535；曙光云谷负责刷新路由，指标为785。请问曙光云谷实际采取了什么措施及数值？",
+            "gt_answer": "曙光云谷负责刷新路由，指标为785。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "光云路责刷标为85。 | 指标标10，205修录。",
+            "decoded_answer": "曙光云资列的数值为120标为50。"
+          },
+          {
+            "family": "gate1_multi_entity",
+            "prompt": "翠微信息负责清理缓存，指标为415；曜石光电负责重建索引，指标为295；沧溟海工负责刷新路由，指标为665。请问翠微信息实际采取了什么措施及数值？",
+            "gt_answer": "翠微信息负责清理缓存，指标为415。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "清微信息清理指为415， | 指标见核，核除2060。",
+            "decoded_answer": "清翠微信曜数值的数量是5的指标是0。"
+          },
+          {
+            "family": "gate5_paraphrase",
+            "prompt": "网关Zeta负责清理缓存，指标为665；瀚海精密负责重建索引，指标为535；调度Orion负责激活热备，指标为785。换种说法讲讲网关Zeta的数值和工作。",
+            "gt_answer": "网关Zeta的数值是665，它的工作是清理缓存。",
+            "predicted_need_think": true,
+            "actual_think_beats": 2,
+            "decoded_think": "清理网关Ze为65； | 标指引，核计2085。",
+            "decoded_answer": "Oeth的数值数是a 520，工作是的调换。"
+          },
+          {
+            "family": "gate5_paraphrase",
+            "prompt": "节点Vega负责刷新路由，指标为785；腾跃机电负责重建索引，指标为535；引擎Draco负责激活热备，指标为415。换种说法讲讲腾跃机电的数值和工作。",
+            "gt_answer": "腾跃机电的数值是535，它的工作是重建索引。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "腾跃机负责重标为35， | 刷新路点Ve87； | 干扰目标，进行确定。",
+            "decoded_answer": "传输器的价值0，指动是0。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "索引Lyra状态为休眠；节点Vega连向内核Sirius；瀚海精密状态为饱和；翠微信息调用总线Rigel；扶摇航天连向索引Lyra；曜石光电调用节点Vega；内核Sirius连向瀚海精密；总线Rigel连向扶摇航天。请追踪翠微信息目前处于何种状态？",
+            "gt_answer": "翠微信息最终状态为休眠。",
+            "predicted_need_think": true,
+            "actual_think_beats": 4,
+            "decoded_think": "微微信息调用总线Rel； | Rigel连向扶摇航天。 | 向扶航天连向索引Lya； | 状态Lyra为休态；",
+            "decoded_answer": "最终状态联态上状态为。",
+            "forced_zero_think_answer": "最终INL态上状态为 为标。"
+          },
+          {
+            "family": "gate2a_multi_hop",
+            "prompt": "缓存Sigma状态为休眠；引擎Draco调用翠微信息；索引Lyra状态为饱和；康泰基因调用总线Rigel；翠微信息连向扶摇航天；扶摇航天连向索引Lyra；内核Sirius连向缓存Sigma；总线Rigel连向内核Sirius。请追踪引擎Draco目前处于何种状态？",
+            "gt_answer": "引擎Draco最终状态为饱和。",
+            "predicted_need_think": true,
+            "actual_think_beats": 4,
+            "decoded_think": "Drcoo调用翠微信息； | 连向核Segirius。 | 连向核SiuSigma； | 存Sigma休状态；",
+            "decoded_answer": "etd最终状态为指态。",
+            "forced_zero_think_answer": "最终状态为leD擎为标。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "内核Sirius初版指标为665；随后指标调整为295；此外机架编号为D9。经核对后内核Sirius的最新指标是多少？",
+            "gt_answer": "内核Sirius最终指标为295，已由665更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "s初版Sir指标为65； | 调指标调后为295； | 号除干扰，确认确值10。",
+            "decoded_answer": "最终数指标限irit为10560，已经由6080更新。",
+            "forced_zero_think_answer": "最终性Il数指标为610260，并已经由8060更新。"
+          },
+          {
+            "family": "gate2b_state_overwrite",
+            "prompt": "康泰基因初版指标为785；随后指标调整为665；此外机架编号为D9。经核对后康泰基因的最新指标是多少？",
+            "gt_answer": "康泰基因最终指标为665，已由785更新。",
+            "predicted_need_think": true,
+            "actual_think_beats": 3,
+            "decoded_think": "康泰因初版基标为785； | 后指标调整为了66； | 排除干扰，确认公值60。",
+            "decoded_answer": "康泰指标最终指标为2068，已2600。",
+            "forced_zero_think_answer": "最终I标指版指标为20650，已200。"
+          }
+        ],
+        "primary_score_families": [
+          "gate2a_multi_hop",
+          "gate2b_state_overwrite",
+          "gate5_paraphrase"
+        ]
+      },
+      "ci": {
+        "gate1_multi_entity/r1_wht": {
+          "mean": 0.7916666666666666,
+          "ci_lo": 0.6666666666666666,
+          "ci_hi": 0.8958333333333334,
+          "n": 48,
+          "per_seed": [
+            0.7916666666666666
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate1_multi_entity/margin_wht": {
+          "mean": 0.05916039894024531,
+          "ci_lo": 0.03995033179720243,
+          "ci_hi": 0.07990836448346575,
+          "n": 48,
+          "per_seed": [
+            0.05916039894024531
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate1_multi_entity/cos_tgt_wht": {
+          "mean": 0.5203422872970501,
+          "ci_lo": 0.5021488866923998,
+          "ci_hi": 0.5390545992491146,
+          "n": 48,
+          "per_seed": [
+            0.5203422872970501
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate1_multi_entity/r1_raw": {
+          "mean": 0.8333333333333334,
+          "ci_lo": 0.7291666666666666,
+          "ci_hi": 0.9375,
+          "n": 48,
+          "per_seed": [
+            0.8333333333333334
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate1_multi_entity/margin_raw": {
+          "mean": 0.04538684835036596,
+          "ci_lo": 0.03026855898400148,
+          "ci_hi": 0.0606574189538757,
+          "n": 48,
+          "per_seed": [
+            0.04538684835036596
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate1_multi_entity/cos_tgt_raw": {
+          "mean": 0.6400653161108494,
+          "ci_lo": 0.6271060324894886,
+          "ci_hi": 0.6532808086834847,
+          "n": 48,
+          "per_seed": [
+            0.6400653161108494
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/r1_wht": {
+          "mean": 0.5208333333333334,
+          "ci_lo": 0.375,
+          "ci_hi": 0.6666666666666666,
+          "n": 48,
+          "per_seed": [
+            0.5208333333333334
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/margin_wht": {
+          "mean": 0.0015443215767542522,
+          "ci_lo": -0.006627083321412403,
+          "ci_hi": 0.009758720515916744,
+          "n": 48,
+          "per_seed": [
+            0.0015443215767542522
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/cos_tgt_wht": {
+          "mean": 0.6418240144848824,
+          "ci_lo": 0.6272174270513157,
+          "ci_hi": 0.6552974364720284,
+          "n": 48,
+          "per_seed": [
+            0.6418240144848824
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/r1_raw": {
+          "mean": 0.4583333333333333,
+          "ci_lo": 0.3125,
+          "ci_hi": 0.6041666666666666,
+          "n": 48,
+          "per_seed": [
+            0.4583333333333333
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/margin_raw": {
+          "mean": 0.000234115868806839,
+          "ci_lo": -0.007230489980429411,
+          "ci_hi": 0.007547050341963766,
+          "n": 48,
+          "per_seed": [
+            0.000234115868806839
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2a_multi_hop/cos_tgt_raw": {
+          "mean": 0.7351687575380007,
+          "ci_lo": 0.7226368503024181,
+          "ci_hi": 0.7467491751847167,
+          "n": 48,
+          "per_seed": [
+            0.7351687575380007
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/r1_wht": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 48,
+          "per_seed": [
+            1.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/margin_wht": {
+          "mean": 0.06581917901833852,
+          "ci_lo": 0.05774459149688482,
+          "ci_hi": 0.0734856623224914,
+          "n": 48,
+          "per_seed": [
+            0.06581917901833852
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/cos_tgt_wht": {
+          "mean": 0.6977830938994884,
+          "ci_lo": 0.684708934618781,
+          "ci_hi": 0.7099848272278905,
+          "n": 48,
+          "per_seed": [
+            0.6977830938994884
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/r1_raw": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 48,
+          "per_seed": [
+            1.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/margin_raw": {
+          "mean": 0.04523807764053345,
+          "ci_lo": 0.03905301907410224,
+          "ci_hi": 0.05110892141237855,
+          "n": 48,
+          "per_seed": [
+            0.04523807764053345
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate2b_state_overwrite/cos_tgt_raw": {
+          "mean": 0.7655543585618337,
+          "ci_lo": 0.7540246356899539,
+          "ci_hi": 0.7765334312493603,
+          "n": 48,
+          "per_seed": [
+            0.7655543585618337
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/r1_wht": {
+          "mean": 0.8541666666666666,
+          "ci_lo": 0.75,
+          "ci_hi": 0.9375,
+          "n": 48,
+          "per_seed": [
+            0.8541666666666666
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/margin_wht": {
+          "mean": 0.07031098070243995,
+          "ci_lo": 0.0488579278656592,
+          "ci_hi": 0.09050119027184943,
+          "n": 48,
+          "per_seed": [
+            0.07031098070243995
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/cos_tgt_wht": {
+          "mean": 0.5442555639892817,
+          "ci_lo": 0.5267501882898311,
+          "ci_hi": 0.5600556858349591,
+          "n": 48,
+          "per_seed": [
+            0.5442555639892817
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/r1_raw": {
+          "mean": 0.75,
+          "ci_lo": 0.625,
+          "ci_hi": 0.8541666666666666,
+          "n": 48,
+          "per_seed": [
+            0.75
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/margin_raw": {
+          "mean": 0.04655612756808599,
+          "ci_lo": 0.02879723363245527,
+          "ci_hi": 0.06296848198398947,
+          "n": 48,
+          "per_seed": [
+            0.04655612756808599
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "gate5_paraphrase/cos_tgt_raw": {
+          "mean": 0.6714334972202778,
+          "ci_lo": 0.6581940067932011,
+          "ci_hi": 0.683124626800418,
+          "n": 48,
+          "per_seed": [
+            0.6714334972202778
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "primary/r1_wht": {
+          "mean": 0.7916666666666666,
+          "ci_lo": 0.7291666666666666,
+          "ci_hi": 0.8541666666666666,
+          "n": 144,
+          "per_seed": [
+            0.7916666666666666
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate1_hit": {
+          "mean": 0.0625,
+          "ci_lo": 0.0,
+          "ci_hi": 0.15625,
+          "n": 32,
+          "per_seed": [
+            0.0625
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate1_leak": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate2a_exact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate2b_exact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate2_combined_exact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 64,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate3_forced_zero_exact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 64,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate3_causal_lift": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 64,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate5_hit": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate5_full_hit": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        },
+        "cl/gate5_leak": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 32,
+          "per_seed": [
+            0.0
+          ],
+          "seeds": [
+            42
+          ]
+        }
+      }
+    }
+  }
+}
