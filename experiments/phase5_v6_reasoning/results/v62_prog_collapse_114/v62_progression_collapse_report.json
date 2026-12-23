@@ -1,0 +1,498 @@
+{
+  "meta": {
+    "device": "mps",
+    "smoke": false,
+    "seed": 42,
+    "n_train_turns": 1600,
+    "n_val_turns": 240,
+    "elapsed_total_s": 2839.69
+  },
+  "exp1_best_rvq": "subspace_p256_rvq32x2",
+  "exp1": {
+    "oracle_clean_p1": {
+      "evr_sub": 1.0,
+      "raw_cos": 0.9994,
+      "wht_cos": 0.9994,
+      "CharAcc": 0.6552,
+      "BigramF1": 0.7617,
+      "RT_cos": 0.9629,
+      "NonStut": 0.9963,
+      "UTF8_pct": 100.0,
+      "BigramF1_ret_pct": 100.0,
+      "RT_cos_ret_pct": 100.0,
+      "elapsed_s": 37.61
+    },
+    "naive_full1024_rvq8": {
+      "evr_sub": 1.0,
+      "raw_cos": 0.7817,
+      "wht_cos": 0.6937,
+      "CharAcc": 0.1786,
+      "BigramF1": 0.2905,
+      "RT_cos": 0.7732,
+      "NonStut": 1.0,
+      "UTF8_pct": 100.0,
+      "BigramF1_ret_pct": 38.14,
+      "RT_cos_ret_pct": 80.3,
+      "elapsed_s": 37.01
+    },
+    "subspace_p256_rvq16x2": {
+      "evr_sub": 0.9278,
+      "raw_cos": 0.8939,
+      "wht_cos": 0.8504,
+      "CharAcc": 0.2733,
+      "BigramF1": 0.4766,
+      "RT_cos": 0.882,
+      "NonStut": 1.0,
+      "UTF8_pct": 100.0,
+      "BigramF1_ret_pct": 62.57,
+      "RT_cos_ret_pct": 91.6,
+      "elapsed_s": 30.81
+    },
+    "subspace_p256_rvq16x3": {
+      "evr_sub": 0.9278,
+      "raw_cos": 0.9323,
+      "wht_cos": 0.9042,
+      "CharAcc": 0.3275,
+      "BigramF1": 0.5696,
+      "RT_cos": 0.9084,
+      "NonStut": 0.997,
+      "UTF8_pct": 100.0,
+      "BigramF1_ret_pct": 74.77,
+      "RT_cos_ret_pct": 94.34,
+      "elapsed_s": 31.62
+    },
+    "subspace_p256_rvq32x2": {
+      "evr_sub": 0.9278,
+      "raw_cos": 0.9522,
+      "wht_cos": 0.9323,
+      "CharAcc": 0.3484,
+      "BigramF1": 0.6132,
+      "RT_cos": 0.9238,
+      "NonStut": 0.9978,
+      "UTF8_pct": 100.0,
+      "BigramF1_ret_pct": 80.5,
+      "RT_cos_ret_pct": 95.94,
+      "elapsed_s": 46.31
+    }
+  },
+  "exp2": {
+    "v6_static_baseline": {
+      "CopyPrevTrap_pct": 51.89,
+      "Period2OscTrap_pct": 29.61,
+      "CrossSentRepeatTrap_pct": 48.41,
+      "CrossSentMacroCos": 0.7259,
+      "SameDocProgAUC": 0.4819,
+      "ConfoundedIntraDocR1": 0.2548,
+      "micro_raw_cos": 0.4205,
+      "micro_wht_cos": 0.2343,
+      "beat_stop_F1": 0.6468,
+      "turn_stop_F1": 0.9917
+    },
+    "v62_intra_sent_gs": {
+      "CopyPrevTrap_pct": 0.0,
+      "Period2OscTrap_pct": 0.0,
+      "CrossSentRepeatTrap_pct": 0.0,
+      "CrossSentMacroCos": 0.71,
+      "SameDocProgAUC": 0.5583,
+      "ConfoundedIntraDocR1": 0.2915,
+      "micro_raw_cos": 0.3749,
+      "micro_wht_cos": 0.1192,
+      "beat_stop_F1": 0.6822,
+      "turn_stop_F1": 0.9917
+    },
+    "v62_turn_wide_gs": {
+      "CopyPrevTrap_pct": 0.0,
+      "Period2OscTrap_pct": 0.0,
+      "CrossSentRepeatTrap_pct": 0.0,
+      "CrossSentMacroCos": 0.3627,
+      "SameDocProgAUC": 0.5316,
+      "ConfoundedIntraDocR1": 0.2575,
+      "micro_raw_cos": 0.3612,
+      "micro_wht_cos": 0.0942,
+      "beat_stop_F1": 0.6534,
+      "turn_stop_F1": 0.9917
+    }
+  },
+  "exp3": {
+    "cl_static_cont_flow": {
+      "metrics": {
+        "Manifold_NN_WhtCos": 0.5509,
+        "CL_SemR1": 0.3333,
+        "EntityRecall": 0.0,
+        "DistinctBigram_pct": 76.71,
+        "Period2BeatEcho_pct": 1.25,
+        "CrossSentTextOverlap_pct": 9.1,
+        "Runaway_pct": 0.0,
+        "NonStut": 0.9987,
+        "UTF8_pct": 100.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "基本用可能的过析是数量可以组文串中：具体值。 杂的根据，及。基础。",
+            "以下是一些应用的步况：7. 基于更识 想法："
+          ],
+          "decoded_text": "基本用可能的过析是数量可以组文串中：具体值。 杂的根据，及。基础。 | 以下是一些应用的步况：7. 基于更识 想法："
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "科能您在未来利用机园推动户来发现该行业的能力来营业的",
+            "根据和消费的环境，环境的重的影势。 a加强，环p。"
+          ],
+          "decoded_text": "科能您在未来利用机园推动户来发现该行业的能力来营业的 | 根据和消费的环境，环境的重的影势。 a加强，环p。"
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "最用的电车进人们在该列现机的飞售。次的火品基础。",
+            "当前这一期是计的范景在，基础的火色选择，来路。"
+          ],
+          "decoded_text": "最用的电车进人们在该列现机的飞售。次的火品基础。 | 当前这一期是计的范景在，基础的火色选择，来路。"
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "可以提供应用分析。具体数据化的应用方法。明确分析。跟据方面。",
+            "以下是一些建议的方法：1. 软测：数据，需求。"
+          ],
+          "decoded_text": "可以提供应用分析。具体数据化的应用方法。明确分析。跟据方面。 | 以下是一些建议的方法：1. 软测：数据，需求。"
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 2,
+          "decoded_sentences": [
+            ">",
+            "!E0}!"
+          ],
+          "decoded_text": "> | !E0}!"
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 2,
+          "decoded_sentences": [
+            "E!",
+            "phITanct 0;"
+          ],
+          "decoded_text": "E! | phITanct 0;"
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 2,
+          "decoded_sentences": [
+            "O<!",
+            "CHDT_ty: 0;"
+          ],
+          "decoded_text": "O<! | CHDT_ty: 0;"
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "哪体产品数据对置要配列的价值。值的产品根据。",
+            "当前按述包入条型的数据：数据基定，加件范围。"
+          ],
+          "decoded_text": "哪体产品数据对置要配列的价值。值的产品根据。 | 当前按述包入条型的数据：数据基定，加件范围。"
+        }
+      ]
+    },
+    "cl_turn_gs_cont_flow": {
+      "metrics": {
+        "Manifold_NN_WhtCos": 0.3903,
+        "CL_SemR1": 0.2083,
+        "EntityRecall": 0.0,
+        "DistinctBigram_pct": 88.06,
+        "Period2BeatEcho_pct": 1.16,
+        "CrossSentTextOverlap_pct": 0.27,
+        "Runaway_pct": 4.17,
+        "NonStut": 0.9979,
+        "UTF8_pct": 100.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "程机是可的是使用模像在一用需要组成的硬件和共可和组成特等。e",
+            "e"
+          ],
+          "decoded_text": "程机是可的是使用模像在一用需要组成的硬件和共可和组成特等。e | e"
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "科技传布在2年全球存有了企业和为广泛的机场存在，能",
+            "面年，尽e"
+          ],
+          "decoded_text": "科技传布在2年全球存有了企业和为广泛的机场存在，能 | 面年，尽e"
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "我以年被潜在大麻至鲁士、贵。",
+            "我，e"
+          ],
+          "decoded_text": "我以年被潜在大麻至鲁士、贵。 | 我，e"
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 7,
+          "decoded_sentences": [
+            "您可以使用型机器配于 可设标分业数量，具。",
+            "以下是一些可能常用的方现行1. 分析建议： es"
+          ],
+          "decoded_text": "您可以使用型机器配于 可设标分业数量，具。 | 以下是一些可能常用的方现行1. 分析建议： es"
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 3,
+          "decoded_sentences": [
+            "1', @<op !",
+            "Domphe HTC Lmth>"
+          ],
+          "decoded_text": "1', @<op ! | Domphe HTC Lmth>"
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 2,
+          "decoded_sentences": [
+            "h'ip {",
+            "Thtm DELp>10"
+          ],
+          "decoded_text": "h'ip { | Thtm DELp>10"
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 2,
+          "decoded_sentences": [
+            "ThOp !",
+            "ohtmCL_D"
+          ],
+          "decoded_text": "ThOp ! | ohtmCL_D"
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "使用线5位公型软件可以型交票数据供以配等。",
+            "应用在线基本是：0现中分制，为以+等，"
+          ],
+          "decoded_text": "使用线5位公型软件可以型交票数据供以配等。 | 应用在线基本是：0现中分制，为以+等，"
+        }
+      ]
+    },
+    "cl_turn_gs_wiring_a_bridge": {
+      "metrics": {
+        "Manifold_NN_WhtCos": 0.3607,
+        "CL_SemR1": 0.125,
+        "EntityRecall": 0.0,
+        "DistinctBigram_pct": 91.45,
+        "Period2BeatEcho_pct": 0.0,
+        "CrossSentTextOverlap_pct": 0.72,
+        "Runaway_pct": 0.0,
+        "NonStut": 0.9975,
+        "UTF8_pct": 100.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "见下列少学家技术质量的说用餐能目序利出情件，可以深呼吸高在学习风g。el 数据进行计划，",
+            "具加一种基件的视历性质：| 0s发积"
+          ],
+          "decoded_text": "见下列少学家技术质量的说用餐能目序利出情件，可以深呼吸高在学习风g。el 数据进行计划， | 具加一种基件的视历性质：| 0s发积"
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "数您可以运动的质量；以下的自新生验和80 健康变成为其里。",
+            "吸争在的高的保会等领域，便略整个市场、研略或中体国家公导的所在理论和产争"
+          ],
+          "decoded_text": "数您可以运动的质量；以下的自新生验和80 健康变成为其里。 | 吸争在的高的保会等领域，便略整个市场、研略或中体国家公导的所在理论和产争"
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "科学家担定AI1 它来通到类itho =《小富西出生期，",
+            "月乐线上传，我面发生时中医饭\n表2年决定具备的重虑商务"
+          ],
+          "decoded_text": "科学家担定AI1 它来通到类itho =《小富西出生期， | 月乐线上传，我面发生时中医饭\n表2年决定具备的重虑商务"
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "可以使用优化工机的标片拼用程可注化为自动设置，什么机是将计算您的领域来常。数以探索不需的季落。",
+            "以下是一些性能的介小：1,并学布存学人识"
+          ],
+          "decoded_text": "可以使用优化工机的标片拼用程可注化为自动设置，什么机是将计算您的领域来常。数以探索不需的季落。 | 以下是一些性能的介小：1,并学布存学人识"
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "!<!",
+            "∀ 是计算机 0Te !D Coystle htmlth>"
+          ],
+          "decoded_text": "!<! | ∀ 是计算机 0Te !D Coystle htmlth>"
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 3,
+          "decoded_sentences": [
+            "!<!",
+            "我是能在着失Ye。维，与日人耶！"
+          ],
+          "decoded_text": "!<! | 我是能在着失Ye。维，与日人耶！"
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "!<!",
+            "𺀙'学]：Ones [ OX面文：#Ho dinplc:"
+          ],
+          "decoded_text": "!<! | 𺀙'学]：Ones [ OX面文：#Ho dinplc:"
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 7,
+          "decoded_sentences": [
+            "函数可能联系计算中个人（4. 回到有要的密码。io倾视数学知念（<m:",
+            "`里是们的序数符，当认 下 严士，菜本r均1 同 以下是一个参解片："
+          ],
+          "decoded_text": "函数可能联系计算中个人（4. 回到有要的密码。io倾视数学知念（<m: | `里是们的序数符，当认 下 严士，菜本r均1 同 以下是一个参解片："
+        }
+      ]
+    },
+    "cl_turn_gs_wiring_b_direct_rvq": {
+      "metrics": {
+        "Manifold_NN_WhtCos": 0.3438,
+        "CL_SemR1": 0.125,
+        "EntityRecall": 0.0,
+        "DistinctBigram_pct": 79.04,
+        "Period2BeatEcho_pct": 16.36,
+        "CrossSentTextOverlap_pct": 5.98,
+        "Runaway_pct": 12.5,
+        "NonStut": 0.9934,
+        "UTF8_pct": 100.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 6,
+          "decoded_sentences": [
+            "语，语，t水` 语，",
+            "是，是，"
+          ],
+          "decoded_text": "语，语，t水` 语， | 是，是，"
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 8,
+          "decoded_sentences": [
+            "当国里的会议：是学服务流行可供大数据流境显乐和是的山纪，",
+            "且学学可用现体等对机子进行方虑 明午正在古子豆排。是，"
+          ],
+          "decoded_text": "当国里的会议：是学服务流行可供大数据流境显乐和是的山纪， | 且学学可用现体等对机子进行方虑 明午正在古子豆排。是，"
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "是，是学学，",
+            "是学是，"
+          ],
+          "decoded_text": "是，是学学， | 是学是，"
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 8,
+          "decoded_sentences": [
+            "《红歌公园是一道全语战车多工构、一下：简，是学",
+            "是学是学是学学，"
+          ],
+          "decoded_text": "《红歌公园是一道全语战车多工构、一下：简，是学 | 是学是学是学学，"
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "简学: 东日科河",
+            "是 下g性思议：合确解决任务的目施。是，"
+          ],
+          "decoded_text": "简学: 东日科河 | 是 下g性思议：合确解决任务的目施。是，"
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 5,
+          "decoded_sentences": [
+            "是学",
+            "作品灵：发计歌 。学，时，时学"
+          ],
+          "decoded_text": "是学 | 作品灵：发计歌 。学，时，时学"
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 4,
+          "decoded_sentences": [
+            "是，",
+            "时，语，是学"
+          ],
+          "decoded_text": "是， | 时，语，是学"
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 8,
+          "decoded_sentences": [
+            "且先生的机的时题：是，是，",
+            "直到20年度伦全晰障\n是，是，是学"
+          ],
+          "decoded_text": "且先生的机的时题：是，是， | 直到20年度伦全晰障\n是，是，是学"
+        }
+      ]
+    }
+  }
+}

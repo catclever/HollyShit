@@ -1,0 +1,1423 @@
+{
+  "meta": {
+    "device": "mps",
+    "smoke": false,
+    "seed": 42,
+    "v6_ckpt": "/Users/kael/.gemini/antigravity/brain/65b02f14-c057-4f1a-b740-e0ebab41e207/scratch/p5_v6_step7000/resume_phase5_v6_reasoning.pt",
+    "backbone_mode": "gated_deltanet_ptrgen",
+    "d_model": 512,
+    "uses_latent_pointer": true,
+    "whitener_g_mean_max_diff": 0.0,
+    "whitener_g_std_max_diff": 0.0,
+    "n_train_turns": 1600,
+    "n_val_turns": 240,
+    "n_val_native_multi_sent": 97,
+    "n_val_beats": 814,
+    "a05_decode_n": 128,
+    "swap_n": 64,
+    "flow_steps": 8,
+    "num_candidates": 4,
+    "elapsed_total_s": 254.97
+  },
+  "a05_1": {
+    "evr_curve": {
+      "16": 0.270104,
+      "32": 0.397938,
+      "64": 0.561474,
+      "96": 0.673075,
+      "128": 0.756996,
+      "192": 0.868849,
+      "256": 0.927781,
+      "512": 0.986125,
+      "1024": 1.0
+    },
+    "native_gt_cross_sent_macro_cos": {
+      "n_native_turns": 97,
+      "n_pairs": 101,
+      "raw_cos": {
+        "mean": 0.501,
+        "median": 0.4887,
+        "p10": 0.3333,
+        "p25": 0.3947,
+        "p75": 0.587,
+        "p90": 0.6855
+      },
+      "wht_cos": {
+        "mean": 0.3223,
+        "median": 0.2886,
+        "p10": 0.107,
+        "p25": 0.1931,
+        "p75": 0.4451,
+        "p90": 0.567
+      }
+    },
+    "macro_pred_stats": {
+      "mean": 0.4882,
+      "median": 0.513,
+      "p10": 0.1918,
+      "p25": 0.3427,
+      "p75": 0.6459,
+      "p90": 0.7382
+    },
+    "ptr_pi_stats": {
+      "micro_tf": {
+        "mean": 0.1172,
+        "median": 0.048,
+        "p10": 0.0337,
+        "p25": 0.0377,
+        "p75": 0.099,
+        "p90": 0.2685,
+        "frac_ge_05": 0.059,
+        "frac_ge_08": 0.0258
+      },
+      "micro_pred_macro": {
+        "mean": 0.1588,
+        "median": 0.0549,
+        "p10": 0.0335,
+        "p25": 0.0384,
+        "p75": 0.1516,
+        "p90": 0.552,
+        "frac_ge_05": 0.1081,
+        "frac_ge_08": 0.0405
+      },
+      "macro": {
+        "mean": 0.0824,
+        "median": 0.0337,
+        "p10": 0.0198,
+        "p25": 0.0201,
+        "p75": 0.0519,
+        "p90": 0.1709,
+        "frac_ge_05": 0.0469,
+        "frac_ge_08": 0.0176
+      }
+    },
+    "geometry_all": {
+      "v6_tf_mu": {
+        "n_beats": 814,
+        "full_wht_cos": {
+          "mean": 0.5543,
+          "median": 0.5615,
+          "p10": 0.3754,
+          "p25": 0.4616,
+          "p75": 0.6481,
+          "p90": 0.7413
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.6795,
+              "median": 0.7037,
+              "p10": 0.4431,
+              "p25": 0.5883,
+              "p75": 0.8105,
+              "p90": 0.8839
+            },
+            "NormRatio_mean": 1.1537,
+            "NormRatio_median": 1.1318,
+            "PromptMeanCos_Pred": 0.3152,
+            "PromptMeanCos_GT": 0.3787,
+            "PromptMeanCos_Delta": -0.0635,
+            "NN_Cos": 0.7144
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.6546,
+              "median": 0.6659,
+              "p10": 0.4333,
+              "p25": 0.5548,
+              "p75": 0.7725,
+              "p90": 0.8635
+            },
+            "NormRatio_mean": 1.0993,
+            "NormRatio_median": 1.0902,
+            "PromptMeanCos_Pred": 0.2909,
+            "PromptMeanCos_GT": 0.3455,
+            "PromptMeanCos_Delta": -0.0546,
+            "NN_Cos": 0.6301
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.6173,
+              "median": 0.6269,
+              "p10": 0.3987,
+              "p25": 0.5111,
+              "p75": 0.7336,
+              "p90": 0.8286
+            },
+            "NormRatio_mean": 1.0355,
+            "NormRatio_median": 1.0313,
+            "PromptMeanCos_Pred": 0.2627,
+            "PromptMeanCos_GT": 0.3124,
+            "PromptMeanCos_Delta": -0.0497,
+            "NN_Cos": 0.5566
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.5699,
+              "median": 0.5791,
+              "p10": 0.3706,
+              "p25": 0.4665,
+              "p75": 0.6752,
+              "p90": 0.7745
+            },
+            "NormRatio_mean": 0.9907,
+            "NormRatio_median": 0.988,
+            "PromptMeanCos_Pred": 0.2357,
+            "PromptMeanCos_GT": 0.2898,
+            "PromptMeanCos_Delta": -0.0541,
+            "NN_Cos": 0.5052
+          }
+        }
+      },
+      "v6_tf_flow": {
+        "n_beats": 814,
+        "full_wht_cos": {
+          "mean": 0.6451,
+          "median": 0.6621,
+          "p10": 0.4251,
+          "p25": 0.5522,
+          "p75": 0.7685,
+          "p90": 0.8464
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.7503,
+              "median": 0.7915,
+              "p10": 0.5079,
+              "p25": 0.665,
+              "p75": 0.8855,
+              "p90": 0.9374
+            },
+            "NormRatio_mean": 1.1854,
+            "NormRatio_median": 1.1706,
+            "PromptMeanCos_Pred": 0.4323,
+            "PromptMeanCos_GT": 0.3787,
+            "PromptMeanCos_Delta": 0.0536,
+            "NN_Cos": 0.7872
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.7259,
+              "median": 0.7535,
+              "p10": 0.5042,
+              "p25": 0.6282,
+              "p75": 0.8614,
+              "p90": 0.9246
+            },
+            "NormRatio_mean": 1.1316,
+            "NormRatio_median": 1.1242,
+            "PromptMeanCos_Pred": 0.4083,
+            "PromptMeanCos_GT": 0.3455,
+            "PromptMeanCos_Delta": 0.0628,
+            "NN_Cos": 0.7183
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.6946,
+              "median": 0.7154,
+              "p10": 0.4553,
+              "p25": 0.5881,
+              "p75": 0.8277,
+              "p90": 0.9044
+            },
+            "NormRatio_mean": 1.0723,
+            "NormRatio_median": 1.0682,
+            "PromptMeanCos_Pred": 0.3791,
+            "PromptMeanCos_GT": 0.3124,
+            "PromptMeanCos_Delta": 0.0668,
+            "NN_Cos": 0.6569
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.6545,
+              "median": 0.6741,
+              "p10": 0.4204,
+              "p25": 0.5497,
+              "p75": 0.7869,
+              "p90": 0.867
+            },
+            "NormRatio_mean": 1.0121,
+            "NormRatio_median": 1.0101,
+            "PromptMeanCos_Pred": 0.3529,
+            "PromptMeanCos_GT": 0.2898,
+            "PromptMeanCos_Delta": 0.0631,
+            "NN_Cos": 0.6136
+          }
+        }
+      },
+      "v6_tf_fused": {
+        "n_beats": 814,
+        "full_wht_cos": {
+          "mean": 0.65,
+          "median": 0.6665,
+          "p10": 0.4152,
+          "p25": 0.5532,
+          "p75": 0.7792,
+          "p90": 0.8603
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.7524,
+              "median": 0.7961,
+              "p10": 0.5069,
+              "p25": 0.6658,
+              "p75": 0.8899,
+              "p90": 0.9409
+            },
+            "NormRatio_mean": 1.1754,
+            "NormRatio_median": 1.1632,
+            "PromptMeanCos_Pred": 0.4555,
+            "PromptMeanCos_GT": 0.3787,
+            "PromptMeanCos_Delta": 0.0768,
+            "NN_Cos": 0.7876
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.7281,
+              "median": 0.7554,
+              "p10": 0.4901,
+              "p25": 0.63,
+              "p75": 0.8682,
+              "p90": 0.9294
+            },
+            "NormRatio_mean": 1.1241,
+            "NormRatio_median": 1.1174,
+            "PromptMeanCos_Pred": 0.4334,
+            "PromptMeanCos_GT": 0.3455,
+            "PromptMeanCos_Delta": 0.0879,
+            "NN_Cos": 0.7186
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.6969,
+              "median": 0.7199,
+              "p10": 0.4412,
+              "p25": 0.5934,
+              "p75": 0.8351,
+              "p90": 0.9085
+            },
+            "NormRatio_mean": 1.068,
+            "NormRatio_median": 1.0636,
+            "PromptMeanCos_Pred": 0.4064,
+            "PromptMeanCos_GT": 0.3124,
+            "PromptMeanCos_Delta": 0.0941,
+            "NN_Cos": 0.6578
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.6588,
+              "median": 0.675,
+              "p10": 0.407,
+              "p25": 0.5512,
+              "p75": 0.7977,
+              "p90": 0.8763
+            },
+            "NormRatio_mean": 1.0114,
+            "NormRatio_median": 1.0089,
+            "PromptMeanCos_Pred": 0.3831,
+            "PromptMeanCos_GT": 0.2898,
+            "PromptMeanCos_Delta": 0.0933,
+            "NN_Cos": 0.6155
+          }
+        }
+      },
+      "v6_pred_macro_fused": {
+        "n_beats": 814,
+        "full_wht_cos": {
+          "mean": 0.3742,
+          "median": 0.3642,
+          "p10": 0.0845,
+          "p25": 0.2066,
+          "p75": 0.5276,
+          "p90": 0.6674
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.4648,
+              "median": 0.4943,
+              "p10": 0.0647,
+              "p25": 0.2518,
+              "p75": 0.693,
+              "p90": 0.8247
+            },
+            "NormRatio_mean": 1.289,
+            "NormRatio_median": 1.2753,
+            "PromptMeanCos_Pred": 0.5588,
+            "PromptMeanCos_GT": 0.3787,
+            "PromptMeanCos_Delta": 0.1801,
+            "NN_Cos": 0.8196
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.4239,
+              "median": 0.4327,
+              "p10": 0.0603,
+              "p25": 0.2256,
+              "p75": 0.6244,
+              "p90": 0.7753
+            },
+            "NormRatio_mean": 1.1802,
+            "NormRatio_median": 1.1676,
+            "PromptMeanCos_Pred": 0.5322,
+            "PromptMeanCos_GT": 0.3455,
+            "PromptMeanCos_Delta": 0.1867,
+            "NN_Cos": 0.7568
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.383,
+              "median": 0.3776,
+              "p10": 0.0521,
+              "p25": 0.1873,
+              "p75": 0.5658,
+              "p90": 0.725
+            },
+            "NormRatio_mean": 1.0787,
+            "NormRatio_median": 1.0695,
+            "PromptMeanCos_Pred": 0.4948,
+            "PromptMeanCos_GT": 0.3124,
+            "PromptMeanCos_Delta": 0.1824,
+            "NN_Cos": 0.7016
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.3549,
+              "median": 0.3402,
+              "p10": 0.0519,
+              "p25": 0.1667,
+              "p75": 0.5298,
+              "p90": 0.6845
+            },
+            "NormRatio_mean": 1.0103,
+            "NormRatio_median": 1.0048,
+            "PromptMeanCos_Pred": 0.4627,
+            "PromptMeanCos_GT": 0.2898,
+            "PromptMeanCos_Delta": 0.1729,
+            "NN_Cos": 0.6623
+          }
+        }
+      }
+    },
+    "geometry_native_multi_sent": {
+      "v6_tf_mu": {
+        "n_beats": 440,
+        "full_wht_cos": {
+          "mean": 0.5473,
+          "median": 0.5516,
+          "p10": 0.3756,
+          "p25": 0.4523,
+          "p75": 0.6446,
+          "p90": 0.7366
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.6651,
+              "median": 0.6858,
+              "p10": 0.4229,
+              "p25": 0.5723,
+              "p75": 0.8004,
+              "p90": 0.8769
+            },
+            "NormRatio_mean": 1.1745,
+            "NormRatio_median": 1.1573,
+            "PromptMeanCos_Pred": 0.2766,
+            "PromptMeanCos_GT": 0.36,
+            "PromptMeanCos_Delta": -0.0834,
+            "NN_Cos": 0.7069
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.6399,
+              "median": 0.6464,
+              "p10": 0.4197,
+              "p25": 0.531,
+              "p75": 0.7684,
+              "p90": 0.8639
+            },
+            "NormRatio_mean": 1.1093,
+            "NormRatio_median": 1.0998,
+            "PromptMeanCos_Pred": 0.2476,
+            "PromptMeanCos_GT": 0.3222,
+            "PromptMeanCos_Delta": -0.0746,
+            "NN_Cos": 0.6178
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.6041,
+              "median": 0.6113,
+              "p10": 0.3902,
+              "p25": 0.4882,
+              "p75": 0.7224,
+              "p90": 0.8293
+            },
+            "NormRatio_mean": 1.0366,
+            "NormRatio_median": 1.0296,
+            "PromptMeanCos_Pred": 0.2267,
+            "PromptMeanCos_GT": 0.2916,
+            "PromptMeanCos_Delta": -0.0649,
+            "NN_Cos": 0.543
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.5545,
+              "median": 0.5586,
+              "p10": 0.3591,
+              "p25": 0.4412,
+              "p75": 0.6638,
+              "p90": 0.7699
+            },
+            "NormRatio_mean": 0.986,
+            "NormRatio_median": 0.9847,
+            "PromptMeanCos_Pred": 0.2004,
+            "PromptMeanCos_GT": 0.2702,
+            "PromptMeanCos_Delta": -0.0698,
+            "NN_Cos": 0.4892
+          }
+        }
+      },
+      "v6_tf_flow": {
+        "n_beats": 440,
+        "full_wht_cos": {
+          "mean": 0.6419,
+          "median": 0.6532,
+          "p10": 0.4306,
+          "p25": 0.5492,
+          "p75": 0.7554,
+          "p90": 0.841
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.7456,
+              "median": 0.7804,
+              "p10": 0.5139,
+              "p25": 0.6631,
+              "p75": 0.8779,
+              "p90": 0.9405
+            },
+            "NormRatio_mean": 1.195,
+            "NormRatio_median": 1.1784,
+            "PromptMeanCos_Pred": 0.4259,
+            "PromptMeanCos_GT": 0.36,
+            "PromptMeanCos_Delta": 0.0659,
+            "NN_Cos": 0.7758
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.7189,
+              "median": 0.7363,
+              "p10": 0.4995,
+              "p25": 0.6184,
+              "p75": 0.8579,
+              "p90": 0.9292
+            },
+            "NormRatio_mean": 1.1357,
+            "NormRatio_median": 1.129,
+            "PromptMeanCos_Pred": 0.3952,
+            "PromptMeanCos_GT": 0.3222,
+            "PromptMeanCos_Delta": 0.073,
+            "NN_Cos": 0.7006
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.6877,
+              "median": 0.7004,
+              "p10": 0.4382,
+              "p25": 0.5838,
+              "p75": 0.8225,
+              "p90": 0.9074
+            },
+            "NormRatio_mean": 1.075,
+            "NormRatio_median": 1.0688,
+            "PromptMeanCos_Pred": 0.3678,
+            "PromptMeanCos_GT": 0.2916,
+            "PromptMeanCos_Delta": 0.0762,
+            "NN_Cos": 0.635
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.6442,
+              "median": 0.656,
+              "p10": 0.4082,
+              "p25": 0.5436,
+              "p75": 0.7754,
+              "p90": 0.8667
+            },
+            "NormRatio_mean": 1.0098,
+            "NormRatio_median": 1.0061,
+            "PromptMeanCos_Pred": 0.3415,
+            "PromptMeanCos_GT": 0.2702,
+            "PromptMeanCos_Delta": 0.0713,
+            "NN_Cos": 0.59
+          }
+        }
+      },
+      "v6_tf_fused": {
+        "n_beats": 440,
+        "full_wht_cos": {
+          "mean": 0.6457,
+          "median": 0.6537,
+          "p10": 0.4249,
+          "p25": 0.5484,
+          "p75": 0.766,
+          "p90": 0.8574
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.7452,
+              "median": 0.7794,
+              "p10": 0.5181,
+              "p25": 0.6596,
+              "p75": 0.8845,
+              "p90": 0.9421
+            },
+            "NormRatio_mean": 1.1868,
+            "NormRatio_median": 1.1727,
+            "PromptMeanCos_Pred": 0.4476,
+            "PromptMeanCos_GT": 0.36,
+            "PromptMeanCos_Delta": 0.0876,
+            "NN_Cos": 0.7767
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.7192,
+              "median": 0.7382,
+              "p10": 0.4767,
+              "p25": 0.6185,
+              "p75": 0.8583,
+              "p90": 0.9312
+            },
+            "NormRatio_mean": 1.1292,
+            "NormRatio_median": 1.1248,
+            "PromptMeanCos_Pred": 0.4194,
+            "PromptMeanCos_GT": 0.3222,
+            "PromptMeanCos_Delta": 0.0972,
+            "NN_Cos": 0.7017
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.688,
+              "median": 0.6971,
+              "p10": 0.423,
+              "p25": 0.5833,
+              "p75": 0.8308,
+              "p90": 0.9094
+            },
+            "NormRatio_mean": 1.0717,
+            "NormRatio_median": 1.0651,
+            "PromptMeanCos_Pred": 0.3944,
+            "PromptMeanCos_GT": 0.2916,
+            "PromptMeanCos_Delta": 0.1028,
+            "NN_Cos": 0.6369
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.647,
+              "median": 0.6593,
+              "p10": 0.3936,
+              "p25": 0.539,
+              "p75": 0.7838,
+              "p90": 0.8693
+            },
+            "NormRatio_mean": 1.01,
+            "NormRatio_median": 1.0059,
+            "PromptMeanCos_Pred": 0.3713,
+            "PromptMeanCos_GT": 0.2702,
+            "PromptMeanCos_Delta": 0.1011,
+            "NN_Cos": 0.5931
+          }
+        }
+      },
+      "v6_pred_macro_fused": {
+        "n_beats": 440,
+        "full_wht_cos": {
+          "mean": 0.3519,
+          "median": 0.3396,
+          "p10": 0.0888,
+          "p25": 0.2041,
+          "p75": 0.4824,
+          "p90": 0.6076
+        },
+        "by_k": {
+          "32": {
+            "k": 32,
+            "Cos": {
+              "mean": 0.4187,
+              "median": 0.4421,
+              "p10": 0.0313,
+              "p25": 0.2164,
+              "p75": 0.6434,
+              "p90": 0.7454
+            },
+            "NormRatio_mean": 1.3076,
+            "NormRatio_median": 1.3028,
+            "PromptMeanCos_Pred": 0.5708,
+            "PromptMeanCos_GT": 0.36,
+            "PromptMeanCos_Delta": 0.2108,
+            "NN_Cos": 0.8012
+          },
+          "64": {
+            "k": 64,
+            "Cos": {
+              "mean": 0.3781,
+              "median": 0.385,
+              "p10": 0.0253,
+              "p25": 0.185,
+              "p75": 0.5691,
+              "p90": 0.7067
+            },
+            "NormRatio_mean": 1.1861,
+            "NormRatio_median": 1.1757,
+            "PromptMeanCos_Pred": 0.5393,
+            "PromptMeanCos_GT": 0.3222,
+            "PromptMeanCos_Delta": 0.2171,
+            "NN_Cos": 0.7284
+          },
+          "128": {
+            "k": 128,
+            "Cos": {
+              "mean": 0.3398,
+              "median": 0.3316,
+              "p10": 0.0148,
+              "p25": 0.1608,
+              "p75": 0.5003,
+              "p90": 0.6414
+            },
+            "NormRatio_mean": 1.0797,
+            "NormRatio_median": 1.0672,
+            "PromptMeanCos_Pred": 0.4988,
+            "PromptMeanCos_GT": 0.2916,
+            "PromptMeanCos_Delta": 0.2073,
+            "NN_Cos": 0.6655
+          },
+          "256": {
+            "k": 256,
+            "Cos": {
+              "mean": 0.3126,
+              "median": 0.2966,
+              "p10": 0.0201,
+              "p25": 0.1441,
+              "p75": 0.4648,
+              "p90": 0.6014
+            },
+            "NormRatio_mean": 1.008,
+            "NormRatio_median": 1.002,
+            "PromptMeanCos_Pred": 0.463,
+            "PromptMeanCos_GT": 0.2702,
+            "PromptMeanCos_Delta": 0.1928,
+            "NN_Cos": 0.6224
+          }
+        }
+      }
+    }
+  },
+  "a05_2": {
+    "decode_n": 128,
+    "swap_n": 64,
+    "conditions": {
+      "gt_k128": {
+        "raw_cos_vs_gt": 0.9069,
+        "wht_cos_vs_gt": 0.8731,
+        "RT_cos": 0.8713,
+        "Cond_RT_cos": 0.843,
+        "Val_Sem_R1": 0.9844,
+        "BigramF1": 0.4185,
+        "CharAcc": 0.2309,
+        "NonStut": 0.998,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.873,
+        "Swap_Orig_RT_cos": 0.3296,
+        "Swap_Delta": 0.5435,
+        "Swap_WinRate_pct": 100.0,
+        "CondSwap_Delta": 0.5049,
+        "CondSwap_WinRate_pct": 100.0,
+        "elapsed_s": 28.55
+      },
+      "v6_tf_fused_full1024": {
+        "raw_cos_vs_gt": 0.7555,
+        "wht_cos_vs_gt": 0.6677,
+        "RT_cos": 0.675,
+        "Cond_RT_cos": 0.7853,
+        "Val_Sem_R1": 0.5469,
+        "BigramF1": 0.1972,
+        "CharAcc": 0.1271,
+        "NonStut": 0.9977,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.6593,
+        "Swap_Orig_RT_cos": 0.3303,
+        "Swap_Delta": 0.329,
+        "Swap_WinRate_pct": 96.88,
+        "CondSwap_Delta": 0.437,
+        "CondSwap_WinRate_pct": 100.0,
+        "elapsed_s": 26.44
+      },
+      "v6_tf_fused_k128": {
+        "raw_cos_vs_gt": 0.7389,
+        "wht_cos_vs_gt": 0.6439,
+        "RT_cos": 0.6762,
+        "Cond_RT_cos": 0.7833,
+        "Val_Sem_R1": 0.5625,
+        "BigramF1": 0.191,
+        "CharAcc": 0.1219,
+        "NonStut": 0.9991,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.6941,
+        "Swap_Orig_RT_cos": 0.3343,
+        "Swap_Delta": 0.3598,
+        "Swap_WinRate_pct": 96.88,
+        "CondSwap_Delta": 0.4328,
+        "CondSwap_WinRate_pct": 100.0,
+        "elapsed_s": 26.59
+      },
+      "v6_tf_fused_k64": {
+        "raw_cos_vs_gt": 0.6951,
+        "wht_cos_vs_gt": 0.5888,
+        "RT_cos": 0.6281,
+        "Cond_RT_cos": 0.7435,
+        "Val_Sem_R1": 0.4766,
+        "BigramF1": 0.1277,
+        "CharAcc": 0.0922,
+        "NonStut": 1.0,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.6375,
+        "Swap_Orig_RT_cos": 0.3333,
+        "Swap_Delta": 0.3042,
+        "Swap_WinRate_pct": 96.88,
+        "CondSwap_Delta": 0.4003,
+        "CondSwap_WinRate_pct": 100.0,
+        "elapsed_s": 27.67
+      },
+      "v6_pred_macro_fused_k128": {
+        "raw_cos_vs_gt": 0.5023,
+        "wht_cos_vs_gt": 0.3271,
+        "RT_cos": 0.4474,
+        "Cond_RT_cos": 0.7745,
+        "Val_Sem_R1": 0.125,
+        "BigramF1": 0.0489,
+        "CharAcc": 0.0326,
+        "NonStut": 0.9984,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.4655,
+        "Swap_Orig_RT_cos": 0.3101,
+        "Swap_Delta": 0.1554,
+        "Swap_WinRate_pct": 85.94,
+        "CondSwap_Delta": 0.4499,
+        "CondSwap_WinRate_pct": 100.0,
+        "elapsed_s": 29.13
+      },
+      "zero_mean_baseline": {
+        "raw_cos_vs_gt": 0.371,
+        "wht_cos_vs_gt": 0.2203,
+        "RT_cos": 0.3152,
+        "Cond_RT_cos": 0.4227,
+        "Val_Sem_R1": 0.0078,
+        "BigramF1": 0.0016,
+        "CharAcc": 0.0036,
+        "NonStut": 1.0,
+        "UTF8_pct": 100.0,
+        "Swap_Target_RT_cos": 0.3044,
+        "Swap_Orig_RT_cos": 0.326,
+        "Swap_Delta": -0.0216,
+        "Swap_WinRate_pct": 43.75,
+        "CondSwap_Delta": 0.0,
+        "CondSwap_WinRate_pct": 0.0,
+        "elapsed_s": 19.49
+      }
+    },
+    "samples": [
+      {
+        "idx": 0,
+        "gt": "要处理心理健康的问题，",
+        "preds": {
+          "gt_k128": "处理心理健康的问题，",
+          "v6_tf_fused_full1024": "找出心理的健康，",
+          "v6_tf_fused_k128": "要找好心理健康的问想，",
+          "v6_tf_fused_k64": "要解身心健康的方面，",
+          "v6_pred_macro_fused_k128": "保养好身心健康的心理有力",
+          "zero_mean_baseline": "要的"
+        }
+      },
+      {
+        "idx": 1,
+        "gt": "首先需要认识到问题的存在",
+        "preds": {
+          "gt_k128": "需要先认到一同问题 ",
+          "v6_tf_fused_full1024": "需要先对以下问题，",
+          "v6_tf_fused_k128": "首先需要理出一些问题，",
+          "v6_tf_fused_k64": "首先需要考定一些问题，",
+          "v6_pred_macro_fused_k128": "可以下考虑几种方面轻压力",
+          "zero_mean_baseline": "需的"
+        }
+      },
+      {
+        "idx": 2,
+        "gt": "，并且寻求专业帮助。",
+        "preds": {
+          "gt_k128": "帮助并寻求专业。",
+          "v6_tf_fused_full1024": "心和问状。",
+          "v6_tf_fused_k128": "意问题和心理。",
+          "v6_tf_fused_k64": "维问题和情感。",
+          "v6_pred_macro_fused_k128": "下减少和心理压力：",
+          "zero_mean_baseline": "要的"
+        }
+      },
+      {
+        "idx": 3,
+        "gt": "以下是一些可",
+        "preds": {
+          "gt_k128": "以下是一些可以些 ",
+          "v6_tf_fused_full1024": "以下是一些可建议：",
+          "v6_tf_fused_k128": "以下是一些可能建议：",
+          "v6_tf_fused_k64": "以下是一些可用建议：",
+          "v6_pred_macro_fused_k128": "以下是一些可能建议：",
+          "zero_mean_baseline": "目的"
+        }
+      },
+      {
+        "idx": 4,
+        "gt": "能有用的建议：",
+        "preds": {
+          "gt_k128": "能有用的建议：",
+          "v6_tf_fused_full1024": "能建议的建议：",
+          "v6_tf_fused_k128": "能有建议的建议：",
+          "v6_tf_fused_k64": "些以下建议的建议：",
+          "v6_pred_macro_fused_k128": "以下建议的建议：",
+          "zero_mean_baseline": "否的"
+        }
+      },
+      {
+        "idx": 5,
+        "gt": "* 环境方面：",
+        "preds": {
+          "gt_k128": " 面境环境：",
+          "v6_tf_fused_full1024": " 保护自然环境方面，",
+          "v6_tf_fused_k128": "应对环境保护环境，",
+          "v6_tf_fused_k64": "保护生态关于环境；",
+          "v6_pred_macro_fused_k128": "积持合作和发展服务规划的",
+          "zero_mean_baseline": "进的"
+        }
+      },
+      {
+        "idx": 6,
+        "gt": "侧重于保护自然世界。",
+        "preds": {
+          "gt_k128": "保护于自然是重方面。",
+          "v6_tf_fused_full1024": "保护环境受生态方面。",
+          "v6_tf_fused_k128": "保护环境对自然保护。",
+          "v6_tf_fused_k64": "保护环境可护的问题。",
+          "v6_pred_macro_fused_k128": "市场合作和促进行业的能力",
+          "zero_mean_baseline": "具的"
+        }
+      },
+      {
+        "idx": 7,
+        "gt": "具体主题如气候变化、",
+        "preds": {
+          "gt_k128": "具体变主题：气候，",
+          "v6_tf_fused_full1024": "节成气候生态等、",
+          "v6_tf_fused_k128": "共类气候环境、生态能因、",
+          "v6_tf_fused_k64": "气候环境下变化和生物、",
+          "v6_pred_macro_fused_k128": "具体描述以下基据分析进行",
+          "zero_mean_baseline": "进的。"
+        }
+      },
+      {
+        "idx": 8,
+        "gt": "温室气体排放、",
+        "preds": {
+          "gt_k128": "温室气体放温气排放、",
+          "v6_tf_fused_full1024": "温生物源、",
+          "v6_tf_fused_k128": "温水排、水、气候、",
+          "v6_tf_fused_k64": "云候污染、生水、",
+          "v6_pred_macro_fused_k128": "属体范和产务，",
+          "zero_mean_baseline": "进的"
+        }
+      },
+      {
+        "idx": 9,
+        "gt": "生物多样性丧失、",
+        "preds": {
+          "gt_k128": "生物多样性丧失、",
+          "v6_tf_fused_full1024": "水候污染等、",
+          "v6_tf_fused_k128": "水候污化、生态能源、",
+          "v6_tf_fused_k64": "水温产生化和问题、",
+          "v6_pred_macro_fused_k128": "具体分类和风险：\n",
+          "zero_mean_baseline": "携的。"
+        }
+      }
+    ]
+  },
+  "a05_3": {
+    "full1024": {
+      "proj_k": null,
+      "projected_beat_calls": 0,
+      "mean_NonStut": 0.9967,
+      "mean_beats_used": 4.88,
+      "mean_rt_cos": 0.8494,
+      "mean_ptr_pi": 0.2318,
+      "UTF8_pct": 100.0,
+      "items": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "哈函数中是H的概度为相",
+            "现杂度的数，",
+            "进而分表的常数。",
+            "相为。"
+          ],
+          "decoded_text": "哈函数中是H的概度为相现杂度的数，进而分表的常数。相为。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7438,
+          "mean_ptr_pi": 0.0503
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "科技组织将在未来发展可期",
+            "发展新的环境，",
+            "持续发展和环境保护",
+            "的实步。"
+          ],
+          "decoded_text": "科技组织将在未来发展可期发展新的环境，持续发展和环境保护的实步。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7673,
+          "mean_ptr_pi": 0.2434
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 3,
+          "decoded_beats": [
+            "此辆汽车展现了最新的号型",
+            "豪车，包B",
+            "吸引到了大批车迷展"
+          ],
+          "decoded_text": "此辆汽车展现了最新的号型豪车，包B吸引到了大批车迷展",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.9012,
+          "mean_ptr_pi": 0.6659
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "利用人工智能分析的数据需",
+            "可用据型的数据，",
+            "以可以以下一些的步骤：",
+            "1. 数据分析："
+          ],
+          "decoded_text": "利用人工智能分析的数据需可用据型的数据，以可以以下一些的步骤：1. 数据分析：",
+          "NonStut": 0.9737,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8489,
+          "mean_ptr_pi": 0.0508
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "The woile ",
+            "for buding ",
+            "ective ",
+            "woul de "
+          ],
+          "decoded_text": "The woile for buding ective woul de ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.9322,
+          "mean_ptr_pi": 0.3999
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 8,
+          "decoded_beats": [
+            "The seal ",
+            "conturies ",
+            "rou the ",
+            "conturies ",
+            "fo net ",
+            "conturies ",
+            "rone ts ",
+            "contrides "
+          ],
+          "decoded_text": "The seal conturies rou the conturies fo net conturies rone ts contrides ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.9311,
+          "mean_ptr_pi": 0.2425
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 8,
+          "decoded_beats": [
+            "The a sre ",
+            "costriced ",
+            "as othe ",
+            "cortined ",
+            "a tes",
+            "corin s",
+            "at ne",
+            "cotir s"
+          ],
+          "decoded_text": "The a sre costriced as othe cortined a tescorin sat necotir s",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8742,
+          "mean_ptr_pi": 0.0701
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "A苹果公司（P",
+            "股BinaC",
+            "股元A公司",
+            "0 205)"
+          ],
+          "decoded_text": "A苹果公司（P股BinaC股元A公司0 205)",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7964,
+          "mean_ptr_pi": 0.1317
+        }
+      ]
+    },
+    "proj_k128": {
+      "proj_k": 128,
+      "projected_beat_calls": 8,
+      "mean_NonStut": 0.9971,
+      "mean_beats_used": 4.88,
+      "mean_rt_cos": 0.8086,
+      "mean_ptr_pi": 0.2259,
+      "UTF8_pct": 100.0,
+      "items": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "其什度是指希号中的高为必",
+            "度是x和列的常数，",
+            "具体计分出中的类的变数是",
+            "要的相式。"
+          ],
+          "decoded_text": "其什度是指希号中的高为必度是x和列的常数，具体计分出中的类的变数是要的相式。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7153,
+          "mean_ptr_pi": 0.0478
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "科技规展将有注在实施能产",
+            "环境发展和可产的影响，",
+            "发展环境措施和可持续保产",
+            "实现的影响。"
+          ],
+          "decoded_text": "科技规展将有注在实施能产环境发展和可产的影响，发展环境措施和可持续保产实现的影响。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7906,
+          "mean_ptr_pi": 0.2058
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 3,
+          "decoded_beats": [
+            "该机车出展现有最新的0色",
+            "车有和色豪车，",
+            "吸迷到来了大批展观车"
+          ],
+          "decoded_text": "该机车出展现有最新的0色车有和色豪车，吸迷到来了大批展观车",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7636,
+          "mean_ptr_pi": 0.7017
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "利用人工智能进行数据分析",
+            "具并利用数据的数据分析，",
+            "您可以以下几些步骤来实施",
+            "：1.数据分析。"
+          ],
+          "decoded_text": "利用人工智能进行数据分析具并利用数据的数据分析，您可以以下几些步骤来实施：1.数据分析。",
+          "NonStut": 0.9767,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.863,
+          "mean_ptr_pi": 0.0509
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "The whoe ",
+            "boldresign ",
+            "wou he ",
+            "cesptire "
+          ],
+          "decoded_text": "The whoe boldresign wou he cesptire ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8601,
+          "mean_ptr_pi": 0.3583
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 8,
+          "decoded_beats": [
+            "The sre ",
+            "conretries ",
+            "thes or ",
+            "corestrien ",
+            "thes or ",
+            "procestion ",
+            "fore ts ",
+            "poncetries "
+          ],
+          "decoded_text": "The sre conretries thes or corestrien thes or procestion fore ts poncetries ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8636,
+          "mean_ptr_pi": 0.2357
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 8,
+          "decoded_beats": [
+            "The hoe ",
+            "preaces or ",
+            "thas oe ",
+            "prasedicon ",
+            "hs a e",
+            "procides t",
+            "ha noe",
+            "prices no"
+          ],
+          "decoded_text": "The hoe preaces or thas oe prasedicon hs a eprocides tha noeprices no",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8265,
+          "mean_ptr_pi": 0.0708
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "苹果L公司公司AIn ",
+            "Ab公司（Pian ",
+            "A基邦公司(AIn）",
+            "= $205a年"
+          ],
+          "decoded_text": "苹果L公司公司AIn Ab公司（Pian A基邦公司(AIn）= $205a年",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7858,
+          "mean_ptr_pi": 0.1365
+        }
+      ]
+    },
+    "proj_k64": {
+      "proj_k": 64,
+      "projected_beat_calls": 8,
+      "mean_NonStut": 0.9954,
+      "mean_beats_used": 4.88,
+      "mean_rt_cos": 0.769,
+      "mean_ptr_pi": 0.2187,
+      "UTF8_pct": 100.0,
+      "items": [
+        {
+          "tag": "zh_hashtable",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "该温度之终是太空的加度因",
+            "间杂度的列组现的函数，",
+            "具体按是组成常类的参数。",
+            "次等为15。"
+          ],
+          "decoded_text": "该温度之终是太空的加度因间杂度的列组现的函数，具体按是组成常类的参数。次等为15。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7003,
+          "mean_ptr_pi": 0.0465
+        },
+        {
+          "tag": "zh_company_x_news",
+          "prompt": "公司 X 宣布将在未来几个月内开展一项新项目，据悉该项目将重点关注可持续发展和环境保护\n根据提供的输入文本，生成一篇类似于新闻报道的文章。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "政策正在推进产品保护的计",
+            "动将增强应对环境发展，",
+            "实现资源进展和保护措施的",
+            "影响的进步。"
+          ],
+          "decoded_text": "政策正在推进产品保护的计动将增强应对环境发展，实现资源进展和保护措施的影响的进步。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.765,
+          "mean_ptr_pi": 0.169
+        },
+        {
+          "tag": "zh_luxury_car_rewrite",
+          "prompt": "此次车展展出了最新型号的豪车，包括Buggati、Lamborghini、Ferrari等品牌，他们的价格高昂、配置豪华，吸引了大批车迷前来观展\n修改这篇文章，使其更容易理解。",
+          "beats_used": 3,
+          "decoded_beats": [
+            "上期展现了最新的惊色批车",
+            "车有惊批车、",
+            "车客户引到了大批观展"
+          ],
+          "decoded_text": "上期展现了最新的惊色批车车有惊批车、车客户引到了大批观展",
+          "NonStut": 0.963,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.6576,
+          "mean_ptr_pi": 0.6954
+        },
+        {
+          "tag": "zh_ai_data_analysis",
+          "prompt": "能否为我提供一些关于AI数据分析的小贴士？<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "使用人工智能可分析数据需",
+            "具并利用数量的数据分析，",
+            "以下可以是一些步骤来提供",
+            "测1. 数据分析。"
+          ],
+          "decoded_text": "使用人工智能可分析数据需具并利用数量的数据分析，以下可以是一些步骤来提供测1. 数据分析。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8478,
+          "mean_ptr_pi": 0.051
+        },
+        {
+          "tag": "en_team_dynamic",
+          "prompt": "What advice would you give for building an effective team dynamic?<eoh>",
+          "beats_used": 4,
+          "decoded_beats": [
+            "I thre ",
+            "olde on ",
+            "rethe ",
+            "roduceal "
+          ],
+          "decoded_text": "I thre olde on rethe roduceal ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8015,
+          "mean_ptr_pi": 0.375
+        },
+        {
+          "tag": "en_africa_countries",
+          "prompt": "Select all countries that are located in Africa",
+          "beats_used": 8,
+          "decoded_beats": [
+            "Theore ",
+            "ros the ",
+            "rocaties ",
+            "ho tre ",
+            "proctiens ",
+            "th ore ",
+            "procties ",
+            "ho tre "
+          ],
+          "decoded_text": "Theore ros the rocaties ho tre proctiens th ore procties ho tre ",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.8124,
+          "mean_ptr_pi": 0.2124
+        },
+        {
+          "tag": "en_css_website",
+          "prompt": "Create a cascading stylesheet for a website.",
+          "beats_used": 8,
+          "decoded_beats": [
+            "The ae ",
+            "the or ",
+            "prodaces ",
+            "ol the ",
+            "podic ne",
+            "tha re",
+            "ordic me",
+            "tho re"
+          ],
+          "decoded_text": "The ae the or prodaces ol the podic netha reordic metho re",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.812,
+          "mean_ptr_pi": 0.0719
+        },
+        {
+          "tag": "zh_aapl_stock",
+          "prompt": "股票代码：AAPL（苹果公司）\n帮我生成一份五年内某支股票的股票价格报告。",
+          "beats_used": 4,
+          "decoded_beats": [
+            "苹果A公司由APin股产",
+            "股资公司< AJob",
+            "：=185年 20",
+            "股资公司 A 国。"
+          ],
+          "decoded_text": "苹果A公司由APin股产股资公司< AJob：=185年 20股资公司 A 国。",
+          "NonStut": 1.0,
+          "UTF8_pct": 100.0,
+          "mean_rt_cos": 0.7555,
+          "mean_ptr_pi": 0.128
+        }
+      ]
+    }
+  }
+}
