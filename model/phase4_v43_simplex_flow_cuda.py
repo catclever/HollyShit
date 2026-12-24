@@ -62,6 +62,16 @@ def _sample_corrupt_ids(tgt_ids: torch.Tensor, vocab_size: int, pad_id: int) -> 
     return rand_ids
 
 
+def _is_ascii_word_id(tid: int) -> bool:
+    """Return True if CharTokenizer token ID is an ASCII digit/letter (0-9, A-Z, a-z)."""
+    return (48 <= tid <= 57) or (65 <= tid <= 90) or (97 <= tid <= 122)
+
+
+def _is_ascii_letter_id(tid: int) -> bool:
+    """Return True if CharTokenizer token ID is an ASCII letter (A-Z, a-z)."""
+    return (65 <= tid <= 90) or (97 <= tid <= 122)
+
+
 def _revisable_round_rerank(
     locked_bool: torch.Tensor,
     locked_ids: torch.Tensor,
@@ -73,6 +83,7 @@ def _revisable_round_rerank(
     n_rounds: int,
     pad_idx: int,
     revision_enabled: bool,
+    whole_word_lock: bool = False,
 ) -> int:
     """Global Mask-Predict top-K_r revisable confidence re-ranking; returns revision count."""
     bsz = locked_bool.size(0)
@@ -102,8 +113,51 @@ def _revisable_round_rerank(
 
         new_locked = torch.zeros(est_len, device=locked_bool.device, dtype=torch.bool)
         if target_locked > 0:
-            top_idx = torch.topk(scores, k=target_locked, largest=True).indices
-            new_locked[top_idx] = True
+            if not whole_word_lock:
+                top_idx = torch.topk(scores, k=target_locked, largest=True).indices
+                new_locked[top_idx] = True
+            else:
+                # Partition 0..est_len-1 into atomic whole-word units for contiguous ASCII
+                # alphanumeric runs (optionally allowing internal apostrophe 39 flanked by letters).
+                # CJK tokens (>= 256), spaces, and punctuation remain single-slot units.
+                cand_l = cand_ids.tolist()
+                score_l = scores.tolist()
+                units: List[Tuple[int, int, float]] = []
+                j = 0
+                while j < est_len:
+                    if _is_ascii_word_id(int(cand_l[j])):
+                        s = j
+                        j += 1
+                        while j < est_len:
+                            tid = int(cand_l[j])
+                            if _is_ascii_word_id(tid):
+                                j += 1
+                            elif (
+                                tid == 39
+                                and (j + 1) < est_len
+                                and _is_ascii_letter_id(int(cand_l[j - 1]))
+                                and _is_ascii_letter_id(int(cand_l[j + 1]))
+                            ):
+                                j += 1
+                            else:
+                                break
+                        u_scores = score_l[s:j]
+                        if (j - s) >= 2:
+                            u_score = 0.5 * (sum(u_scores) / float(len(u_scores))) + 0.5 * min(u_scores)
+                        else:
+                            u_score = float(u_scores[0])
+                        units.append((s, j, u_score))
+                    else:
+                        units.append((j, j + 1, float(score_l[j])))
+                        j += 1
+
+                units.sort(key=lambda u: u[2], reverse=True)
+                locked_cnt = 0
+                for s, e, _ in units:
+                    if locked_cnt >= target_locked:
+                        break
+                    new_locked[s:e] = True
+                    locked_cnt += e - s
 
         for j in range(est_len):
             if bool(prev_locked[j].item()):
@@ -129,6 +183,7 @@ def _compute_rarity_pointer_loss(
     a_ids: Optional[torch.Tensor],
     a_mask: Optional[torch.Tensor],
     vocab_size: int,
+    boost_alnum_ptr: bool = False,
 ) -> torch.Tensor:
     """Rarity-weighted pointer alignment + copy-gate BCE supervision."""
     device = p_copy.device
@@ -166,6 +221,9 @@ def _compute_rarity_pointer_loss(
         med_occ = 0.0
     ctx_occ = match_mat.sum(dim=-1)
     is_rare_match = has_match & ((batch_occ.float() <= med_occ) | (batch_occ <= 2)) & (ctx_occ <= 3)
+    if bool(boost_alnum_ptr):
+        is_digit_or_upper = ((tgt_ids >= 48) & (tgt_ids <= 57)) | ((tgt_ids >= 65) & (tgt_ids <= 90))
+        is_rare_match = is_rare_match | (has_match & is_digit_or_upper & (ctx_occ <= 6))
     other_match = has_match & (~is_rare_match)
 
     tgt_p = torch.full_like(p_copy.float(), 0.05)
@@ -1135,6 +1193,9 @@ class SimplexFlowBrocaV43(nn.Module):
         z_chunk_clean_wht: Optional[torch.Tensor] = None,
         stutter_weight: float = 0.50,
         l_ref_jitter_prob: float = 0.0,
+        boost_alnum_ptr: bool = False,
+        ptr_loss_scale: float = 1.0,
+        len_loss_weights: Optional[torch.Tensor] = None,
         translator: Optional[Any] = None,
         target_h_sub: Optional[torch.Tensor] = None,
         sem_slots: Optional[torch.Tensor] = None,
@@ -1239,9 +1300,9 @@ class SimplexFlowBrocaV43(nn.Module):
 
         t_w = (0.2 + 0.8 * t_row).unsqueeze(1).expand(bsz, l_cap)
         t_w_active = torch.where(corrupt_bool, torch.ones_like(t_w), t_w)
-        loss_ptr = _compute_rarity_pointer_loss(
+        loss_ptr = float(ptr_loss_scale) * _compute_rarity_pointer_loss(
             aux.get("ptr_w_cond"), p_copy, tgt_ids, valid_slot, active_valid, t_w_active,
-            a_ids, a_mask, self.vocab_size,
+            a_ids, a_mask, self.vocab_size, boost_alnum_ptr=bool(boost_alnum_ptr),
         )
         loss_gate = F.binary_cross_entropy_with_logits(valid_gate_logits.float()[unlocked_canvas], valid_slot.float()[unlocked_canvas]) if bool(unlocked_canvas.any()) else torch.zeros((), device=device, dtype=torch.float32)
 
@@ -1251,7 +1312,14 @@ class SimplexFlowBrocaV43(nn.Module):
                 z_len_in, sem_slots=None, sem_slot_valid=None, z_macro_wht=z_macro_wht,
                 has_macro=has_macro, beat_idx=beat_idx, ctx_tokens=ctx_tokens, ctx_mask=ctx_mask,
             )
-            loss_len = F.smooth_l1_loss(pred_len.float(), v_len.float(), beta=1.5)
+            if len_loss_weights is not None:
+                w_len = len_loss_weights.to(device=device, dtype=torch.float32).reshape(bsz).clamp(min=0.0)
+                per_row_len = F.smooth_l1_loss(
+                    pred_len.float(), v_len.float(), beta=1.5, reduction="none"
+                ).reshape(bsz)
+                loss_len = (per_row_len * w_len).sum() / w_len.sum().clamp(min=1e-6)
+            else:
+                loss_len = F.smooth_l1_loss(pred_len.float(), v_len.float(), beta=1.5)
         else:
             loss_len = torch.zeros((), device=device, dtype=torch.float32)
 
@@ -1322,6 +1390,7 @@ class SimplexFlowBrocaV43(nn.Module):
         tokenizer: Optional[Any] = None,
         generator: Optional[torch.Generator] = None,
         return_round_trace: bool = False,
+        whole_word_lock: bool = False,
         translator: Optional[Any] = None,
         sem_slots: Optional[torch.Tensor] = None,
         sem_slot_valid: Optional[torch.Tensor] = None,
@@ -1399,6 +1468,7 @@ class SimplexFlowBrocaV43(nn.Module):
                 total_revisions += _revisable_round_rerank(
                     locked_bool, locked_ids, best_prob, best_id, agree_prob,
                     l_ref, r_idx, n_rounds, pad_idx, bool(revision_enabled),
+                    whole_word_lock=bool(whole_word_lock),
                 )
                 p1_prev = last_p1
             elif bool(revision_enabled):
