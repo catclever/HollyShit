@@ -55,6 +55,7 @@ from model.phase4_v4_anchor_flow_cuda import AnchorV4ChunkLengthPredictor
 from model.phase4_v43_simplex_flow_cuda import SimplexFlowBrocaV43
 from model.phase4_v43_utf8_utils import (
     sample_simplex_best_of_k_p1,
+    split_into_bilingual_micro_chunks,
     split_into_micro_chunks_by_tokens,
 )
 from model.phase5_v5_pure_zgod_right_brain_cuda import (
@@ -83,6 +84,7 @@ __all__ = [
     "PromptCrossReadoutV6",
     "LatentPromptPointerHeadV6",
     "SharedBeatRetrievalHeadV6",
+    "SoftTurnSpokenSubspaceDeflatorV6",
     "build_clause_intact_knowledge_pool",
     "Phase5V6ReasoningPlanner",
     "Phase5V6RightBrain",
@@ -122,10 +124,38 @@ _CLAUSE_CLOSING_CHARS = set("”\"’')）】]』》")
 # ---------------------------------------------------------------------------
 
 
+def _chunk_micro_text(
+    text: str,
+    tokenizer: Any,
+    target_zh: int = 10,
+    max_zh: int = 12,
+    use_bilingual: bool = False,
+    target_en: int = 28,
+    max_en: int = 36,
+) -> List[str]:
+    """Chunk text using bilingual semantic-density chunker when enabled, else legacy token chunker."""
+    if use_bilingual:
+        return split_into_bilingual_micro_chunks(
+            text,
+            tokenizer,
+            target_zh_tokens=int(target_zh),
+            max_zh_tokens=int(max_zh),
+            target_en_tokens=int(target_en),
+            max_en_tokens=int(max_en),
+        )
+    return split_into_micro_chunks_by_tokens(
+        text,
+        tokenizer,
+        target_chunk_tokens=int(target_zh),
+        max_chunk_tokens=int(max_zh),
+    )
+
+
 def _split_text_intact_clauses(
     text: str,
     tokenizer: Any,
     max_span_tokens: int = 28,
+    use_bilingual_chunker: bool = False,
 ) -> List[str]:
     """Split text along primary clause delimiters so `Entity+Action+Value` stays intact in 1 span."""
     if not text:
@@ -161,11 +191,14 @@ def _split_text_intact_clauses(
             if ids:
                 out.append(cl)
         else:
-            sub_cks = split_into_micro_chunks_by_tokens(
+            sub_cks = _chunk_micro_text(
                 cl,
                 tokenizer,
-                target_chunk_tokens=max(1, max_l - 4),
-                max_chunk_tokens=max_l,
+                target_zh=max(1, max_l - 4),
+                max_zh=max_l,
+                use_bilingual=bool(use_bilingual_chunker),
+                target_en=max(1, max_l - 4),
+                max_en=max_l,
             )
             out.extend([s for s in sub_cks if s])
     return out
@@ -183,6 +216,7 @@ def build_clause_intact_knowledge_pool(
     max_spans: int = 24,
     pad_token_id: Optional[int] = None,
     source_tag: str = "turn_start_frozen",
+    use_bilingual_chunker: bool = False,
 ) -> FrozenKnowledgePool:
     """Build an immutable `FrozenKnowledgePool` preserving primary clauses intact in single spans.
 
@@ -220,7 +254,12 @@ def build_clause_intact_knowledge_pool(
 
         tok_spans: List[List[int]] = []
         for src in sources:
-            chunks = _split_text_intact_clauses(src, tokenizer, max_span_tokens=max_l)
+            chunks = _split_text_intact_clauses(
+                src,
+                tokenizer,
+                max_span_tokens=max_l,
+                use_bilingual_chunker=bool(use_bilingual_chunker),
+            )
             for ck in chunks:
                 ids = tokenizer.encode(ck, add_special_tokens=False)[:max_l]
                 if ids:
@@ -285,6 +324,171 @@ def build_clause_intact_knowledge_pool(
         span_tok_mask=span_tok_mask,
         source_tag=source_tag,
     )
+
+
+# ---------------------------------------------------------------------------
+# 0b. Self-Contained Differentiable Soft Gram-Schmidt Spoken Basis Tracker (#115/#121)
+# ---------------------------------------------------------------------------
+
+
+class SoftTurnSpokenSubspaceDeflatorV6:
+    """Self-contained batched FP32 two-pass Modified Gram-Schmidt turn-wide spoken basis tracker.
+
+    Avoids Graveyard `#114` hard 100% deflation by softly attenuating projection onto the spoken
+    orthonormal basis `Q`:
+        u_soft = normalize(u - alpha * (u - r_orth))
+    preserving shared turn topic while providing smooth differentiable progression gradients.
+    """
+
+    def __init__(
+        self,
+        batch_size: int,
+        d_z: int = 1024,
+        r_max: int = 16,
+        device: Optional[torch.device] = None,
+    ) -> None:
+        self.batch_size = int(batch_size)
+        self.d_z = int(d_z)
+        self.r_max = int(r_max)
+        self.device = device if device is not None else torch.device("cpu")
+        self.Q = torch.zeros(
+            self.batch_size, self.r_max, self.d_z, device=self.device, dtype=torch.float32
+        )
+        self.q_valid = torch.zeros(
+            self.batch_size, self.r_max, device=self.device, dtype=torch.bool
+        )
+
+    def reset(self, mask: Optional[torch.Tensor] = None) -> None:
+        # Avoid in-place mutation so prior soft_deflate() autograd graphs remain valid (#114).
+        if mask is None:
+            self.Q = torch.zeros_like(self.Q)
+            self.q_valid = torch.zeros_like(self.q_valid)
+        else:
+            m = mask.to(device=self.device, dtype=torch.bool)
+            if bool(m.any()):
+                new_q = self.Q.clone()
+                new_v = self.q_valid.clone()
+                new_q[m] = 0.0
+                new_v[m] = False
+                self.Q = new_q
+                self.q_valid = new_v
+
+    def _two_pass_mgs_residual(
+        self,
+        v: torch.Tensor,
+        row_indices: Optional[Union[int, torch.Tensor]] = None,
+    ) -> torch.Tensor:
+        with _fp32_guard(self.device):
+            r = v.to(device=self.device, dtype=torch.float32)
+            if row_indices is None:
+                q_snap = self.Q.detach()
+                v_snap = self.q_valid.detach()
+            elif isinstance(row_indices, int):
+                q_snap = self.Q[row_indices : row_indices + 1].detach()
+                v_snap = self.q_valid[row_indices : row_indices + 1].detach()
+            else:
+                idx = row_indices.to(device=self.device, dtype=torch.long)
+                q_snap = self.Q.index_select(0, idx).detach()
+                v_snap = self.q_valid.index_select(0, idx).detach()
+            for _ in range(2):
+                for slot in range(self.r_max):
+                    valid = v_snap[:, slot]
+                    if not bool(valid.any()):
+                        continue
+                    q_s = q_snap[:, slot, :]
+                    coeff = (r * q_s).sum(dim=-1, keepdim=True) * valid.float().unsqueeze(-1)
+                    r = r - coeff * q_s
+            return r
+
+    def deflate(
+        self,
+        u_target: torch.Tensor,
+        row_indices: Optional[Union[int, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        with _fp32_guard(self.device):
+            u = F.normalize(
+                u_target.to(device=self.device, dtype=torch.float32), p=2, dim=-1, eps=1e-6
+            )
+            rem = self._two_pass_mgs_residual(u, row_indices=row_indices)
+            rho_abs = rem.norm(p=2, dim=-1).clamp(min=0.0, max=1.0)
+            safe_unit = F.normalize(rem, p=2, dim=-1, eps=1e-6)
+            zero_mask = (rho_abs < 1e-5).unsqueeze(-1)
+            u_rem_unit = torch.where(zero_mask, torch.zeros_like(safe_unit), safe_unit)
+            return u_rem_unit, rho_abs
+
+    def soft_deflate(
+        self,
+        u_target: torch.Tensor,
+        alpha: Union[float, torch.Tensor],
+        row_indices: Optional[Union[int, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Differentiably attenuate spoken subspace projection: `normalize(u - alpha * (u - r_orth))`."""
+        with _fp32_guard(self.device):
+            u = F.normalize(
+                u_target.to(device=self.device, dtype=torch.float32), p=2, dim=-1, eps=1e-6
+            )
+            r_orth = self._two_pass_mgs_residual(u, row_indices=row_indices)
+            rho_abs = r_orth.norm(p=2, dim=-1).clamp(min=0.0, max=1.0)
+            proj_q = u - r_orth
+            if isinstance(alpha, torch.Tensor):
+                a = alpha.to(device=self.device, dtype=torch.float32).clamp(0.0, 1.0)
+                while a.ndim < u.ndim:
+                    a = a.unsqueeze(-1)
+            else:
+                a = max(0.0, min(1.0, float(alpha)))
+            u_soft_raw = u - a * proj_q
+            safe_unit = F.normalize(u_soft_raw, p=2, dim=-1, eps=1e-6)
+            zero_mask = (u_soft_raw.norm(p=2, dim=-1) < 1e-5).unsqueeze(-1)
+            return torch.where(zero_mask, torch.zeros_like(safe_unit), safe_unit), rho_abs
+
+    def push(
+        self,
+        u_spoken: torch.Tensor,
+        active_mask: Optional[torch.Tensor] = None,
+        min_norm: float = 0.15,
+        row_indices: Optional[Union[int, torch.Tensor]] = None,
+    ) -> torch.Tensor:
+        """Two-pass MGS orthogonalize `u_spoken` and insert into first free slot if norm > `min_norm`."""
+        with _fp32_guard(self.device):
+            u = F.normalize(
+                u_spoken.detach().to(device=self.device, dtype=torch.float32),
+                p=2,
+                dim=-1,
+                eps=1e-6,
+            )
+            rem = self._two_pass_mgs_residual(u, row_indices=row_indices)
+            norm = rem.norm(p=2, dim=-1)
+            q_new = F.normalize(rem, p=2, dim=-1, eps=1e-6)
+
+            if row_indices is None:
+                rows_dev = torch.arange(self.batch_size, device=self.device, dtype=torch.long)
+            elif isinstance(row_indices, int):
+                rows_dev = torch.tensor([row_indices], device=self.device, dtype=torch.long)
+            else:
+                rows_dev = row_indices.to(device=self.device, dtype=torch.long)
+
+            if active_mask is None:
+                act = torch.ones(rows_dev.numel(), device=self.device, dtype=torch.bool)
+            else:
+                act = active_mask.to(device=self.device, dtype=torch.bool)
+
+            sub_valid = self.q_valid.index_select(0, rows_dev)
+            free_exists = (~sub_valid).any(dim=-1)
+            can_insert = act & (norm > float(min_norm)) & free_exists
+            if bool(can_insert.any()):
+                first_free = (~sub_valid).float().argmax(dim=-1)
+                loc_idx = torch.nonzero(can_insert, as_tuple=False).squeeze(-1)
+                target_rows = rows_dev[loc_idx]
+                slots = first_free[loc_idx]
+                new_q = self.Q.clone()
+                new_v = self.q_valid.clone()
+                new_q[target_rows, slots, :] = q_new[loc_idx]
+                new_v[target_rows, slots] = True
+                self.Q = new_q
+                self.q_valid = new_v
+            return can_insert
+
+    push_spoken = push
 
 
 # ---------------------------------------------------------------------------
@@ -1122,6 +1326,16 @@ class Phase5V6ReasoningPlanner(nn.Module):
         d_ptr: int = 128,
         copy_snap_threshold: float = 0.80,
         pure_scalar_gate: bool = False,
+        use_soft_gs: bool = False,
+        soft_gs_alpha_max: float = 0.58,
+        soft_gs_alpha_init_logit: float = 0.0,
+        soft_gs_loss_weight: float = 0.25,
+        a_ids_min_floor_spans: int = 0,
+        use_bilingual_chunker: bool = False,
+        max_en_chunk_tokens: int = 36,
+        ans_copy_hi_thresh: float = 0.80,
+        ans_copy_lo_thresh: float = 0.72,
+        ans_copy_margin_thresh: Optional[float] = None,
     ) -> None:
         super().__init__()
         if backbone_mode not in VALID_BACKBONE_MODES:
@@ -1162,6 +1376,18 @@ class Phase5V6ReasoningPlanner(nn.Module):
         self.d_ptr = int(d_ptr)
         self.copy_snap_threshold = float(copy_snap_threshold)
         self.pure_scalar_gate = bool(pure_scalar_gate)
+        self.use_soft_gs = bool(use_soft_gs)
+        self.soft_gs_alpha_max = float(soft_gs_alpha_max)
+        self.soft_gs_alpha_init_logit = float(soft_gs_alpha_init_logit)
+        self.soft_gs_loss_weight = float(soft_gs_loss_weight)
+        self.a_ids_min_floor_spans = max(0, int(a_ids_min_floor_spans))
+        self.use_bilingual_chunker = bool(use_bilingual_chunker)
+        self.max_en_chunk_tokens = max(1, int(max_en_chunk_tokens))
+        self.ans_copy_hi_thresh = float(ans_copy_hi_thresh)
+        self.ans_copy_lo_thresh = float(ans_copy_lo_thresh)
+        self.ans_copy_margin_thresh = (
+            None if ans_copy_margin_thresh is None else float(ans_copy_margin_thresh)
+        )
 
         self.uses_bidirectional_prompt = bool(
             self.is_r2 if use_bidirectional_prompt is None else use_bidirectional_prompt
@@ -1415,6 +1641,19 @@ class Phase5V6ReasoningPlanner(nn.Module):
         else:
             self.prompt_pointer_head = None
 
+        # Phase 5 v6.3 Soft Gram-Schmidt learnable alpha parameter (ONLY registered when enabled
+        # so use_soft_gs=False produces ZERO extra state_dict keys for strict legacy compatibility).
+        if self.use_soft_gs:
+            self.soft_gs_alpha_logit = nn.Parameter(
+                torch.tensor(float(self.soft_gs_alpha_init_logit), dtype=torch.float32)
+            )
+
+    def current_soft_gs_alpha(self) -> torch.Tensor:
+        """Return bounded learnable Soft Gram-Schmidt alpha in `(0, soft_gs_alpha_max)` when enabled, else `0.0`."""
+        if not self.use_soft_gs or not hasattr(self, "soft_gs_alpha_logit"):
+            return torch.zeros((), device=self.whitener.g_mean.device, dtype=torch.float32)
+        return float(self.soft_gs_alpha_max) * torch.sigmoid(self.soft_gs_alpha_logit.float())
+
     def get_config(self) -> Dict[str, Any]:
         return {
             "model_kind": "phase5_v6_reasoning_deltanet",
@@ -1449,6 +1688,16 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "d_ptr": int(self.d_ptr),
             "copy_snap_threshold": float(self.copy_snap_threshold),
             "pure_scalar_gate": bool(self.pure_scalar_gate),
+            "use_soft_gs": bool(self.use_soft_gs),
+            "soft_gs_alpha_max": float(self.soft_gs_alpha_max),
+            "soft_gs_alpha_init_logit": float(self.soft_gs_alpha_init_logit),
+            "soft_gs_loss_weight": float(self.soft_gs_loss_weight),
+            "a_ids_min_floor_spans": int(self.a_ids_min_floor_spans),
+            "use_bilingual_chunker": bool(self.use_bilingual_chunker),
+            "max_en_chunk_tokens": int(self.max_en_chunk_tokens),
+            "ans_copy_hi_thresh": float(self.ans_copy_hi_thresh),
+            "ans_copy_lo_thresh": float(self.ans_copy_lo_thresh),
+            "ans_copy_margin_thresh": self.ans_copy_margin_thresh,
         }
 
     def _apply_selector_query_adapter(
@@ -1639,18 +1888,26 @@ class Phase5V6ReasoningPlanner(nn.Module):
         narrow_top_m: int = 2,
         fallback_top_m: int = 6,
         fallback_min_prob: float = 0.02,
+        min_floor_spans: Optional[int] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Dict[str, Any]]:
         """Pointer-narrowed `A_active` packing (`#107` Probe A, `#039`/`#040` compliant).
 
         When `ptr_pi >= 0.5`, narrows `A_active` to `top_m_spans=2` prioritizing the turn-start
         frozen clause span with highest content cosine to `ptr_u_copy`; when `ptr_pi < 0.5`, falls
-        back to `top_m_spans=6`. Strictly zero slot `pos_emb` (tie-broken only by content hash).
+        back to `top_m_spans=6`. When `min_floor_spans > 0` (`v6.3`), never early-exits to empty
+        `a_ids` on high `sink_prob` and guarantees at least `min(floor_k, len(cands))` top
+        content-ranked prompt spans. Strictly zero slot `pos_emb` (tie-broken only by content hash).
         """
         scores = self.knowledge_selector.score_spans(z_macro_sel_eff, z_chunk_sel_eff, frozen_pool)
         device = z_chunk_sel_eff.device
         bsz = z_chunk_sel_eff.size(0)
         d_model = int(frozen_pool.span_tokens.size(-1))
         max_act = max(1, int(max_active_len))
+        floor_k = (
+            self.a_ids_min_floor_spans
+            if min_floor_spans is None
+            else max(0, int(min_floor_spans))
+        )
 
         with _fp32_guard(device):
             p_copy_n = F.normalize(ptr_u_copy.to(device=device, dtype=torch.float32), p=2, dim=-1, eps=1e-6)
@@ -1675,7 +1932,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
 
         for b in range(bsz):
             is_copy_mode = float(ptr_pi_cpu[b]) >= 0.5
-            if (not is_copy_mode) and float(sink_probs_cpu[b]) > 0.94:
+            if (floor_k <= 0) and (not is_copy_mode) and float(sink_probs_cpu[b]) > 0.94:
                 packed_toks_rows.append(torch.zeros((0, d_model), device=device, dtype=torch.float32))
                 packed_ids_rows.append(torch.zeros((0,), device=device, dtype=torch.long))
                 packed_lens.append(0)
@@ -1699,6 +1956,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
 
             cands.sort(key=lambda item: (item[0], item[1], item[2]))
             top_m_eff = int(narrow_top_m) if is_copy_mode else int(fallback_top_m)
+            if floor_k > 0:
+                top_m_eff = max(top_m_eff, floor_k)
             min_p_eff = 0.0 if is_copy_mode else float(fallback_min_prob)
 
             chosen_toks: List[torch.Tensor] = []
@@ -1709,8 +1968,12 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 if kept_spans >= top_m_eff or running_len >= max_act:
                     break
                 prob_s = float(span_probs_cpu[b][s_idx])
-                if rank_i > 0 and prob_s < min_p_eff:
-                    continue
+                if floor_k > 0:
+                    if rank_i >= floor_k and prob_s < min_p_eff:
+                        continue
+                else:
+                    if rank_i > 0 and prob_s < min_p_eff:
+                        continue
                 t_mask = frozen_pool.span_tok_mask[b, s_idx].to(device=device)
                 n_tok = int(t_mask.sum().item())
                 if n_tok <= 0:
@@ -2687,6 +2950,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
         micro_cursor = 0
         t_mic = 0
 
+        soft_deflator: Optional[SoftTurnSpokenSubspaceDeflatorV6] = (
+            SoftTurnSpokenSubspaceDeflatorV6(bsz, self.d_z, r_max=16, device=device)
+            if self.use_soft_gs
+            else None
+        )
+        soft_gs_losses: List[torch.Tensor] = []
+
         for t_mac, s in enumerate(s_active_steps):
             n_s = macro_active_counts[t_mac]
             active_s = s_val[:, s]
@@ -2706,6 +2976,18 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 u_prev=(u_prev_macro if s > 0 else None),
                 u_macro=u_ctx,
             )
+            if soft_deflator is not None and s >= 1:
+                mu_macro_eff, _ = soft_deflator.soft_deflate(
+                    mu_macro_all, alpha=self.current_soft_gs_alpha()
+                )
+                with _fp32_guard(device):
+                    u_m_gt_n = F.normalize(u_macro_gt_s.float(), p=2, dim=-1, eps=1e-6)
+                    soft_gs_losses.append(
+                        (1.0 - (mu_macro_eff.float() * u_m_gt_n).sum(dim=-1))[active_s].mean()
+                    )
+            else:
+                mu_macro_eff = mu_macro_all
+
             macro_z1_steps.append(z_macro_wht_s)
             macro_cond_steps.append(macro_cond_s)
             macro_uprev_steps.append(u_prev_macro if s > 0 else zeros_u)
@@ -2738,6 +3020,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     prompt_mask=prompt_mask,
                     active_mask=active_s,
                     visited_mask=query_excl_mask,
+                    copy_hi_thresh=self.ans_copy_hi_thresh,
+                    copy_lo_thresh=self.ans_copy_lo_thresh,
+                    margin_thresh=self.ans_copy_margin_thresh,
                 )
                 ptr_ce_losses.append(l_ce)
                 ptr_gate_losses.append(l_gate)
@@ -2752,7 +3037,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     mh_v = v_macro_gt_steps[idx_s, :t_mac]
                     macro_nce_losses.append(
                         self.anti_stag_nce(
-                            mu_macro_all[idx_s],
+                            mu_macro_eff[idx_s],
                             u_macro_gt_s[idx_s],
                             u_hist=mh_u,
                             hist_mask=mh_v,
@@ -2761,7 +3046,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     )
                 else:
                     macro_nce_losses.append(
-                        self.anti_stag_nce(mu_macro_all[idx_s], u_macro_gt_s[idx_s])
+                        self.anti_stag_nce(mu_macro_eff[idx_s], u_macro_gt_s[idx_s])
                     )
 
             if cav_prob > 0.0:
@@ -2848,6 +3133,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
                             prompt_mask=p_mic_mask,
                             active_mask=active_b,
                             visited_mask=ans_micro_visited,
+                            copy_hi_thresh=self.ans_copy_hi_thresh,
+                            copy_lo_thresh=self.ans_copy_lo_thresh,
+                            margin_thresh=self.ans_copy_margin_thresh,
                         )
                     )
                     ptr_ce_losses.append(l_ce)
@@ -2951,6 +3239,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 t_mic += 1
 
             u_prev_macro = torch.where(active_s.unsqueeze(-1), u_macro_for_micro, u_prev_macro)
+            if soft_deflator is not None:
+                soft_deflator.push(u_macro_gt_s, active_mask=active_s)
 
         zero = torch.zeros((), device=device, dtype=torch.float32)
 
@@ -3068,6 +3358,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
         ptr_pi_mean = torch.stack(ptr_pi_means).mean() if ptr_pi_means else zero
         ptr_pi_macro_mean = torch.stack(ptr_pi_macro_means).mean() if ptr_pi_macro_means else zero
         ptr_pi_micro_mean = torch.stack(ptr_pi_micro_means).mean() if ptr_pi_micro_means else zero
+        loss_soft_gs = torch.stack(soft_gs_losses).mean() if soft_gs_losses else zero
+        soft_gs_alpha_val = self.current_soft_gs_alpha()
 
         total = (
             1.0 * loss_micro_flow
@@ -3083,6 +3375,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
             + 0.60 * loss_ptr
             + 0.50 * loss_ptr_gate
             + 0.40 * loss_ptr_blend
+            + (self.soft_gs_loss_weight * loss_soft_gs if self.use_soft_gs else zero)
         )
         return total, {
             "loss_total": float(total.detach().item()),
@@ -3101,6 +3394,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "ptr_pi_mean": float(ptr_pi_mean.detach().item()),
             "ptr_pi_macro_mean": float(ptr_pi_macro_mean.detach().item()),
             "ptr_pi_micro_mean": float(ptr_pi_micro_mean.detach().item()),
+            "loss_soft_gs": float(loss_soft_gs.detach().item()),
+            "soft_gs_alpha": float(soft_gs_alpha_val.detach().item()),
         }
 
     @torch.no_grad()
@@ -3115,6 +3410,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
         max_ctx_len: int = 96,
         max_beat_tokens: int = 16,
         return_micro: bool = False,
+        use_bilingual_chunker: Optional[bool] = None,
     ) -> Union[
         Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
         Tuple[
@@ -3144,14 +3440,25 @@ class Phase5V6ReasoningPlanner(nn.Module):
             ctx_ids, attention_mask=(ctx_ids != pad_id).float(), return_hidden=False
         )["z_god"].float()
 
-        # Prepare ordered prompt clause-level beats & roles (and optional <=12t micro-beats)
+        # Prepare ordered prompt clause-level beats & roles (and optional micro-beats)
+        use_bi = (
+            self.use_bilingual_chunker
+            if use_bilingual_chunker is None
+            else bool(use_bilingual_chunker)
+        )
         beat_id_lists: List[List[List[int]]] = []
         role_lists: List[List[int]] = []
         micro_id_lists: List[List[List[int]]] = []
         micro_role_lists: List[List[int]] = []
         max_mp = 1
         max_mp_micro = 1
-        eff_max_beat_tokens = max(int(max_beat_tokens), 28) if self.uses_clause_intact_pool else int(max_beat_tokens)
+        clause_floor = 40 if use_bi else 28
+        eff_max_beat_tokens = (
+            max(int(max_beat_tokens), clause_floor)
+            if self.uses_clause_intact_pool
+            else int(max_beat_tokens)
+        )
+        mic_tok_cap = int(self.max_en_chunk_tokens) if use_bi else 12
         for b in range(bsz):
             if prompt_beat_texts is not None and b < len(prompt_beat_texts) and prompt_beat_texts[b]:
                 b_txts = [str(t) for t in prompt_beat_texts[b] if str(t)]
@@ -3167,13 +3474,17 @@ class Phase5V6ReasoningPlanner(nn.Module):
                         prompt_texts[b] or " ",
                         tokenizer,
                         max_span_tokens=eff_max_beat_tokens,
+                        use_bilingual_chunker=use_bi,
                     )
                 else:
-                    b_txts = split_into_micro_chunks_by_tokens(
+                    b_txts = _chunk_micro_text(
                         prompt_texts[b] or " ",
                         tokenizer,
-                        target_chunk_tokens=min(12, eff_max_beat_tokens),
-                        max_chunk_tokens=eff_max_beat_tokens,
+                        target_zh=min(12, eff_max_beat_tokens),
+                        max_zh=eff_max_beat_tokens,
+                        use_bilingual=use_bi,
+                        target_en=min(28, max(eff_max_beat_tokens, mic_tok_cap)),
+                        max_en=max(eff_max_beat_tokens, mic_tok_cap),
                     )
                 if not b_txts:
                     b_txts = [" "]
@@ -3188,13 +3499,19 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 b_ids.append(ids if ids else [unk_id])
                 b_r_clean.append(int(role_c))
                 if return_micro:
-                    sub_cks = split_into_micro_chunks_by_tokens(
-                        txt_c, tokenizer, target_chunk_tokens=10, max_chunk_tokens=12
+                    sub_cks = _chunk_micro_text(
+                        txt_c,
+                        tokenizer,
+                        target_zh=10,
+                        max_zh=12,
+                        use_bilingual=use_bi,
+                        target_en=min(28, mic_tok_cap),
+                        max_en=mic_tok_cap,
                     )
                     if not sub_cks:
-                        sub_cks = [txt_c[:12] or " "]
+                        sub_cks = [txt_c[:mic_tok_cap] or " "]
                     for ck in sub_cks:
-                        ck_ids = tokenizer.encode(ck, add_special_tokens=False)[:12]
+                        ck_ids = tokenizer.encode(ck, add_special_tokens=False)[:mic_tok_cap]
                         m_ids_b.append(ck_ids if ck_ids else [unk_id])
                         m_r_b.append(int(role_c))
             beat_id_lists.append(b_ids)
@@ -3262,7 +3579,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
         think_stop_threshold: float = 0.50,
         max_think_beats: int = 6,
         max_ans_beats: int = 4,
+        max_ans_sentences: int = 1,
         beat_stop_threshold: float = 0.50,
+        turn_stop_threshold: float = 0.50,
         flow_steps: int = 8,
         deterministic: bool = True,
         seed: int = 42,
@@ -3428,142 +3747,196 @@ class Phase5V6ReasoningPlanner(nn.Module):
             u_last_think = torch.where(act_t.unsqueeze(-1), u_fb_th, u_last_think)
             think_active = act_t & (th_stop_prob < float(think_stop_threshold))
 
-        # Answer Sentence 0 macro compass + up to max_ans_beats micro beats
+        # Answer Sentences 0..max_ans_sentences-1 macro compass + micro beats
+        n_ans_sents = max(1, int(max_ans_sentences))
         macro_states = self.macro_stream.init_state(bsz, device)
-        r_macro_ctx = r_prev_prompt if self.uses_r_prev_feedback else r_prefill
-        u_macro_in_micro = (
+        u_prev_macro = zeros_u.clone()
+        u_last_micro = (
             torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_last_think)
             if self.uses_latent_pointer
-            else u_last_think
+            else u_last_think.clone()
         )
-        h_macro_0, macro_cond_0, _ = self.step_macro(
-            h_ctx, r_macro_ctx, zeros_u, u_macro_in_micro, 0, macro_states
+        soft_deflator: Optional[SoftTurnSpokenSubspaceDeflatorV6] = (
+            SoftTurnSpokenSubspaceDeflatorV6(bsz, self.d_z, r_max=16, device=device)
+            if self.use_soft_gs
+            else None
         )
-        m_out = self.macro_flow_head.sample(
-            macro_cond_0,
-            self.whitener,
-            u_prev=None,
-            u_macro=u_ctx,
-            steps=flow_steps,
-            deterministic=deterministic,
-            generator=rb_gen,
-        )
-        if self.uses_latent_pointer and self.prompt_pointer_head is not None:
-            u_anc_mac = torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_query)
-            ptr_mac = self.prompt_pointer_head(
-                q_state=h_macro_0,
-                r_prompt=r_macro_ctx,
-                u_gen_prior=m_out["u_pred"],
-                prompt_u=prompt_u,
-                prompt_role=prompt_role,
-                prompt_mask=prompt_mask,
-                visited_mask=query_excl_mask,
-                level_id=2,
-                u_anchor=u_anc_mac,
-            )
-            u_macro_0, z_macro_raw_0, _, _ = self._apply_pointer_fusion_inference(
-                ptr_mac, m_out["u_pred"], prompt_beat_z_raw=prompt_beat_z_raw
-            )
-            macro_ptr_pi = ptr_mac["pi"].detach()
-        else:
-            u_macro_0 = m_out["u_pred"]
-            z_macro_raw_0 = m_out["z_raw_sphere"]
 
         ans_beat_u_list: List[torch.Tensor] = []
         ans_beat_raw_list: List[torch.Tensor] = []
-        ans_active = torch.ones((bsz,), device=device, dtype=torch.bool)
         ans_beat_valid_list: List[torch.Tensor] = []
+        ans_macros_u_list: List[torch.Tensor] = []
+        u_macro_0 = zeros_u.clone()
+        z_macro_raw_0 = zeros_u.clone()
         u_prev_ans = zeros_u.clone()
-        u_cum_sum = zeros_u.clone()
-        ans_micro_visited = mic_query_excl_mask.clone()
+        sent_alive = torch.ones((bsz,), device=device, dtype=torch.bool)
 
-        for k in range(int(max_ans_beats)):
-            if not bool(ans_active.any()):
+        for s in range(n_ans_sents):
+            if not bool(sent_alive.any()):
                 break
-            act_k = ans_active.clone()
-            hist_u_cat = torch.cat(hist_u_list, dim=1) if self.uses_hybrid_retrieval else None
-            hist_r_cat = torch.cat(hist_role_list, dim=1) if self.uses_hybrid_retrieval else None
-            hist_m_cat = torch.cat(hist_mask_list, dim=1) if self.uses_hybrid_retrieval else None
-
-            h_micro_k, micro_cond_k, r_prompt_k, next_micro_states = self.step_micro(
-                phase_id=1,
-                h_ctx=h_ctx,
-                h_macro=h_macro_0,
-                u_macro=u_macro_0,
-                u_prev_beat=u_prev_ans,
-                beat_idx=torch.full((bsz,), k, device=device, dtype=torch.long),
-                micro_states=micro_states,
-                prompt_u=prompt_u,
-                prompt_role=prompt_role,
-                prompt_mask=prompt_mask,
-                hist_u=hist_u_cat,
-                hist_role=hist_r_cat,
-                hist_mask=hist_m_cat,
-                prompt_ctx_h=prompt_ctx_h,
-                r_prev_prompt=r_prev_prompt,
+            r_macro_ctx = r_prev_prompt if self.uses_r_prev_feedback else r_prefill
+            h_macro_s, macro_cond_s, next_macro_states = self.step_macro(
+                h_ctx, r_macro_ctx, u_prev_macro, u_last_micro, s, macro_states
             )
-            micro_states = self._masked_state_select(act_k, next_micro_states, micro_states)
-            r_prev_prompt = torch.where(act_k.unsqueeze(-1), r_prompt_k, r_prev_prompt)
-
-            b_out = self.micro_flow_head.sample(
-                micro_cond_k,
+            macro_states = self._masked_state_select(sent_alive, next_macro_states, macro_states)
+            m_out = self.macro_flow_head.sample(
+                macro_cond_s,
                 self.whitener,
-                u_prev=(u_prev_ans if k > 0 else None),
-                u_macro=u_macro_0,
+                u_prev=(u_prev_macro if s > 0 else None),
+                u_macro=u_ctx,
                 steps=flow_steps,
                 deterministic=deterministic,
                 generator=rb_gen,
             )
+            u_gen_mac = m_out["u_pred"]
+            if soft_deflator is not None and s >= 1:
+                u_gen_mac, _ = soft_deflator.soft_deflate(
+                    u_gen_mac, alpha=self.current_soft_gs_alpha()
+                )
             if self.uses_latent_pointer and self.prompt_pointer_head is not None:
-                ptr_mic = self.prompt_pointer_head(
-                    q_state=h_micro_k,
-                    r_prompt=r_prompt_k,
-                    u_gen_prior=b_out["u_pred"],
-                    prompt_u=p_mic_u,
-                    prompt_role=p_mic_role,
-                    prompt_mask=p_mic_mask,
-                    visited_mask=ans_micro_visited,
-                    level_id=1,
-                    u_anchor=u_macro_0,
+                u_anc_mac = (
+                    torch.where(has_copied_think.unsqueeze(-1), u_last_copied_think, u_query)
+                    if s == 0
+                    else u_prev_macro
                 )
-                u_b_k, z_b_raw_k, _, _ = self._apply_pointer_fusion_inference(
-                    ptr_mic, b_out["u_pred"], prompt_beat_z_raw=p_mic_z_raw
+                ptr_mac = self.prompt_pointer_head(
+                    q_state=h_macro_s,
+                    r_prompt=r_macro_ctx,
+                    u_gen_prior=u_gen_mac,
+                    prompt_u=prompt_u,
+                    prompt_role=prompt_role,
+                    prompt_mask=prompt_mask,
+                    visited_mask=query_excl_mask,
+                    level_id=2,
+                    u_anchor=u_anc_mac,
                 )
-                micro_ptr_pi_list.append(ptr_mic["pi"].detach())
-                if p_mic_u.size(1) > 0:
-                    upd_m_vis = act_k & ptr_mic["has_any_eff"] & (ptr_mic["pi"] >= 0.5)
-                    new_m_vis = torch.zeros_like(ans_micro_visited)
-                    new_m_vis.scatter_(
-                        1,
-                        ptr_mic["top1_idx"].unsqueeze(1).clamp(0, p_mic_u.size(1) - 1),
-                        upd_m_vis.unsqueeze(1),
-                    )
-                    ans_micro_visited = ans_micro_visited | new_m_vis
+                u_macro_s, z_macro_raw_s, _, _ = self._apply_pointer_fusion_inference(
+                    ptr_mac, u_gen_mac, prompt_beat_z_raw=prompt_beat_z_raw
+                )
+                if s == 0:
+                    macro_ptr_pi = ptr_mac["pi"].detach()
             else:
-                u_b_k = b_out["u_pred"]
-                z_b_raw_k = b_out["z_raw_sphere"]
-            ans_beat_u_list.append(u_b_k)
-            ans_beat_raw_list.append(z_b_raw_k)
-            ans_beat_valid_list.append(act_k)
+                u_macro_s = u_gen_mac
+                if soft_deflator is not None and s >= 1:
+                    z_macro_raw_s, _ = self.whitener.to_left_brain_pair(
+                        self.whitener.unit_to_wht_shell(u_macro_s)
+                    )
+                else:
+                    z_macro_raw_s = m_out["z_raw_sphere"]
 
-            u_prev_cum = u_cum_sum.clone()
-            u_cum_sum = u_cum_sum + torch.where(act_k.unsqueeze(-1), u_b_k, zeros_u)
-            fuel = self.compute_fuel_gauge_features(
-                u_curr=u_b_k,
-                u_cum_sum=u_cum_sum,
-                u_prev_cum_sum=u_prev_cum,
-                u_macro=u_macro_0,
-                u_prev=u_prev_ans,
-                beat_idx=torch.full((bsz,), k, device=device, dtype=torch.long),
-            )
-            bs_prob = torch.sigmoid(self.predict_beat_stop_logit(h_micro_k, fuel))
+            if s == 0:
+                u_macro_0 = u_macro_s
+                z_macro_raw_0 = z_macro_raw_s
+            ans_macros_u_list.append(u_macro_s)
 
-            hist_u_list.append(u_b_k.unsqueeze(1))
-            hist_role_list.append(torch.full((bsz, 1), 3, device=device, dtype=torch.long))
-            hist_mask_list.append(act_k.unsqueeze(1))
+            ans_active = sent_alive.clone()
+            u_cum_sum = zeros_u.clone()
+            ans_micro_visited = mic_query_excl_mask.clone()
 
-            u_prev_ans = torch.where(act_k.unsqueeze(-1), u_b_k, u_prev_ans)
-            ans_active = act_k & (bs_prob < float(beat_stop_threshold))
+            for k in range(int(max_ans_beats)):
+                if not bool(ans_active.any()):
+                    break
+                act_k = ans_active.clone()
+                hist_u_cat = torch.cat(hist_u_list, dim=1) if self.uses_hybrid_retrieval else None
+                hist_r_cat = torch.cat(hist_role_list, dim=1) if self.uses_hybrid_retrieval else None
+                hist_m_cat = torch.cat(hist_mask_list, dim=1) if self.uses_hybrid_retrieval else None
+
+                h_micro_k, micro_cond_k, r_prompt_k, next_micro_states = self.step_micro(
+                    phase_id=1,
+                    h_ctx=h_ctx,
+                    h_macro=h_macro_s,
+                    u_macro=u_macro_s,
+                    u_prev_beat=u_prev_ans,
+                    beat_idx=torch.full((bsz,), k, device=device, dtype=torch.long),
+                    micro_states=micro_states,
+                    prompt_u=prompt_u,
+                    prompt_role=prompt_role,
+                    prompt_mask=prompt_mask,
+                    hist_u=hist_u_cat,
+                    hist_role=hist_r_cat,
+                    hist_mask=hist_m_cat,
+                    prompt_ctx_h=prompt_ctx_h,
+                    r_prev_prompt=r_prev_prompt,
+                )
+                micro_states = self._masked_state_select(act_k, next_micro_states, micro_states)
+                r_prev_prompt = torch.where(act_k.unsqueeze(-1), r_prompt_k, r_prev_prompt)
+
+                b_out = self.micro_flow_head.sample(
+                    micro_cond_k,
+                    self.whitener,
+                    u_prev=(u_prev_ans if (s > 0 or k > 0) else None),
+                    u_macro=u_macro_s,
+                    steps=flow_steps,
+                    deterministic=deterministic,
+                    generator=rb_gen,
+                )
+                if self.uses_latent_pointer and self.prompt_pointer_head is not None:
+                    ptr_mic = self.prompt_pointer_head(
+                        q_state=h_micro_k,
+                        r_prompt=r_prompt_k,
+                        u_gen_prior=b_out["u_pred"],
+                        prompt_u=p_mic_u,
+                        prompt_role=p_mic_role,
+                        prompt_mask=p_mic_mask,
+                        visited_mask=ans_micro_visited,
+                        level_id=1,
+                        u_anchor=u_macro_s,
+                    )
+                    u_b_k, z_b_raw_k, _, _ = self._apply_pointer_fusion_inference(
+                        ptr_mic, b_out["u_pred"], prompt_beat_z_raw=p_mic_z_raw
+                    )
+                    micro_ptr_pi_list.append(ptr_mic["pi"].detach())
+                    if p_mic_u.size(1) > 0:
+                        upd_m_vis = act_k & ptr_mic["has_any_eff"] & (ptr_mic["pi"] >= 0.5)
+                        new_m_vis = torch.zeros_like(ans_micro_visited)
+                        new_m_vis.scatter_(
+                            1,
+                            ptr_mic["top1_idx"].unsqueeze(1).clamp(0, p_mic_u.size(1) - 1),
+                            upd_m_vis.unsqueeze(1),
+                        )
+                        ans_micro_visited = ans_micro_visited | new_m_vis
+                else:
+                    u_b_k = b_out["u_pred"]
+                    z_b_raw_k = b_out["z_raw_sphere"]
+                ans_beat_u_list.append(u_b_k)
+                ans_beat_raw_list.append(z_b_raw_k)
+                ans_beat_valid_list.append(act_k)
+
+                u_prev_cum = u_cum_sum.clone()
+                u_cum_sum = u_cum_sum + torch.where(act_k.unsqueeze(-1), u_b_k, zeros_u)
+                fuel = self.compute_fuel_gauge_features(
+                    u_curr=u_b_k,
+                    u_cum_sum=u_cum_sum,
+                    u_prev_cum_sum=u_prev_cum,
+                    u_macro=u_macro_s,
+                    u_prev=u_prev_ans,
+                    beat_idx=torch.full((bsz,), k, device=device, dtype=torch.long),
+                )
+                bs_prob = torch.sigmoid(self.predict_beat_stop_logit(h_micro_k, fuel))
+
+                hist_u_list.append(u_b_k.unsqueeze(1))
+                hist_role_list.append(torch.full((bsz, 1), 3, device=device, dtype=torch.long))
+                hist_mask_list.append(act_k.unsqueeze(1))
+
+                u_prev_ans = torch.where(act_k.unsqueeze(-1), u_b_k, u_prev_ans)
+                u_last_micro = torch.where(act_k.unsqueeze(-1), u_b_k, u_last_micro)
+                ans_active = act_k & (bs_prob < float(beat_stop_threshold))
+
+            if soft_deflator is not None:
+                has_cum = u_cum_sum.norm(p=2, dim=-1, keepdim=True) > 1e-4
+                u_sent_emit = torch.where(
+                    has_cum,
+                    F.normalize(u_cum_sum, p=2, dim=-1, eps=1e-6),
+                    u_macro_s,
+                )
+                soft_deflator.push(u_sent_emit, active_mask=sent_alive)
+
+            u_prev_macro = torch.where(sent_alive.unsqueeze(-1), u_macro_s, u_prev_macro)
+            if s + 1 < n_ans_sents:
+                ts_prob = torch.sigmoid(
+                    self.predict_turn_stop_logit(h_macro_s, u_macro_s, u_ctx, u_prev_macro, s)
+                )
+                sent_alive = sent_alive & (ts_prob < float(turn_stop_threshold))
 
         if ans_beat_raw_list:
             beats_raw = torch.stack(ans_beat_raw_list, dim=1)  # (B, K_a, d_z)
@@ -3599,6 +3972,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
             "think_ptr_top1_trace": think_ptr_top1_trace,
             "u_last_copied_think": u_last_copied_think.detach(),
             "has_copied_think": has_copied_think.detach(),
+            "ans_macros_u": torch.stack(ans_macros_u_list, dim=1).detach()
+            if ans_macros_u_list
+            else u_macro_0.unsqueeze(1).detach(),
         }
 
     @torch.no_grad()
@@ -3631,6 +4007,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
         max_pool_span_tokens: Optional[int] = None,
         deterministic_right_brain: bool = False,
         seed: int = 42,
+        whole_word_lock: Optional[bool] = None,
+        en_lexicon_penalty_weight: Optional[float] = None,
+        max_canvas_len: Optional[int] = None,
+        canvas_margin: Optional[int] = None,
+        coarse_proj_k: Optional[int] = None,
+        coarse_pi_threshold: float = 0.5,
+        pca_basis: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """Adaptive `<think>` -> `<answer>` bicameral closed-loop rollout driving `SimplexFlowBrocaV43`."""
         if feedback_mode not in ("p1_reencode", "latent_direct"):
@@ -3643,8 +4026,27 @@ class Phase5V6ReasoningPlanner(nn.Module):
         len_pred: Optional[AnchorV4ChunkLengthPredictor] = left_brain_bundle.get("length_predictor")
         lb_cfg: Dict[str, Any] = left_brain_bundle.get("config", {})
         warm_start_t = float(lb_cfg.get("warm_start_t", 0.35))
-        max_canvas_len = int(lb_cfg.get("max_canvas_len", 16))
-        canvas_margin = int(lb_cfg.get("canvas_margin", 4))
+        eff_max_canvas_len = (
+            int(lb_cfg.get("max_canvas_len", 16))
+            if max_canvas_len is None
+            else int(max_canvas_len)
+        )
+        eff_canvas_margin = (
+            int(lb_cfg.get("canvas_margin", 4))
+            if canvas_margin is None
+            else int(canvas_margin)
+        )
+        eff_whole_word_lock = (
+            bool(lb_cfg.get("whole_word_lock", False))
+            if whole_word_lock is None
+            else bool(whole_word_lock)
+        )
+        eff_en_lex_weight = (
+            float(lb_cfg.get("en_lexicon_penalty_weight", 0.0))
+            if en_lexicon_penalty_weight is None
+            else float(en_lexicon_penalty_weight)
+        )
+        eff_pca_basis = pca_basis if pca_basis is not None else left_brain_bundle.get("pca")
 
         device = next(self.parameters()).device
         bsz = len(prompt_texts)
@@ -3686,7 +4088,8 @@ class Phase5V6ReasoningPlanner(nn.Module):
             p_mic_role_enc = None
             p_mic_mask_enc = None
         if self.uses_clause_intact_pool:
-            eff_span_tokens = 28 if max_pool_span_tokens is None else int(max_pool_span_tokens)
+            default_span_toks = 40 if self.use_bilingual_chunker else 28
+            eff_span_tokens = default_span_toks if max_pool_span_tokens is None else int(max_pool_span_tokens)
             frozen_pool = build_clause_intact_knowledge_pool(
                 prompt_texts=prompt_texts,
                 external_knowledge_texts=external_knowledge_texts,
@@ -3697,6 +4100,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 max_span_tokens=eff_span_tokens,
                 pad_token_id=pad_id,
                 source_tag="turn_start_frozen",
+                use_bilingual_chunker=self.use_bilingual_chunker,
             )
         else:
             eff_span_tokens = 16 if max_pool_span_tokens is None else int(max_pool_span_tokens)
@@ -3782,6 +4186,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     narrow_top_m=2,
                     fallback_top_m=6,
                     fallback_min_prob=0.02,
+                    min_floor_spans=self.a_ids_min_floor_spans,
                 )
             else:
                 a_tokens, a_ids, a_mask, sel_info = self.knowledge_selector.select_and_pack(
@@ -3825,10 +4230,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 warm_start_t=warm_start_t,
                 revision_enabled=True,
                 use_utf8_viterbi=True,
-                canvas_margin=canvas_margin,
-                max_canvas_len=max_canvas_len,
+                canvas_margin=eff_canvas_margin,
+                max_canvas_len=eff_max_canvas_len,
                 pad_token_id=pad_id,
                 seed=int(step_seed),
+                whole_word_lock=eff_whole_word_lock,
+                en_lexicon_penalty_weight=eff_en_lex_weight,
+                context_allowlist_texts=prompt_texts,
             )
             gen_ids = dec_out["gen_ids"]
             gen_lens = dec_out["gen_lens"]
@@ -4044,6 +4452,11 @@ class Phase5V6ReasoningPlanner(nn.Module):
         ans_u_trace: List[List[torch.Tensor]] = [[] for _ in range(bsz)]
         beat_traces: List[Dict[str, Any]] = []
         ans_micro_visited = mic_query_excl_mask.clone()
+        soft_deflator: Optional[SoftTurnSpokenSubspaceDeflatorV6] = (
+            SoftTurnSpokenSubspaceDeflatorV6(bsz, self.d_z, r_max=16, device=device)
+            if self.use_soft_gs
+            else None
+        )
 
         for t_beat in range(int(max_ans_total_beats)):
             need_mask = torch.tensor(needs_new_macro, device=device, dtype=torch.bool)
@@ -4072,6 +4485,13 @@ class Phase5V6ReasoningPlanner(nn.Module):
                         deterministic=deterministic_right_brain,
                         generator=rb_gen,
                     )
+                    u_gen_mac = m_out["u_pred"]
+                    if soft_deflator is not None and sent_idx[b_i] >= 1:
+                        u_gen_mac, _ = soft_deflator.soft_deflate(
+                            u_gen_mac,
+                            alpha=self.current_soft_gs_alpha(),
+                            row_indices=b_i,
+                        )
                     if self.uses_latent_pointer and self.prompt_pointer_head is not None:
                         if sent_idx[b_i] == 0:
                             u_anc_mac_b = (
@@ -4084,7 +4504,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                         ptr_mac = self.prompt_pointer_head(
                             q_state=hm,
                             r_prompt=r_macro_ctx,
-                            u_gen_prior=m_out["u_pred"],
+                            u_gen_prior=u_gen_mac,
                             prompt_u=prompt_u[sb],
                             prompt_role=prompt_role[sb],
                             prompt_mask=prompt_mask[sb],
@@ -4093,11 +4513,16 @@ class Phase5V6ReasoningPlanner(nn.Module):
                             u_anchor=u_anc_mac_b,
                         )
                         u_m_new, _, z_m_wht_new, _ = self._apply_pointer_fusion_inference(
-                            ptr_mac, m_out["u_pred"], prompt_beat_z_raw=p_z_raw[sb]
+                            ptr_mac, u_gen_mac, prompt_beat_z_raw=p_z_raw[sb]
                         )
                     else:
-                        u_m_new = m_out["u_pred"]
-                        z_m_wht_new = m_out["z_wht_exact"]
+                        u_m_new = u_gen_mac
+                        if soft_deflator is not None and sent_idx[b_i] >= 1:
+                            _, z_m_wht_new = self.whitener.to_left_brain_pair(
+                                self.whitener.unit_to_wht_shell(u_m_new)
+                            )
+                        else:
+                            z_m_wht_new = m_out["z_wht_exact"]
                     ts_logit = self.predict_turn_stop_logit(
                         hm, u_m_new, u_ctx[sb], u_prev_macro[sb], sent_idx[b_i]
                     )
@@ -4183,6 +4608,36 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 z_chunk_wht = micro_out["z_wht_exact"]
                 u_pred_curr = micro_out["u_pred"]
 
+            # Native Route A coarse projection for free-gen answer micro beats (ptr_pi < threshold)
+            if (
+                coarse_proj_k is not None
+                and int(coarse_proj_k) > 0
+                and eff_pca_basis is not None
+                and hasattr(eff_pca_basis, "truncate_and_lift")
+            ):
+                k_proj = min(int(coarse_proj_k), int(self.d_z))
+                if ptr_mic_pi is not None:
+                    free_gen_mask = (
+                        ptr_mic_pi.to(device=device, dtype=torch.float32)
+                        < float(coarse_pi_threshold)
+                    )
+                else:
+                    free_gen_mask = torch.ones((bsz,), device=device, dtype=torch.bool)
+                if bool(free_gen_mask.any()):
+                    z_raw_k, z_wht_k, u_k = eff_pca_basis.truncate_and_lift(
+                        z_chunk_wht, k_proj, self.whitener
+                    )
+                    m_fg = free_gen_mask.unsqueeze(-1)
+                    z_chunk_raw = torch.where(
+                        m_fg, z_raw_k.to(device=device, dtype=z_chunk_raw.dtype), z_chunk_raw
+                    )
+                    z_chunk_wht = torch.where(
+                        m_fg, z_wht_k.to(device=device, dtype=z_chunk_wht.dtype), z_chunk_wht
+                    )
+                    u_pred_curr = torch.where(
+                        m_fg, u_k.to(device=device, dtype=u_pred_curr.dtype), u_pred_curr
+                    )
+
             pfx_ans = [
                 (prompt_texts[b_i] or "") + "".join(spoken_all_beats[b_i])
                 for b_i in range(bsz)
@@ -4246,6 +4701,14 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     first_stop_beat[b_i] = t_beat + 1
 
                 if b_stop:
+                    if soft_deflator is not None:
+                        sb_push = slice(b_i, b_i + 1)
+                        u_sent_emit = u_cum_sum[sb_push]
+                        if float(u_sent_emit.norm(p=2, dim=-1).item()) > 1e-4:
+                            u_push = F.normalize(u_sent_emit, p=2, dim=-1, eps=1e-6)
+                        else:
+                            u_push = u_macro_cur[sb_push]
+                        soft_deflator.push(u_push, row_indices=b_i)
                     u_prev_macro[b_i] = u_macro_cur[b_i]
                     u_last_micro[b_i] = u_feedback[b_i]
                     needs_new_macro[b_i] = True
@@ -4564,6 +5027,18 @@ def load_phase5_v6_planner(
     else:
         pure_scalar_gate = False
 
+    use_soft_gs = bool(cfg.get("use_soft_gs", "soft_gs_alpha_logit" in planner_sd))
+    soft_gs_alpha_max = float(cfg.get("soft_gs_alpha_max", 0.58))
+    soft_gs_alpha_init_logit = float(cfg.get("soft_gs_alpha_init_logit", 0.0))
+    soft_gs_loss_weight = float(cfg.get("soft_gs_loss_weight", 0.25))
+    a_ids_min_floor_spans = int(cfg.get("a_ids_min_floor_spans", 0))
+    use_bilingual_chunker = bool(cfg.get("use_bilingual_chunker", False))
+    max_en_chunk_tokens = int(cfg.get("max_en_chunk_tokens", 36))
+    ans_copy_hi_thresh = float(cfg.get("ans_copy_hi_thresh", 0.80))
+    ans_copy_lo_thresh = float(cfg.get("ans_copy_lo_thresh", 0.72))
+    raw_margin_thr = cfg.get("ans_copy_margin_thresh", None)
+    ans_copy_margin_thresh = None if raw_margin_thr is None else float(raw_margin_thr)
+
     planner = Phase5V6ReasoningPlanner(
         backbone_mode=backbone_mode,
         d_z=d_z,
@@ -4593,6 +5068,16 @@ def load_phase5_v6_planner(
         d_ptr=d_ptr,
         copy_snap_threshold=copy_snap_threshold,
         pure_scalar_gate=pure_scalar_gate,
+        use_soft_gs=use_soft_gs,
+        soft_gs_alpha_max=soft_gs_alpha_max,
+        soft_gs_alpha_init_logit=soft_gs_alpha_init_logit,
+        soft_gs_loss_weight=soft_gs_loss_weight,
+        a_ids_min_floor_spans=a_ids_min_floor_spans,
+        use_bilingual_chunker=use_bilingual_chunker,
+        max_en_chunk_tokens=max_en_chunk_tokens,
+        ans_copy_hi_thresh=ans_copy_hi_thresh,
+        ans_copy_lo_thresh=ans_copy_lo_thresh,
+        ans_copy_margin_thresh=ans_copy_margin_thresh,
     )
     planner.load_state_dict(planner_sd, strict=True)
     planner = planner.float().to(dev).eval()

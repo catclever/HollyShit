@@ -51,17 +51,22 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from model.phase1_charencoder_v3_cuda import HolographicCharEncoderV3CUDA
-from model.phase4_v43_utf8_utils import split_into_micro_chunks_by_tokens
+from model.phase4_v43_utf8_utils import (
+    split_into_bilingual_micro_chunks,
+    split_into_micro_chunks_by_tokens,
+)
 from model.phase5_v6_reasoning_deltanet import (
     FrozenKnowledgePool,
     Phase5V6ReasoningPlanner,
     PureZGodWhitenerV5,
+    SoftTurnSpokenSubspaceDeflatorV6,
     VALID_BACKBONE_MODES,
     _split_text_intact_clauses,
     build_clause_intact_knowledge_pool,
     export_phase5_v6_safetensors,
     load_frozen_simplex_broca_v43,
 )
+from training.phase4_v44_coarse_utils import PrincipalSubspaceBasis
 from training.core.char_tokenizer import CharTokenizer
 from training.infra.bicameral_runtime_utils import (
     _fmt_f3,
@@ -186,6 +191,45 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--d_sel", type=int, default=256)
     p.add_argument("--copy_snap_threshold", type=float, default=0.80)
 
+    # Phase 5 v6.3 Route A Stage A2 opt-in upgrades (all default to legacy v6 behavior)
+    p.add_argument(
+        "--v63_preset",
+        action="store_true",
+        default=False,
+        help="Activate full Phase 5 v6.3 A2 configuration (overrides only flags left at legacy defaults).",
+    )
+    p.add_argument(
+        "--use_soft_gs",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable differentiable Soft Gram-Schmidt macro progression (v6.3).",
+    )
+    p.add_argument("--soft_gs_alpha_max", type=float, default=0.58)
+    p.add_argument("--soft_gs_alpha_init_logit", type=float, default=0.0)
+    p.add_argument("--soft_gs_loss_weight", type=float, default=0.25)
+    p.add_argument("--a_ids_min_floor_spans", type=int, default=0)
+    p.add_argument(
+        "--use_bilingual_chunker",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable bilingual semantic-density micro-chunker (ZH <=12t, EN <=36t whole-word).",
+    )
+    p.add_argument("--ans_copy_hi_thresh", type=float, default=0.80)
+    p.add_argument("--ans_copy_lo_thresh", type=float, default=0.72)
+    p.add_argument("--ans_copy_margin_thresh", type=float, default=None)
+    p.add_argument(
+        "--warm_start_v6_ckpt",
+        type=str,
+        default=None,
+        help="Optional existing v6 .safetensors or resume_*.pt checkpoint to warm-start from at step 0.",
+    )
+    p.add_argument(
+        "--eval_coarse_proj_k",
+        type=int,
+        default=None,
+        help="Optional Route A coarse PCA projection rank during closed-loop eval (e.g. 128 under --v63_preset).",
+    )
+
     # Optimization & BF16 schedule
     p.add_argument("--batch_size", type=int, default=16)
     p.add_argument("--grad_accum", type=int, default=4)
@@ -239,6 +283,46 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", type=str, default="auto")
     p.add_argument("--seed", type=int, default=42)
     return p
+
+
+_V63_PRESET_SPECS: Tuple[Tuple[str, Any, Tuple[str, ...]], ...] = (
+    ("use_soft_gs", True, ("--use_soft_gs", "--no-use_soft_gs")),
+    ("a_ids_min_floor_spans", 2, ("--a_ids_min_floor_spans",)),
+    ("use_bilingual_chunker", True, ("--use_bilingual_chunker", "--no-use_bilingual_chunker")),
+    ("ans_copy_hi_thresh", 0.65, ("--ans_copy_hi_thresh",)),
+    ("ans_copy_lo_thresh", 0.52, ("--ans_copy_lo_thresh",)),
+    ("ans_copy_margin_thresh", 0.10, ("--ans_copy_margin_thresh",)),
+    ("copy_snap_threshold", 0.55, ("--copy_snap_threshold",)),
+    ("max_sent_chars", 120, ("--max_sent_chars",)),
+    ("kb_span_tokens", 40, ("--kb_span_tokens",)),
+    ("max_chunk_tokens", 36, ("--max_chunk_tokens",)),
+    ("eval_coarse_proj_k", 128, ("--eval_coarse_proj_k",)),
+)
+
+
+def apply_v63_preset(
+    args: argparse.Namespace,
+    raw_argv: Optional[Sequence[str]] = None,
+) -> argparse.Namespace:
+    """Apply Phase 5 v6.3 A2 defaults when `--v63_preset` is set, respecting explicit CLI overrides."""
+    if not bool(getattr(args, "v63_preset", False)):
+        return args
+    seen_flags: set[str] = set()
+    if raw_argv is not None:
+        for tok in raw_argv:
+            if isinstance(tok, str) and tok.startswith("--"):
+                seen_flags.add(tok.split("=", 1)[0])
+    for attr_name, preset_val, cli_flags in _V63_PRESET_SPECS:
+        if not any(fl in seen_flags for fl in cli_flags):
+            setattr(args, attr_name, preset_val)
+    return args
+
+
+def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    """Parse CLI arguments and apply `--v63_preset` overrides cleanly."""
+    raw_argv = list(sys.argv[1:]) if argv is None else list(argv)
+    args = build_arg_parser().parse_args(raw_argv)
+    return apply_v63_preset(args, raw_argv=raw_argv)
 
 
 def _warmup_cosine_lr(
@@ -412,6 +496,32 @@ def _split_primary_sentences_preserving_text(text: str, max_sent_chars: int = 88
     return merged
 
 
+def _chunk_beats_for_training(
+    text: str,
+    tokenizer: Any,
+    target_chunk_tokens: int = 10,
+    max_chunk_tokens: int = 12,
+    use_bilingual_chunker: bool = False,
+) -> List[str]:
+    """Split text into micro-beats, preserving ZH 10/12 and EN 28/max_chunk_tokens under v6.3."""
+    if use_bilingual_chunker:
+        en_max = max(12, int(max_chunk_tokens))
+        return split_into_bilingual_micro_chunks(
+            text,
+            tokenizer,
+            target_zh_tokens=min(int(target_chunk_tokens), 10),
+            max_zh_tokens=12,
+            target_en_tokens=min(28, en_max),
+            max_en_tokens=en_max,
+        )
+    return split_into_micro_chunks_by_tokens(
+        text,
+        tokenizer,
+        target_chunk_tokens=int(target_chunk_tokens),
+        max_chunk_tokens=int(max_chunk_tokens),
+    )
+
+
 def decompose_target_into_macro_and_beats(
     raw_tgt: str,
     tokenizer: Any,
@@ -419,6 +529,7 @@ def decompose_target_into_macro_and_beats(
     max_beats_per_sent: int = 8,
     target_chunk_tokens: int = 10,
     max_chunk_tokens: int = 12,
+    use_bilingual_chunker: bool = False,
 ) -> List[Tuple[str, List[str]]]:
     """Losslessly decompose `raw_tgt` into `[(macro_sent, [beat_0, ...]), ...]`."""
     primary_sents = _split_primary_sentences_preserving_text(
@@ -441,11 +552,12 @@ def decompose_target_into_macro_and_beats(
     for m_seg in macro_candidates:
         if not m_seg or not m_seg.strip():
             continue
-        cks = split_into_micro_chunks_by_tokens(
+        cks = _chunk_beats_for_training(
             m_seg,
             tokenizer,
             target_chunk_tokens=int(target_chunk_tokens),
             max_chunk_tokens=int(max_chunk_tokens),
+            use_bilingual_chunker=bool(use_bilingual_chunker),
         )
         cks = [ck for ck in cks if ck]
         if not cks:
@@ -471,8 +583,9 @@ def _build_pure_prompt_beats_and_micros(
     target_chunk_tokens: int = 10,
     max_chunk_tokens: int = 12,
     unk_id: int = 0,
+    use_bilingual_chunker: bool = False,
 ) -> Tuple[List[List[int]], List[int], List[List[int]], List[int], List[List[int]]]:
-    """Build strictly turn-start pure-prompt clause beats, `<=12t` micro beats, and intact KB spans (#039).
+    """Build strictly turn-start pure-prompt clause beats, micro beats, and intact KB spans (#039).
 
     Returns `(prompt_beat_ids, prompt_beat_roles, prompt_micro_ids, prompt_micro_roles, kb_span_ids)`.
     """
@@ -485,7 +598,10 @@ def _build_pure_prompt_beats_and_micros(
         clause_txts = [str(b) for b in explicit_beats if str(b).strip()]
     else:
         clause_txts = _split_text_intact_clauses(
-            prompt_text or " ", tokenizer, max_span_tokens=l_clause
+            prompt_text or " ",
+            tokenizer,
+            max_span_tokens=l_clause,
+            use_bilingual_chunker=bool(use_bilingual_chunker),
         )
     if not clause_txts:
         clause_txts = [prompt_text.strip() if (prompt_text and prompt_text.strip()) else " "]
@@ -520,11 +636,12 @@ def _build_pure_prompt_beats_and_micros(
         pb_roles.append(int(rl_c))
         kb_ids.append(ids_c)
 
-        sub_cks = split_into_micro_chunks_by_tokens(
+        sub_cks = _chunk_beats_for_training(
             txt_c,
             tokenizer,
             target_chunk_tokens=int(target_chunk_tokens),
             max_chunk_tokens=l_mic,
+            use_bilingual_chunker=bool(use_bilingual_chunker),
         )
         sub_cks = [ck for ck in sub_cks if ck] or [txt_c[:l_mic] or " "]
         for ck in sub_cks:
@@ -576,6 +693,7 @@ class DualSourceReasoningSamplerV6:
         max_train_rows: int = 0,
         max_cot_rows: int = 0,
         seed: int = 42,
+        use_bilingual_chunker: bool = False,
     ) -> None:
         self.tokenizer = tokenizer
         self.pad_id = int(getattr(tokenizer, "pad_token_id", 256))
@@ -583,6 +701,7 @@ class DualSourceReasoningSamplerV6:
         self.cot_mix_ratio = min(max(float(cot_mix_ratio), 0.0), 1.0)
         self.mix_50k_prob = min(max(float(mix_50k_prob), 0.0), 1.0)
         self.base_zh_oversample = max(0.0, float(base_zh_oversample))
+        self.use_bilingual_chunker = bool(use_bilingual_chunker)
 
         self.max_prompt_beats = max(1, int(max_prompt_beats))
         self.max_prompt_micro_beats = max(1, int(max_prompt_micro_beats))
@@ -628,6 +747,7 @@ class DualSourceReasoningSamplerV6:
                 max_beats_per_sent=self.max_beats_per_sent,
                 target_chunk_tokens=self.target_chunk_tokens,
                 max_chunk_tokens=self.max_chunk_tokens,
+                use_bilingual_chunker=self.use_bilingual_chunker,
             ):
                 ms_st = m_sent.strip()
                 if len(ms_st) >= 4:
@@ -868,6 +988,7 @@ class DualSourceReasoningSamplerV6:
                 max_beats_per_sent=m_max,
                 target_chunk_tokens=self.target_chunk_tokens,
                 max_chunk_tokens=l_ck,
+                use_bilingual_chunker=self.use_bilingual_chunker,
             )
             if not cand_sents:
                 continue
@@ -914,6 +1035,7 @@ class DualSourceReasoningSamplerV6:
             target_chunk_tokens=self.target_chunk_tokens,
             max_chunk_tokens=self.max_chunk_tokens,
             unk_id=self.unk_id,
+            use_bilingual_chunker=self.use_bilingual_chunker,
         )
         return {
             "source_kind": "base",
@@ -944,6 +1066,7 @@ class DualSourceReasoningSamplerV6:
             target_chunk_tokens=self.target_chunk_tokens,
             max_chunk_tokens=self.max_chunk_tokens,
             unk_id=self.unk_id,
+            use_bilingual_chunker=self.use_bilingual_chunker,
         )
 
         think_ids: List[List[int]] = []
@@ -967,6 +1090,7 @@ class DualSourceReasoningSamplerV6:
                 max_beats_per_sent=self.max_beats_per_sent,
                 target_chunk_tokens=self.target_chunk_tokens,
                 max_chunk_tokens=self.max_chunk_tokens,
+                use_bilingual_chunker=self.use_bilingual_chunker,
             )
             ans_window.extend(dec)
         if not ans_window:
@@ -1641,6 +1765,7 @@ def _build_val_eval_batch_v6(
             max_beats_per_sent=m_max,
             target_chunk_tokens=args.target_chunk_tokens,
             max_chunk_tokens=l_ck,
+            use_bilingual_chunker=sampler.use_bilingual_chunker,
         )
         if not sents1:
             continue
@@ -1653,6 +1778,7 @@ def _build_val_eval_batch_v6(
             target_chunk_tokens=sampler.target_chunk_tokens,
             max_chunk_tokens=sampler.max_chunk_tokens,
             unk_id=sampler.unk_id,
+            use_bilingual_chunker=sampler.use_bilingual_chunker,
         )
         items.append(
             {
@@ -1698,6 +1824,8 @@ def _select_stratified_val_closed_loop_prompts(
     val_recs: List[dict],
     tokenizer: Any,
     n_prompts: int = 24,
+    use_bilingual_chunker: bool = False,
+    max_chunk_tokens: int = 12,
 ) -> List[Dict[str, Any]]:
     """Select unseen Val-1000 prompts stratified across QA, Dialogue, and Code."""
     if not val_recs:
@@ -1730,7 +1858,13 @@ def _select_stratified_val_closed_loop_prompts(
         tgt = str(r.get("target_text", "") or "").strip()
         if not tgt:
             continue
-        cks = split_into_micro_chunks_by_tokens(tgt, tokenizer, 10, 12)
+        cks = _chunk_beats_for_training(
+            tgt,
+            tokenizer,
+            target_chunk_tokens=10,
+            max_chunk_tokens=int(max_chunk_tokens),
+            use_bilingual_chunker=bool(use_bilingual_chunker),
+        )
         ents = extract_shared_context_entities(ctx, tgt) if ctx else []
         valid_len_bonus = 1 if (len(ctx) >= 4 and len(tgt) >= 6) else 0
         scored_by_dom[bucket].append(
@@ -2078,6 +2212,11 @@ def evaluate_val_latent_v6(
 
     chain_pred_u: List[List[torch.Tensor]] = [[] for _ in range(n)]
     chain_gt_u: List[List[torch.Tensor]] = [[] for _ in range(n)]
+    soft_deflator: Optional[SoftTurnSpokenSubspaceDeflatorV6] = (
+        SoftTurnSpokenSubspaceDeflatorV6(n, d_z, r_max=16, device=device)
+        if planner.use_soft_gs
+        else None
+    )
 
     for s in range(s_max):
         act_s = s_val[:, s]
@@ -2099,12 +2238,17 @@ def evaluate_val_latent_v6(
             deterministic=False,
             generator=gen,
         )
+        u_gen_mac_s = m_out["u_pred"]
+        if soft_deflator is not None and s >= 1:
+            u_gen_mac_s, _ = soft_deflator.soft_deflate(
+                u_gen_mac_s, alpha=planner.current_soft_gs_alpha(), row_indices=idx_s
+            )
         if planner.uses_latent_pointer and planner.prompt_pointer_head is not None:
             u_anc_m = u_query[idx_s] if s == 0 else u_prev_macro[idx_s]
             ptr_m = planner.prompt_pointer_head(
                 q_state=hm_s[idx_s],
                 r_prompt=r_macro_ctx[idx_s],
-                u_gen_prior=m_out["u_pred"],
+                u_gen_prior=u_gen_mac_s,
                 prompt_u=prompt_u[idx_s],
                 prompt_role=prompt_role[idx_s],
                 prompt_mask=prompt_mask[idx_s],
@@ -2113,11 +2257,16 @@ def evaluate_val_latent_v6(
                 u_anchor=u_anc_m,
             )
             u_m_pred, z_m_raw_pred, _, _ = planner._apply_pointer_fusion_inference(
-                ptr_m, m_out["u_pred"], prompt_beat_z_raw=p_z[idx_s]
+                ptr_m, u_gen_mac_s, prompt_beat_z_raw=p_z[idx_s]
             )
         else:
-            u_m_pred = m_out["u_pred"]
-            z_m_raw_pred = m_out["z_raw_sphere"]
+            u_m_pred = u_gen_mac_s
+            if soft_deflator is not None and s >= 1:
+                z_m_raw_pred, _ = planner.whitener.to_left_brain_pair(
+                    planner.whitener.unit_to_wht_shell(u_m_pred)
+                )
+            else:
+                z_m_raw_pred = m_out["z_raw_sphere"]
 
         m_gt_u_raw = F.normalize(sent_z[idx_s, s], p=2, dim=-1, eps=1e-6)
         m_hat_u_raw = F.normalize(z_m_raw_pred, p=2, dim=-1, eps=1e-6)
@@ -2204,6 +2353,8 @@ def evaluate_val_latent_v6(
             u_last_micro = torch.where(act_b.unsqueeze(-1), u_cur_gt, u_last_micro)
 
         u_prev_macro = torch.where(act_s.unsqueeze(-1), u_sent_gt[:, s], u_prev_macro)
+        if soft_deflator is not None:
+            soft_deflator.push(u_sent_gt[:, s], active_mask=act_s)
 
     intra_hits: List[float] = []
     trap_flags: List[float] = []
@@ -2389,6 +2540,7 @@ def evaluate_bilingual_showcase_and_val_closed_loop(
         max_active_len=int(args.max_active_len),
         deterministic_right_brain=False,
         seed=int(args.seed) + 1111,
+        coarse_proj_k=getattr(args, "eval_coarse_proj_k", None),
     )
     showcase_rows: List[Dict[str, Any]] = []
     for idx, meta in enumerate(CURATED_BILINGUAL_SHOWCASE_PROMPTS):
@@ -2453,6 +2605,7 @@ def evaluate_bilingual_showcase_and_val_closed_loop(
             max_active_len=int(args.max_active_len),
             deterministic_right_brain=False,
             seed=int(args.seed) + 2222 + st,
+            coarse_proj_k=getattr(args, "eval_coarse_proj_k", None),
         )
         traces = roll["beat_traces"]
         for b_loc in range(ed - st):
@@ -2690,6 +2843,132 @@ def run_milestone_eval_v6(
 # ---------------------------------------------------------------------------
 
 
+def attach_p4_pca_basis_if_present(
+    left_bundle: Dict[str, Any],
+    p4_ckpt: str,
+    device: torch.device,
+) -> Optional[PrincipalSubspaceBasis]:
+    """Read `pca.*` tensors from `--p4_ckpt` `.safetensors` (v4.4/v4.5) and populate `left_bundle["pca"]`."""
+    if not p4_ckpt or not os.path.exists(p4_ckpt):
+        return None
+    sf_path: Optional[str] = None
+    if os.path.isdir(p4_ckpt):
+        for fn in sorted(os.listdir(p4_ckpt)):
+            full = os.path.join(p4_ckpt, fn)
+            if fn.endswith(".safetensors") and os.path.isfile(full):
+                sf_path = full
+    elif p4_ckpt.endswith(".safetensors") and os.path.isfile(p4_ckpt):
+        sf_path = p4_ckpt
+
+    if sf_path is None:
+        return None
+
+    from safetensors.torch import load_file as load_safetensors_file
+
+    tensors = load_safetensors_file(sf_path)
+    if (
+        "pca.mu_sub" in tensors
+        and "pca.V_all" in tensors
+        and "pca.evr_cumsum" in tensors
+    ):
+        pca_basis = PrincipalSubspaceBasis.from_safetensors_dict(tensors, device=device)
+        left_bundle["pca"] = pca_basis
+        return pca_basis
+    return None
+
+
+def load_warm_start_v6_weights(
+    planner: Phase5V6ReasoningPlanner,
+    ckpt_path: str,
+) -> Dict[str, Any]:
+    """Warm-start a v6.3 planner from an existing v6 `.safetensors` or `resume_*.pt` checkpoint.
+
+    Loads with `strict=False` and strictly verifies:
+      - ZERO unexpected keys exist, and
+      - ONLY expected new v6.3 parameters (e.g. `soft_gs_alpha_logit` when `use_soft_gs=True`) are missing.
+    """
+    if not ckpt_path or not os.path.exists(ckpt_path):
+        raise FileNotFoundError(f"Warm-start checkpoint not found: {ckpt_path}")
+
+    sf_path: Optional[str] = None
+    pt_path: Optional[str] = None
+    if os.path.isdir(ckpt_path):
+        sf_cands: List[str] = []
+        pt_cands: List[str] = []
+        for fn in sorted(os.listdir(ckpt_path)):
+            full = os.path.join(ckpt_path, fn)
+            if not os.path.isfile(full):
+                continue
+            if fn.endswith(".safetensors"):
+                sf_cands.append(full)
+            elif fn.endswith(".pt") and ("resume" in fn or "phase5" in fn):
+                pt_cands.append(full)
+        if sf_cands:
+            sf_path = sf_cands[-1]
+        elif pt_cands:
+            pt_path = pt_cands[-1]
+    elif ckpt_path.endswith(".safetensors"):
+        sf_path = ckpt_path
+    else:
+        pt_path = ckpt_path
+
+    if sf_path is not None:
+        from safetensors.torch import load_file as load_safetensors_file
+
+        raw_tensors = load_safetensors_file(sf_path)
+        if any(k.startswith("planner.") for k in raw_tensors.keys()):
+            planner_sd = {
+                k[len("planner.") :]: v.float()
+                for k, v in raw_tensors.items()
+                if k.startswith("planner.")
+            }
+        else:
+            planner_sd = {k: v.float() for k, v in raw_tensors.items()}
+        src_path = sf_path
+        src_fmt = "safetensors"
+    elif pt_path is not None:
+        raw = torch.load(pt_path, map_location="cpu", weights_only=False)
+        if not isinstance(raw, dict):
+            raise ValueError(f"Unsupported warm-start payload in {pt_path}: {type(raw)!r}")
+        raw_sd = (
+            raw.get("planner_state_dict")
+            or raw.get("model_state_dict")
+            or raw.get("state_dict")
+            or raw
+        )
+        planner_sd = {
+            (k[len("planner.") :] if k.startswith("planner.") else k): v.float()
+            for k, v in raw_sd.items()
+        }
+        src_path = pt_path
+        src_fmt = "pt"
+    else:
+        raise FileNotFoundError(f"No valid .safetensors or .pt warm-start checkpoint in: {ckpt_path}")
+
+    incompatible = planner.load_state_dict(planner_sd, strict=False)
+    missing_keys = list(incompatible.missing_keys)
+    unexpected_keys = list(incompatible.unexpected_keys)
+
+    if unexpected_keys:
+        raise RuntimeError(
+            f"Warm-start from {src_path!r} found unexpected keys (must be 0): {unexpected_keys}"
+        )
+    allowed_missing = {"soft_gs_alpha_logit"} if planner.use_soft_gs else set()
+    disallowed_missing = sorted(set(missing_keys) - allowed_missing)
+    if disallowed_missing:
+        raise RuntimeError(
+            f"Warm-start from {src_path!r} has unexpected missing keys: {disallowed_missing} "
+            f"(allowed={sorted(allowed_missing)})"
+        )
+    return {
+        "source_path": src_path,
+        "format": src_fmt,
+        "missing_keys": missing_keys,
+        "unexpected_keys": unexpected_keys,
+        "loaded_keys": len(planner_sd),
+    }
+
+
 def _compute_planner_mode_entropy(planner: Phase5V6ReasoningPlanner) -> float:
     probs = planner.micro_flow_head.branch_load_ema.detach().float().clamp(min=1e-6)
     probs = probs / probs.sum().clamp(min=1e-6)
@@ -2826,6 +3105,16 @@ def train_phase5_v6_reasoning(
             f"(amp={amp_dtype}, thresholds={thresholds})",
             flush=True,
         )
+    elif getattr(args, "warm_start_v6_ckpt", None):
+        ws_info = load_warm_start_v6_weights(planner, str(args.warm_start_v6_ckpt))
+        # Re-enforce bit-exact Left-Brain whitening coordinate lock after warm-start
+        planner.whitener.g_mean.copy_(left_g_mean)
+        planner.whitener.g_std.copy_(left_g_std)
+        print(
+            f"[WARM_START] Loaded {ws_info['source_path']} ({ws_info['format']}, "
+            f"loaded={ws_info['loaded_keys']}, missing={ws_info['missing_keys']}, unexpected=[])",
+            flush=True,
+        )
 
     milestone_set = _parse_milestone_steps(getattr(args, "milestone_steps", ""))
     planner.train()
@@ -2920,12 +3209,17 @@ def train_phase5_v6_reasoning(
                 }
                 row.update(acc_metrics)
                 history.append(row)
+                sgs_tag = (
+                    f" sgs={row.get('loss_soft_gs', 0.0):.4f}(a={row.get('soft_gs_alpha', 0.0):.3f})"
+                    if planner.use_soft_gs
+                    else ""
+                )
                 print(
                     f"[p5_v6] step {step}/{max_steps} | total={row['loss_total']:.4f} "
                     f"mic_f={row['loss_micro_flow']:.4f} mac_f={row['loss_macro_flow']:.4f} "
                     f"nt={row['loss_need_think']:.4f} ptr={row['loss_ptr']:.4f} "
                     f"gate={row['loss_ptr_gate']:.4f} pi={row['ptr_pi_mean']:.3f} "
-                    f"sel={row['loss_selector']:.4f} H={mode_ent:.3f} "
+                    f"sel={row['loss_selector']:.4f}{sgs_tag} H={mode_ent:.3f} "
                     f"lr={cur_lr:.2e} {steps_per_s:.2f} st/s ({elapsed_now:.1f}s)",
                     flush=True,
                 )
@@ -3019,7 +3313,7 @@ def train_phase5_v6_reasoning(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
-    args = build_arg_parser().parse_args(argv)
+    args = parse_args(argv)
     assert_colab_drive_mounted(args.out_dir)
     set_seed(int(args.seed))
     device = resolve_device(args.device)
@@ -3030,6 +3324,15 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     p1_bundle = load_frozen_phase1_v3_encoder(args.p1_ckpt, device)
     encoder: HolographicCharEncoderV3CUDA = p1_bundle["encoder"]
     left_bundle = load_frozen_simplex_broca_v43(args.p4_ckpt, p1_bundle=p1_bundle, device=device)
+    pca_basis = attach_p4_pca_basis_if_present(left_bundle, args.p4_ckpt, device)
+    if pca_basis is not None:
+        k_log = min(128, int(pca_basis.d_z))
+        evr_k = float(pca_basis.evr_cumsum[k_log - 1].item())
+        print(
+            f"[P4_PCA] Loaded pca.* from {args.p4_ckpt} (d_z={pca_basis.d_z}, "
+            f"EVR@{k_log}={evr_k * 100:.1f}%, eval_coarse_proj_k={args.eval_coarse_proj_k})",
+            flush=True,
+        )
 
     sampler = DualSourceReasoningSamplerV6(
         tokenizer=tokenizer,
@@ -3054,6 +3357,7 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         max_train_rows=args.max_train_rows,
         max_cot_rows=args.max_cot_rows,
         seed=args.seed,
+        use_bilingual_chunker=bool(args.use_bilingual_chunker),
     )
     print(
         f"[DATA] omni={len(sampler.omni_pairs)} (zh={len(sampler.omni_zh_idx)}, en={len(sampler.omni_en_idx)}) | "
@@ -3085,10 +3389,25 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         d_ptr=int(args.d_ptr),
         copy_snap_threshold=float(args.copy_snap_threshold),
         pure_scalar_gate=bool(args.pure_scalar_gate),
+        use_soft_gs=bool(args.use_soft_gs),
+        soft_gs_alpha_max=float(args.soft_gs_alpha_max),
+        soft_gs_alpha_init_logit=float(args.soft_gs_alpha_init_logit),
+        soft_gs_loss_weight=float(args.soft_gs_loss_weight),
+        a_ids_min_floor_spans=int(args.a_ids_min_floor_spans),
+        use_bilingual_chunker=bool(args.use_bilingual_chunker),
+        max_en_chunk_tokens=max(12, int(args.max_chunk_tokens)),
+        ans_copy_hi_thresh=float(args.ans_copy_hi_thresh),
+        ans_copy_lo_thresh=float(args.ans_copy_lo_thresh),
+        ans_copy_margin_thresh=(
+            None if args.ans_copy_margin_thresh is None else float(args.ans_copy_margin_thresh)
+        ),
     ).to(device)
     n_params = sum(p.numel() for p in planner.parameters())
     print(
         f"[MODEL] Phase5V6ReasoningPlanner mode={planner.backbone_mode} pure_scalar_gate={planner.pure_scalar_gate} "
+        f"use_soft_gs={planner.use_soft_gs} floor_spans={planner.a_ids_min_floor_spans} "
+        f"bilingual_chunker={planner.use_bilingual_chunker} "
+        f"ans_ptr=({planner.ans_copy_hi_thresh}/{planner.ans_copy_lo_thresh}/m={planner.ans_copy_margin_thresh}) "
         f"d_model={planner.d_model} layers={planner.num_macro_layers}/{planner.num_micro_layers}/{planner.num_flow_layers} "
         f"params={n_params:,} ({n_params / 1e6:.2f}M)",
         flush=True,
@@ -3126,7 +3445,11 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         encoder, planner.whitener, val_raw_batch, pad_id, device, use_bf16=bool(args.bf16)
     )
     cl_prompts = _select_stratified_val_closed_loop_prompts(
-        sampler.val_recs, tokenizer, n_prompts=int(args.eval_closed_loop_prompts)
+        sampler.val_recs,
+        tokenizer,
+        n_prompts=int(args.eval_closed_loop_prompts),
+        use_bilingual_chunker=bool(args.use_bilingual_chunker),
+        max_chunk_tokens=int(args.max_chunk_tokens),
     )
 
     tr_res = train_phase5_v6_reasoning(
