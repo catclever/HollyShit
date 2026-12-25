@@ -849,11 +849,12 @@ def train_phase4_v46(
                    "elapsed_s": round(time.perf_counter() - t0, 2), **acc}
             history.append(row)
             print("[v46] " + " ".join(f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)
+        # Save resume checkpoint BEFORE periodic eval so an eviction during eval never loses computed steps.
+        if int(args.save_every) > 0 and step % int(args.save_every) == 0:
+            _save_resume(args.output_dir, model, opt, sched, step, py_rng, history, evals, step0_ref, args, dev, gen)
         if eval_pack is not None and int(args.eval_every) > 0 and step % int(args.eval_every) == 0:
             _eval(step)
             model.train()
-        if int(args.save_every) > 0 and step % int(args.save_every) == 0:
-            _save_resume(args.output_dir, model, opt, sched, step, py_rng, history, evals, step0_ref, args, dev, gen)
 
     end_step = max(start, last_step)
     fp_end = assert_base_frozen(model, fp0)
