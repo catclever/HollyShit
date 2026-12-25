@@ -598,6 +598,59 @@ class TestPhase4V46CartridgeLeftBrain(unittest.TestCase):
         self.assertEqual(self.lb.trainable_parameters("zh_exact"), [])
         self.assertEqual(sum(p.numel() for p in self.lb.trainable_parameters("en")), rep["en_mode_trainable_total"])
 
+    def test_en_boost_alnum_ptr_uses_cartridge_digits_and_case_not_ascii_ids(self) -> None:
+        from model.p15_en_bpe_cartridge import CASE_LOWER, CASE_TITLE, CASE_UPPER
+        from model.phase4_v43_simplex_flow_cuda import _compute_rarity_pointer_loss
+
+        heads = self.lb.en_heads
+        assert heads is not None
+        # Digit lookup must be False for specials and BPE pieces (including IDs 48..57 & 65..90)
+        self.assertFalse(bool(heads.is_digit_token[: self.cart.passthrough_offset].any().item()))
+        self.assertEqual(int(heads.is_digit_token.sum().item()), 10)  # ASCII '0'..'9'
+        for d in "0123456789":
+            enc = self.cart.encode(d)
+            self.assertEqual(len(enc.ids), 1)
+            self.assertTrue(bool(heads.is_digit_token[enc.ids[0]].item()))
+
+        # Compare pointer loss when target is BPE ID 50 (common lowercase piece) with 4+ batch occurrences:
+        # explicit boost_ptr_mask=False must NOT falsely boost ID 50, whereas boost_ptr_mask=True MUST.
+        B, L, M = 1, 4, 4
+        tgt = torch.full((B, L), 50, dtype=torch.long)
+        valid = torch.ones((B, L), dtype=torch.bool)
+        tw = torch.ones((B, L), dtype=torch.float32)
+        p_copy = torch.full((B, L), 0.1, dtype=torch.float32)
+        ptr_w = torch.full((B, L, M), 1.0 / M, dtype=torch.float32)
+        a_ids = torch.full((B, M), 50, dtype=torch.long)
+        a_mask = torch.ones((B, M), dtype=torch.bool)
+        loss_unboosted = _compute_rarity_pointer_loss(
+            ptr_w, p_copy, tgt, valid, valid, tw, a_ids, a_mask, self.cart.vocab_size,
+            boost_alnum_ptr=False, boost_ptr_mask=torch.zeros((B, L), dtype=torch.bool),
+        )
+        loss_boosted = _compute_rarity_pointer_loss(
+            ptr_w, p_copy, tgt, valid, valid, tw, a_ids, a_mask, self.cart.vocab_size,
+            boost_alnum_ptr=False, boost_ptr_mask=torch.ones((B, L), dtype=torch.bool),
+        )
+        self.assertGreater(float(loss_boosted.item()), float(loss_unboosted.item()) * 2.0)
+
+        # End-to-end EnCartridgeViewV46.compute_loss with boost_alnum_ptr=True, digits + UPPER + mid-Title
+        enc = self.cart.encode("NASA launched 42 rockets")
+        t_ids = torch.tensor([enc.ids], dtype=torch.long)
+        v_len = torch.tensor([len(enc.ids)], dtype=torch.long)
+        f_lead = torch.tensor([enc.lead_space], dtype=torch.long)
+        f_case = torch.tensor([enc.case], dtype=torch.long)
+        z = torch.randn(1, 32)
+        a_tok = torch.randn(1, len(enc.ids), 32)
+        a_m = torch.ones(1, len(enc.ids), dtype=torch.bool)
+        self.assertEqual(enc.case[0], CASE_UPPER)
+        loss, metrics = self.lb.compute_loss(
+            "en", t_ids, v_len, z,
+            a_tokens=a_tok, a_ids=t_ids, a_mask=a_m,
+            format_lead=f_lead, format_case=f_case,
+            boost_alnum_ptr=True,
+        )
+        self.assertTrue(torch.isfinite(loss))
+        self.assertGreater(metrics["loss_ptr"], 0.0)
+
     # ------------------------------------------------------- real checkpoint
     @unittest.skipUnless(os.path.isfile(REAL_CKPT) and os.environ.get("P46_SKIP_REAL") != "1", "real #098 checkpoint absent")
     def test_real_098_zh_exact_parity_and_param_fraction(self) -> None:

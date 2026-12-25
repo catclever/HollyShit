@@ -49,6 +49,8 @@ import torch.nn.functional as F
 from model.p15_en_bpe_cartridge import (
     BOS_ID,
     CASE_LOWER,
+    CASE_TITLE,
+    CASE_UPPER,
     EOS_ID,
     MASK_ID,
     N_SPECIAL,
@@ -358,6 +360,13 @@ class EnCartridgeHeadsV46(nn.Module):
         if max(fixed_char_ids) >= base.vocab_size:
             raise ValueError("cartridge passthrough char id exceeds base vocab")
         self.register_buffer("fixed_char_ids", torch.tensor(fixed_char_ids, dtype=torch.long, device=dev))
+        # Non-persistent lookup marking passthrough ASCII digits ('0'..'9', char IDs 48..57) in V_en space.
+        # Prevents ASCII char-ID heuristics in _compute_rarity_pointer_loss from hitting BPE pieces 48..57.
+        digit_tbl = torch.zeros(self.vocab_size, dtype=torch.bool, device=dev)
+        for idx_pt, cid in enumerate(cart.passthrough_char_ids):
+            if 48 <= int(cid) <= 57:
+                digit_tbl[self.pt_offset + idx_pt] = True
+        self.register_buffer("is_digit_token", digit_tbl, persistent=False)
         fid = self.fixed_char_ids
 
         with torch.no_grad():
@@ -527,8 +536,23 @@ class EnCartridgeViewV46(SimplexFlowBrocaV43):
         **kwargs: Any,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Base simplex-flow loss over ``V_en`` (+ ``format_weight`` * format-head CE on valid slots)."""
+        super_kwargs = dict(kwargs)
+        if bool(super_kwargs.get("boost_alnum_ptr", False)) and super_kwargs.get("boost_ptr_mask") is None:
+            # Map alnum/entity boost into V_en space (passthrough digits + UPPER/non-initial Title)
+            # instead of #098 ASCII byte IDs 48..57 / 65..90 which collide with common BPE pieces.
+            dev = z_chunk_wht.device
+            t_ids = target_ids.to(device=dev, dtype=torch.long).clamp(0, self.vocab_size - 1)
+            en_boost = self.heads.is_digit_token.to(device=dev)[t_ids]
+            if format_case is not None:
+                fc = format_case.to(device=dev, dtype=torch.long)
+                l_t = t_ids.size(1)
+                fc_fit = F.pad(fc, (0, l_t - fc.size(1)), value=CASE_LOWER) if fc.size(1) < l_t else fc[:, :l_t]
+                pos_t = torch.arange(l_t, device=dev).unsqueeze(0)
+                en_boost = en_boost | (fc_fit == CASE_UPPER) | ((fc_fit == CASE_TITLE) & (pos_t > 0))
+            super_kwargs["boost_ptr_mask"] = en_boost
+            super_kwargs["boost_alnum_ptr"] = False
         total, metrics = super().compute_loss(
-            target_ids, valid_len, z_chunk_wht, pad_token_id=pad_token_id, max_canvas_len=max_canvas_len, **kwargs
+            target_ids, valid_len, z_chunk_wht, pad_token_id=pad_token_id, max_canvas_len=max_canvas_len, **super_kwargs
         )
         h = self.final_norm.last
         if format_lead is not None and format_case is not None and h is not None:

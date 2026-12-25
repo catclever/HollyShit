@@ -184,6 +184,7 @@ def _compute_rarity_pointer_loss(
     a_mask: Optional[torch.Tensor],
     vocab_size: int,
     boost_alnum_ptr: bool = False,
+    boost_ptr_mask: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     """Rarity-weighted pointer alignment + copy-gate BCE supervision."""
     device = p_copy.device
@@ -221,7 +222,10 @@ def _compute_rarity_pointer_loss(
         med_occ = 0.0
     ctx_occ = match_mat.sum(dim=-1)
     is_rare_match = has_match & ((batch_occ.float() <= med_occ) | (batch_occ <= 2)) & (ctx_occ <= 3)
-    if bool(boost_alnum_ptr):
+    if boost_ptr_mask is not None:
+        is_boosted = boost_ptr_mask.to(device=device, dtype=torch.bool)
+        is_rare_match = is_rare_match | (has_match & is_boosted & (ctx_occ <= 6))
+    elif bool(boost_alnum_ptr):
         is_digit_or_upper = ((tgt_ids >= 48) & (tgt_ids <= 57)) | ((tgt_ids >= 65) & (tgt_ids <= 90))
         is_rare_match = is_rare_match | (has_match & is_digit_or_upper & (ctx_occ <= 6))
     other_match = has_match & (~is_rare_match)
@@ -1194,6 +1198,7 @@ class SimplexFlowBrocaV43(nn.Module):
         stutter_weight: float = 0.50,
         l_ref_jitter_prob: float = 0.0,
         boost_alnum_ptr: bool = False,
+        boost_ptr_mask: Optional[torch.Tensor] = None,
         ptr_loss_scale: float = 1.0,
         len_loss_weights: Optional[torch.Tensor] = None,
         translator: Optional[Any] = None,
@@ -1300,9 +1305,16 @@ class SimplexFlowBrocaV43(nn.Module):
 
         t_w = (0.2 + 0.8 * t_row).unsqueeze(1).expand(bsz, l_cap)
         t_w_active = torch.where(corrupt_bool, torch.ones_like(t_w), t_w)
+        if boost_ptr_mask is not None:
+            bm = boost_ptr_mask.to(device=device, dtype=torch.bool)
+            bm_cap = F.pad(bm, (0, l_cap - bm.size(1)), value=False) if bm.size(1) < l_cap else bm[:, :l_cap]
+            bm_cap = bm_cap & valid_slot
+        else:
+            bm_cap = None
         loss_ptr = float(ptr_loss_scale) * _compute_rarity_pointer_loss(
             aux.get("ptr_w_cond"), p_copy, tgt_ids, valid_slot, active_valid, t_w_active,
             a_ids, a_mask, self.vocab_size, boost_alnum_ptr=bool(boost_alnum_ptr),
+            boost_ptr_mask=bm_cap,
         )
         loss_gate = F.binary_cross_entropy_with_logits(valid_gate_logits.float()[unlocked_canvas], valid_slot.float()[unlocked_canvas]) if bool(unlocked_canvas.any()) else torch.zeros((), device=device, dtype=torch.float32)
 
