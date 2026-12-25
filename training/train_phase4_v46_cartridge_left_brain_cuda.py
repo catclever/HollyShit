@@ -645,9 +645,21 @@ def load_piece_init(
     return desc, zg
 
 
+def _has_native_bf16(device: torch.device) -> bool:
+    """True only on Ampere+ (CC >= 8.0) with hardware BF16 Tensor Cores (avoids slow Turing emulation)."""
+    if device.type != "cuda":
+        return False
+    if int(torch.cuda.get_device_capability(device)[0]) < 8:
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        return bool(torch.cuda.is_bf16_supported())
+
+
 def _train_amp_context(device: torch.device):
-    """CUDA BF16 autocast when supported; strict FP32 on CPU, MPS, and non-BF16 GPUs (no unscaled FP16)."""
-    if device.type == "cuda" and torch.cuda.is_bf16_supported():
+    """CUDA hardware BF16 autocast when CC >= 8.0; strict FP32 on CPU, MPS, and Turing (T4) GPUs."""
+    if _has_native_bf16(device):
         return torch.amp.autocast("cuda", dtype=torch.bfloat16)
     return nullcontext()
 
