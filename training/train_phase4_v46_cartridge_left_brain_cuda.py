@@ -107,6 +107,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     s("--gta_cache_dir", type=str, default=None)
     s("--val_gta_pack", type=str, default=None, help="Optional val_gta_eval_pack.pt for Gate 2 v6_tf_fused_k128")
     s("--output_dir", type=str, default="checkpoints/phase4_v46_cartridge_left_brain")
+    s("--init_adapters", type=str, default=None, help="Warm-start adapter weights (.safetensors) without optimizer state (e.g. stage switch)")
     s("--resume_ckpt", type=str, default=None)
     s("--device", type=str, default="auto")
     s("--train_stage", type=str, default="all", choices=sorted(STAGES))
@@ -794,6 +795,13 @@ def train_phase4_v46(
         history, evals, step0_ref = list(ck.get("history", [])), list(ck.get("eval_milestones", [])), ck.get("step0_ref")
         assert_base_frozen(model, fp0)
         print(f"[RESUME] v4.6 adapters from step {start} ({r_path})", flush=True)
+    elif getattr(args, "init_adapters", None):
+        init_path = str(args.init_adapters)
+        if not os.path.isfile(init_path):
+            raise FileNotFoundError(f"--init_adapters not found: {init_path}")
+        model.load_adapter_weights(init_path)
+        assert_base_frozen(model, fp0)
+        print(f"[INIT_ADAPTERS] warm-started v4.6 adapters from {init_path} (fresh optimizer, stage={args.train_stage})", flush=True)
 
     def _eval(step_i: int) -> Dict[str, Any]:
         ev = evaluate_v46_six_gates(model, encoder, tokenizer, eval_pack, basis, whitener, dev, cfg=ev_cfg,
