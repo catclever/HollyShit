@@ -2961,14 +2961,28 @@ def attach_v46_cartridge_if_configured(
             f"Phase 4 v4.6 adapters {adapters_path!r} contain EN cartridge heads (has_en=True), "
             "but --v46_cartridge_dir was not provided."
         )
+    # Honor adapter metadata (lora_len_pred, lora_r, lora_alpha, block_targets, top_targets)
+    # so adapters saved with --lora_len_pred (default in v4.6 trainer) mount without KeyError.
+    eff_lora_r = int(meta.get("lora_r", lora_r))
+    eff_lora_alpha = float(meta.get("lora_alpha", lora_alpha))
+    eff_lora_len_pred = bool(meta.get("lora_len_pred", False))
+    eff_block_targets = tuple(meta["block_targets"]) if meta.get("block_targets") is not None else None
+    eff_top_targets = tuple(meta["top_targets"]) if meta.get("top_targets") is not None else None
 
-    v46_model = CartridgeLeftBrainV46(
-        base=left_bundle["broca"],
-        length_predictor=left_bundle.get("length_predictor"),
-        stats=left_bundle.get("stats"),
-        lora_r=lora_r,
-        lora_alpha=lora_alpha,
-    )
+    lb_kwargs: Dict[str, Any] = {
+        "base": left_bundle["broca"],
+        "length_predictor": left_bundle.get("length_predictor"),
+        "stats": left_bundle.get("stats"),
+        "lora_r": eff_lora_r,
+        "lora_alpha": eff_lora_alpha,
+        "lora_len_pred": eff_lora_len_pred,
+    }
+    if eff_block_targets is not None:
+        lb_kwargs["block_targets"] = eff_block_targets
+    if eff_top_targets is not None:
+        lb_kwargs["top_targets"] = eff_top_targets
+    v46_model = CartridgeLeftBrainV46(**lb_kwargs)
+    lora_r, lora_alpha = eff_lora_r, eff_lora_alpha
     if cartridge_dir:
         cart = AlphaBPECartridge.load(str(cartridge_dir))
         v46_model.mount_cartridge(cart, weights_path=str(adapters_path))
