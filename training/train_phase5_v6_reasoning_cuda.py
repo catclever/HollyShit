@@ -230,6 +230,30 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Optional Route A coarse PCA projection rank during closed-loop eval (e.g. 128 under --v63_preset).",
     )
 
+    # Phase 4 v4.6 Cartridge Left Brain mount options (all opt-in; omitted => pure #098/v4.5 path)
+    p.add_argument(
+        "--v46_adapters_path",
+        type=str,
+        default=None,
+        help="Optional Phase 4 v4.6 adapter .safetensors (lora.*, en.*, gate.*).",
+    )
+    p.add_argument(
+        "--v46_cartridge_dir",
+        type=str,
+        default=None,
+        help="Optional P1.5 AlphaBPECartridge directory for v4.6 EN cartridge decoding.",
+    )
+    p.add_argument(
+        "--v46_zh_k128_mode",
+        type=str,
+        default="exact",
+        choices=["exact", "coarse"],
+        help="ZH routing at k=128 under v4.6: 'exact' (pure #098, default per #128/#130) or 'coarse' (coarse_lora).",
+    )
+    p.add_argument("--v46_lora_r", type=int, default=16)
+    p.add_argument("--v46_lora_alpha", type=float, default=16.0)
+    p.add_argument("--v46_prior_weight", type=float, default=0.1)
+
     # Optimization & BF16 schedule
     p.add_argument("--batch_size", type=int, default=16)
     p.add_argument("--grad_accum", type=int, default=4)
@@ -2877,6 +2901,82 @@ def attach_p4_pca_basis_if_present(
     return None
 
 
+def attach_v46_cartridge_if_configured(
+    left_bundle: Dict[str, Any],
+    args: argparse.Namespace,
+    device: torch.device,
+) -> Optional[Any]:
+    """Wrap frozen #098 Left Brain in `CartridgeLeftBrainV46` when v4.6 CLI flags are provided.
+
+    When both `--v46_adapters_path` and `--v46_cartridge_dir` are omitted, acts as a clean no-op
+    so pure `#098`/`v4.5` loading behaves identically.
+    """
+    adapters_path = getattr(args, "v46_adapters_path", None)
+    cartridge_dir = getattr(args, "v46_cartridge_dir", None)
+    if not adapters_path and not cartridge_dir:
+        return None
+
+    if not adapters_path or not os.path.isfile(str(adapters_path)):
+        raise FileNotFoundError(
+            f"Phase 4 v4.6 adapters file not found: {adapters_path!r}"
+        )
+    if cartridge_dir is not None and not os.path.isdir(str(cartridge_dir)):
+        raise FileNotFoundError(
+            f"Phase 4 v4.6 cartridge directory not found: {cartridge_dir!r}"
+        )
+
+    from model.p15_en_bpe_cartridge import AlphaBPECartridge
+    from model.phase4_v46_cartridge_left_brain import CartridgeLeftBrainV46
+
+    zh_k128_mode = str(getattr(args, "v46_zh_k128_mode", "exact")).lower()
+    if zh_k128_mode not in ("exact", "coarse"):
+        raise ValueError(
+            f"--v46_zh_k128_mode must be 'exact' or 'coarse', got {zh_k128_mode!r}"
+        )
+    lora_r = int(getattr(args, "v46_lora_r", 16))
+    lora_alpha = float(getattr(args, "v46_lora_alpha", 16.0))
+    prior_weight = float(getattr(args, "v46_prior_weight", 0.1))
+
+    meta = CartridgeLeftBrainV46._read_adapter_meta(str(adapters_path))
+    if bool(meta.get("has_en", False)) and not cartridge_dir:
+        raise FileNotFoundError(
+            f"Phase 4 v4.6 adapters {adapters_path!r} contain EN cartridge heads (has_en=True), "
+            "but --v46_cartridge_dir was not provided."
+        )
+
+    v46_model = CartridgeLeftBrainV46(
+        base=left_bundle["broca"],
+        length_predictor=left_bundle.get("length_predictor"),
+        stats=left_bundle.get("stats"),
+        lora_r=lora_r,
+        lora_alpha=lora_alpha,
+    )
+    if cartridge_dir:
+        cart = AlphaBPECartridge.load(str(cartridge_dir))
+        v46_model.mount_cartridge(cart, weights_path=str(adapters_path))
+    else:
+        v46_model.load_adapter_weights(str(adapters_path))
+
+    v46_model = v46_model.to(device).eval()
+    for p in v46_model.parameters():
+        p.requires_grad_(False)
+
+    left_bundle["v46_model"] = v46_model
+    left_bundle["v46_zh_k128_mode"] = zh_k128_mode
+    left_bundle["v46_prior_weight"] = prior_weight
+
+    rep = v46_model.param_count_report()
+    print(
+        f"[P4_V46] Mounted CartridgeLeftBrainV46 (en_available={v46_model.en_available}, "
+        f"zh_k128_mode={zh_k128_mode}, lora_r={lora_r}, lora_alpha={lora_alpha}, "
+        f"prior_weight={prior_weight}) | base_frozen={rep['base_frozen_params']:,} "
+        f"coarse_lora={rep['coarse_lora']:,} en_total={rep['en_mode_trainable_total']:,} "
+        f"gate={rep['gate']:,}",
+        flush=True,
+    )
+    return v46_model
+
+
 def load_warm_start_v6_weights(
     planner: Phase5V6ReasoningPlanner,
     ckpt_path: str,
@@ -3333,6 +3433,7 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
             f"EVR@{k_log}={evr_k * 100:.1f}%, eval_coarse_proj_k={args.eval_coarse_proj_k})",
             flush=True,
         )
+    attach_v46_cartridge_if_configured(left_bundle, args, device)
 
     sampler = DualSourceReasoningSamplerV6(
         tokenizer=tokenizer,
@@ -3478,6 +3579,9 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         "p1_ckpt": str(args.p1_ckpt),
         "p4_ckpt": str(args.p4_ckpt),
         "p4_format": str(left_bundle["format"]),
+        "v46_adapters_path": getattr(args, "v46_adapters_path", None),
+        "v46_cartridge_dir": getattr(args, "v46_cartridge_dir", None),
+        "v46_zh_k128_mode": str(getattr(args, "v46_zh_k128_mode", "exact")),
         "cot_mix_ratio": float(args.cot_mix_ratio),
         "mix_50k_prob": float(args.mix_50k_prob),
         "base_zh_oversample": float(args.base_zh_oversample),

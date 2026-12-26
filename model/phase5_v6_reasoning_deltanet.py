@@ -4014,15 +4014,23 @@ class Phase5V6ReasoningPlanner(nn.Module):
         coarse_proj_k: Optional[int] = None,
         coarse_pi_threshold: float = 0.5,
         pca_basis: Optional[Any] = None,
+        v46_is_en: Optional[torch.Tensor] = None,
+        v46_zh_k128_mode: Optional[str] = None,
+        v46_prior_weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Adaptive `<think>` -> `<answer>` bicameral closed-loop rollout driving `SimplexFlowBrocaV43`."""
+        """Adaptive `<think>` -> `<answer>` bicameral closed-loop rollout driving `SimplexFlowBrocaV43` / `CartridgeLeftBrainV46`."""
         if feedback_mode not in ("p1_reencode", "latent_direct"):
             raise ValueError(f"Unsupported feedback_mode={feedback_mode!r}")
 
         was_training = self.training
         self.eval()
 
-        broca: SimplexFlowBrocaV43 = left_brain_bundle["broca"]
+        v46_model: Optional[Any] = left_brain_bundle.get("v46_model")
+        broca: SimplexFlowBrocaV43 = (
+            left_brain_bundle["broca"]
+            if ("broca" in left_brain_bundle and left_brain_bundle["broca"] is not None)
+            else v46_model.base
+        )
         len_pred: Optional[AnchorV4ChunkLengthPredictor] = left_brain_bundle.get("length_predictor")
         lb_cfg: Dict[str, Any] = left_brain_bundle.get("config", {})
         warm_start_t = float(lb_cfg.get("warm_start_t", 0.35))
@@ -4047,6 +4055,24 @@ class Phase5V6ReasoningPlanner(nn.Module):
             else float(en_lexicon_penalty_weight)
         )
         eff_pca_basis = pca_basis if pca_basis is not None else left_brain_bundle.get("pca")
+        eff_v46_zh_k128_mode = str(
+            left_brain_bundle.get("v46_zh_k128_mode", "exact")
+            if v46_zh_k128_mode is None
+            else v46_zh_k128_mode
+        ).lower()
+        if eff_v46_zh_k128_mode not in ("exact", "coarse"):
+            raise ValueError(
+                f"v46_zh_k128_mode must be 'exact' or 'coarse', got {eff_v46_zh_k128_mode!r}"
+            )
+        eff_v46_prior_weight = float(
+            left_brain_bundle.get("v46_prior_weight", lb_cfg.get("v46_prior_weight", 0.1))
+            if v46_prior_weight is None
+            else v46_prior_weight
+        )
+        eff_v46_gate_threshold = float(
+            left_brain_bundle.get("v46_gate_threshold", lb_cfg.get("v46_gate_threshold", 0.5))
+        )
+        eff_max_canvas_len_en = int(lb_cfg.get("max_canvas_len_en", 20))
 
         device = next(self.parameters()).device
         bsz = len(prompt_texts)
@@ -4170,6 +4196,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
             r_prompt_sel: Optional[torch.Tensor] = None,
             ptr_u_copy: Optional[torch.Tensor] = None,
             ptr_pi: Optional[torch.Tensor] = None,
+            is_coarse_beat: Optional[torch.Tensor] = None,
         ) -> Tuple[List[str], torch.Tensor, torch.Tensor, Dict[str, Any]]:
             z_macro_sel_eff, z_chunk_sel_eff = self._apply_selector_query_adapter(
                 z_macro_sel, z_chunk_wht, h_micro=h_micro_sel, r_prompt=r_prompt_sel
@@ -4209,35 +4236,95 @@ class Phase5V6ReasoningPlanner(nn.Module):
             pfx_mask = pfx_ids != pad_id
             ctx_tokens = encoder.encode_tokens(pfx_ids, attention_mask=pfx_mask.float()).float()
             has_macro_t = torch.full((bsz,), float(has_macro_flag), device=device, dtype=torch.float32)
-            dec_out = sample_simplex_best_of_k_p1(
-                model=broca,
-                length_predictor=len_pred,
-                encoder=encoder,
-                tokenizer=tokenizer,
-                z_chunk_raw=z_chunk_raw,
-                z_chunk_wht=z_chunk_wht,
-                z_macro_wht=z_macro_broca,
-                has_macro=has_macro_t,
-                beat_idx=broca_b_idx,
-                ctx_tokens=ctx_tokens,
-                ctx_mask=pfx_mask,
-                a_tokens=a_tokens,
-                a_ids=a_ids,
-                a_mask=a_mask,
-                k_candidates=max(1, int(k_simplex_candidates)),
-                num_rounds=num_rounds,
-                ode_steps_per_round=ode_steps_per_round,
-                warm_start_t=warm_start_t,
-                revision_enabled=True,
-                use_utf8_viterbi=True,
-                canvas_margin=eff_canvas_margin,
-                max_canvas_len=eff_max_canvas_len,
-                pad_token_id=pad_id,
-                seed=int(step_seed),
-                whole_word_lock=eff_whole_word_lock,
-                en_lexicon_penalty_weight=eff_en_lex_weight,
-                context_allowlist_texts=prompt_texts,
-            )
+            if v46_model is not None:
+                coarse_b = (
+                    torch.zeros((bsz,), device=device, dtype=torch.bool)
+                    if is_coarse_beat is None
+                    else is_coarse_beat.to(device=device, dtype=torch.bool)
+                )
+                # #128/#130 empirical routing: EN coarse beats always use k_mode=1; ZH coarse beats
+                # at k>=128 default to zh_exact (pure #098) unless v46_zh_k128_mode=="coarse",
+                # while k<128 (e.g. k=64) uses zh_coarse (coarse_lora).
+                zh_k128_force_exact = (
+                    eff_v46_zh_k128_mode == "exact"
+                    and (coarse_proj_k is None or int(coarse_proj_k) >= 128)
+                )
+                if zh_k128_force_exact and bool(coarse_b.any()):
+                    if v46_is_en is not None:
+                        routed_en = v46_is_en.to(device=device, dtype=torch.bool)
+                    elif getattr(v46_model, "en_available", False):
+                        routed_en = v46_model.gate.route(
+                            z_chunk_wht, z_macro_broca, threshold=eff_v46_gate_threshold
+                        ).to(device=device, dtype=torch.bool)
+                    else:
+                        routed_en = torch.zeros((bsz,), device=device, dtype=torch.bool)
+                    k_mode_t = (coarse_b & routed_en).long()
+                else:
+                    k_mode_t = coarse_b.long()
+
+                dec_out = v46_model.sample_beats(
+                    z_chunk_raw=z_chunk_raw,
+                    z_chunk_wht=z_chunk_wht,
+                    encoder=encoder,
+                    k_mode=k_mode_t,
+                    is_en=(
+                        None
+                        if v46_is_en is None
+                        else v46_is_en.to(device=device, dtype=torch.bool)
+                    ),
+                    z_macro_wht=z_macro_broca,
+                    has_macro=has_macro_t,
+                    beat_idx=broca_b_idx,
+                    ctx_tokens=ctx_tokens,
+                    ctx_mask=pfx_mask,
+                    a_tokens=a_tokens,
+                    a_ids=a_ids,
+                    a_mask=a_mask,
+                    k_candidates=max(1, int(k_simplex_candidates)),
+                    num_rounds=num_rounds,
+                    ode_steps_per_round=ode_steps_per_round,
+                    warm_start_t=warm_start_t,
+                    revision_enabled=True,
+                    use_utf8_viterbi=True,
+                    canvas_margin=eff_canvas_margin,
+                    max_canvas_len_zh=eff_max_canvas_len,
+                    max_canvas_len_en=eff_max_canvas_len_en,
+                    seed=int(step_seed),
+                    prior_weight=eff_v46_prior_weight,
+                    gate_threshold=eff_v46_gate_threshold,
+                )
+                dec_texts = list(dec_out["gen_text"])
+            else:
+                dec_out = sample_simplex_best_of_k_p1(
+                    model=broca,
+                    length_predictor=len_pred,
+                    encoder=encoder,
+                    tokenizer=tokenizer,
+                    z_chunk_raw=z_chunk_raw,
+                    z_chunk_wht=z_chunk_wht,
+                    z_macro_wht=z_macro_broca,
+                    has_macro=has_macro_t,
+                    beat_idx=broca_b_idx,
+                    ctx_tokens=ctx_tokens,
+                    ctx_mask=pfx_mask,
+                    a_tokens=a_tokens,
+                    a_ids=a_ids,
+                    a_mask=a_mask,
+                    k_candidates=max(1, int(k_simplex_candidates)),
+                    num_rounds=num_rounds,
+                    ode_steps_per_round=ode_steps_per_round,
+                    warm_start_t=warm_start_t,
+                    revision_enabled=True,
+                    use_utf8_viterbi=True,
+                    canvas_margin=eff_canvas_margin,
+                    max_canvas_len=eff_max_canvas_len,
+                    pad_token_id=pad_id,
+                    seed=int(step_seed),
+                    whole_word_lock=eff_whole_word_lock,
+                    en_lexicon_penalty_weight=eff_en_lex_weight,
+                    context_allowlist_texts=prompt_texts,
+                )
+                dec_texts = list(dec_out["gen_texts"])
             gen_ids = dec_out["gen_ids"]
             gen_lens = dec_out["gen_lens"]
             gen_mask = (
@@ -4248,13 +4335,18 @@ class Phase5V6ReasoningPlanner(nn.Module):
             )["z_god"].float()
             u_rt = self.whitener.whiten_unit(z_rt_raw)
             rt_cos = F.cosine_similarity(z_rt_raw, z_chunk_raw, dim=-1, eps=1e-6)
-            sel_diag = {
+            sel_diag: Dict[str, Any] = {
                 "span_probs": sel_info["span_probs"].detach().cpu(),
                 "sink_prob": sel_info["sink_prob"].detach().cpu(),
                 "active_token_lens": list(sel_info["active_token_lens"]),
                 "active_ids": [a_ids[b_i][a_mask[b_i]].detach().cpu() for b_i in range(bsz)],
             }
-            return list(dec_out["gen_texts"]), u_rt, rt_cos, sel_diag
+            if v46_model is not None:
+                if "route" in dec_out:
+                    sel_diag["v46_route"] = list(dec_out["route"])
+                if "mode" in dec_out:
+                    sel_diag["v46_mode"] = list(dec_out["mode"])
+            return dec_texts, u_rt, rt_cos, sel_diag
 
         # 2. Adaptive <think> Phase
         u_query = self._compute_prompt_query_anchor(prompt_u, prompt_role, prompt_mask, u_ctx)
@@ -4609,6 +4701,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 u_pred_curr = micro_out["u_pred"]
 
             # Native Route A coarse projection for free-gen answer micro beats (ptr_pi < threshold)
+            ans_coarse_mask = torch.zeros((bsz,), device=device, dtype=torch.bool)
             if (
                 coarse_proj_k is not None
                 and int(coarse_proj_k) > 0
@@ -4623,6 +4716,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     )
                 else:
                     free_gen_mask = torch.ones((bsz,), device=device, dtype=torch.bool)
+                ans_coarse_mask = free_gen_mask
                 if bool(free_gen_mask.any()):
                     z_raw_k, z_wht_k, u_k = eff_pca_basis.truncate_and_lift(
                         z_chunk_wht, k_proj, self.whitener
@@ -4660,6 +4754,7 @@ class Phase5V6ReasoningPlanner(nn.Module):
                 r_prompt_sel=r_prompt,
                 ptr_u_copy=ptr_mic_u_copy,
                 ptr_pi=ptr_mic_pi,
+                is_coarse_beat=ans_coarse_mask,
             )
             u_feedback = u_rt if feedback_mode == "p1_reencode" else u_pred_curr
 
@@ -4718,25 +4813,28 @@ class Phase5V6ReasoningPlanner(nn.Module):
                     beat_in_sent[b_i] += 1
 
             u_prev_ans_beat = u_feedback
-            beat_traces.append(
-                {
-                    "beat_step": t_beat + 1,
-                    "texts": gen_texts,
-                    "rt_cos": rt_cos.detach().cpu(),
-                    "beat_stop_prob": bs_prob.detach().cpu(),
-                    "turn_stop_prob": turn_stop_prob_cur.detach().cpu().clone(),
-                    "active_mask": active_ans_mask.detach().cpu(),
-                    "span_probs": sel_diag["span_probs"],
-                    "sink_prob": sel_diag["sink_prob"],
-                    "active_token_lens": sel_diag["active_token_lens"],
-                    "active_ids": sel_diag["active_ids"],
-                    "ptr_pi": (
-                        ptr_mic_pi.detach().cpu()
-                        if ptr_mic_pi is not None
-                        else torch.zeros((bsz,), dtype=torch.float32)
-                    ),
-                }
-            )
+            trace_entry: Dict[str, Any] = {
+                "beat_step": t_beat + 1,
+                "texts": gen_texts,
+                "rt_cos": rt_cos.detach().cpu(),
+                "beat_stop_prob": bs_prob.detach().cpu(),
+                "turn_stop_prob": turn_stop_prob_cur.detach().cpu().clone(),
+                "active_mask": active_ans_mask.detach().cpu(),
+                "span_probs": sel_diag["span_probs"],
+                "sink_prob": sel_diag["sink_prob"],
+                "active_token_lens": sel_diag["active_token_lens"],
+                "active_ids": sel_diag["active_ids"],
+                "ptr_pi": (
+                    ptr_mic_pi.detach().cpu()
+                    if ptr_mic_pi is not None
+                    else torch.zeros((bsz,), dtype=torch.float32)
+                ),
+            }
+            if "v46_route" in sel_diag:
+                trace_entry["v46_route"] = sel_diag["v46_route"]
+            if "v46_mode" in sel_diag:
+                trace_entry["v46_mode"] = sel_diag["v46_mode"]
+            beat_traces.append(trace_entry)
             if all(turn_stopped):
                 break
 
