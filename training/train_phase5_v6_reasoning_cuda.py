@@ -229,6 +229,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional Route A coarse PCA projection rank during closed-loop eval (e.g. 128 under --v63_preset).",
     )
+    p.add_argument(
+        "--pca_basis_path",
+        type=str,
+        default=None,
+        help="Optional standalone PrincipalSubspaceBasis .pt file (e.g. pca_basis_v44.pt) when --p4_ckpt lacks pca.* tensors.",
+    )
 
     # Phase 4 v4.6 Cartridge Left Brain mount options (all opt-in; omitted => pure #098/v4.5 path)
     p.add_argument(
@@ -366,11 +372,23 @@ def _warmup_cosine_lr(
     return float(min_lr) + 0.5 * (float(base_lr) - float(min_lr)) * (1.0 + math.cos(math.pi * prog))
 
 
+def _has_native_bf16(device: torch.device) -> bool:
+    """True only on Ampere+ (CC >= 8.0) with hardware BF16 Tensor Cores (avoids slow Turing emulation)."""
+    if device.type != "cuda":
+        return False
+    if int(torch.cuda.get_device_capability(device)[0]) < 8:
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        return bool(torch.cuda.is_bf16_supported())
+
+
 def _get_train_amp_context(device: torch.device, use_bf16: bool):
     if not use_bf16:
         return nullcontext(), torch.float32
-    if device.type == "cuda":
-        return get_amp_context(device)
+    if _has_native_bf16(device):
+        return torch.amp.autocast("cuda", dtype=torch.bfloat16), torch.bfloat16
     return nullcontext(), torch.float32
 
 
@@ -3326,6 +3344,25 @@ def train_phase5_v6_reasoning(
                 t_win = now
                 win_steps = 0
 
+            # Save resume checkpoint BEFORE periodic eval so an eviction during eval never loses computed steps (#128 lesson).
+            if int(args.save_every) > 0 and (
+                (step % int(args.save_every) == 0) or (step == max_steps)
+            ):
+                _save_resume_ckpt_v6(
+                    resume_path=resume_path,
+                    step=step,
+                    max_steps=max_steps,
+                    planner=planner,
+                    optimizer=optimizer,
+                    thresholds=thresholds,
+                    history=history,
+                    eval_milestones=eval_milestones,
+                    elapsed_s=elapsed_prior_s + float(time.perf_counter() - t0),
+                    py_rng=py_rng,
+                    device=device,
+                    py_rng_state_override=latest_consumed_py_rng_state,
+                )
+
             eval_ev = int(args.eval_every)
             is_eval_step = (
                 (step in milestone_set)
@@ -3357,24 +3394,6 @@ def train_phase5_v6_reasoning(
                 planner.train()
                 t_win = time.perf_counter()
                 win_steps = 0
-
-            if int(args.save_every) > 0 and (
-                (step % int(args.save_every) == 0) or (step == max_steps)
-            ):
-                _save_resume_ckpt_v6(
-                    resume_path=resume_path,
-                    step=step,
-                    max_steps=max_steps,
-                    planner=planner,
-                    optimizer=optimizer,
-                    thresholds=thresholds,
-                    history=history,
-                    eval_milestones=eval_milestones,
-                    elapsed_s=elapsed_prior_s + float(time.perf_counter() - t0),
-                    py_rng=py_rng,
-                    device=device,
-                    py_rng_state_override=latest_consumed_py_rng_state,
-                )
     finally:
         if prefetcher is not None:
             prefetcher.close()
@@ -3425,11 +3444,19 @@ def main(argv: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     encoder: HolographicCharEncoderV3CUDA = p1_bundle["encoder"]
     left_bundle = load_frozen_simplex_broca_v43(args.p4_ckpt, p1_bundle=p1_bundle, device=device)
     pca_basis = attach_p4_pca_basis_if_present(left_bundle, args.p4_ckpt, device)
+    pca_src = args.p4_ckpt
+    if pca_basis is None and getattr(args, "pca_basis_path", None):
+        pb_path = str(args.pca_basis_path)
+        if not os.path.isfile(pb_path):
+            raise FileNotFoundError(f"--pca_basis_path not found: {pb_path}")
+        pca_basis = PrincipalSubspaceBasis.load(pb_path, device=device)
+        left_bundle["pca"] = pca_basis
+        pca_src = pb_path
     if pca_basis is not None:
         k_log = min(128, int(pca_basis.d_z))
         evr_k = float(pca_basis.evr_cumsum[k_log - 1].item())
         print(
-            f"[P4_PCA] Loaded pca.* from {args.p4_ckpt} (d_z={pca_basis.d_z}, "
+            f"[P4_PCA] Loaded pca.* from {pca_src} (d_z={pca_basis.d_z}, "
             f"EVR@{k_log}={evr_k * 100:.1f}%, eval_coarse_proj_k={args.eval_coarse_proj_k})",
             flush=True,
         )
