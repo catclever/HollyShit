@@ -1400,16 +1400,27 @@ def _encode_flat_ids_zgod(
     if n == 0:
         return torch.zeros((0, d_z), device=device, dtype=torch.float32)
 
+    # Bug Fix / PyTorch MPS Async `non_blocking=True` + `index_copy_` Silent Corruption (#131):
+    # (1) Problem: On Apple Silicon MPS, `cpu_tensor.to(device="mps", non_blocking=True)` followed
+    #     immediately by `index_copy_(0, idx, src)` (especially on `.view(-1, d_z)` of 3D/4D grids)
+    #     races against the async H2D transfer and reads stale zero indices, leaving rows `1..N-1`
+    #     all-zero (in `_encode_masked_grid`) or uninitialized `torch.empty` garbage (when `n > 32`).
+    # (2) Resolution: Gate `non_blocking=(device.type == "cuda")` across `_encode_flat_ids_zgod`,
+    #     `_encode_masked_grid`, and `encode_reasoning_batch`, allocate `torch.zeros`, and replace
+    #     all `.index_copy_(0, idx, src)` calls with direct indexed assignment (`out_flat[idx] = src`).
+    # (3) Caveat: NEVER use `non_blocking=True` unconditionally on non-CUDA backends, and never
+    #     re-introduce `index_copy_` on flattened multi-dim views without verifying on real MPS.
     seq_cap = int(flat_ids.size(1))
     c_size = max(1, int(chunk_size))
     pad_val = int(pad_id)
+    nb = device.type == "cuda"
     amp_ctx, _ = _get_train_amp_context(device, use_bf16=use_bf16)
 
     if seq_cap <= 1:
-        out_z = torch.empty((n, d_z), device=device, dtype=torch.float32)
+        out_z = torch.zeros((n, d_z), device=device, dtype=torch.float32)
         for st in range(0, n, c_size):
             ed = min(st + c_size, n)
-            sub_ids = flat_ids[st:ed].to(device=device, dtype=torch.long, non_blocking=True)
+            sub_ids = flat_ids[st:ed].to(device=device, dtype=torch.long, non_blocking=nb)
             sub_mask = (sub_ids != pad_val).float()
             with amp_ctx:
                 z = encoder.encode_dual(sub_ids, attention_mask=sub_mask, return_hidden=False)[
@@ -1433,7 +1444,7 @@ def _encode_flat_ids_zgod(
         sorted_lens_cpu = row_eff_cpu
         work_ids = flat_ids
 
-    sorted_out = torch.empty((n, d_z), device=device, dtype=torch.float32)
+    sorted_out = torch.zeros((n, d_z), device=device, dtype=torch.float32)
     for st in range(0, n, c_size):
         ed = min(st + c_size, n)
         if order_cpu is not None:
@@ -1441,7 +1452,7 @@ def _encode_flat_ids_zgod(
         else:
             max_col = max(1, int(sorted_lens_cpu[st:ed].max().item()))
         sub_ids = work_ids[st:ed, :max_col].to(
-            device=device, dtype=torch.long, non_blocking=True
+            device=device, dtype=torch.long, non_blocking=nb
         )
         sub_mask = (sub_ids != pad_val).float()
         with amp_ctx:
@@ -1451,9 +1462,9 @@ def _encode_flat_ids_zgod(
     if order_cpu is None:
         return sorted_out
 
-    out_z = torch.empty((n, d_z), device=device, dtype=torch.float32)
-    order_dev = order_cpu if device.type == "cpu" else order_cpu.to(device=device, non_blocking=True)
-    out_z.index_copy_(0, order_dev, sorted_out)
+    out_z = torch.zeros((n, d_z), device=device, dtype=torch.float32)
+    order_dev = order_cpu if device.type == "cpu" else order_cpu.to(device=device, non_blocking=nb)
+    out_z[order_dev] = sorted_out
     return out_z
 
 
@@ -1467,6 +1478,7 @@ def _encode_masked_grid(
     use_bf16: bool = True,
 ) -> torch.Tensor:
     d_z = int(encoder.z_dim)
+    nb = device.type == "cuda"
     grid_shape = tuple(valid_cpu.shape)
     out = torch.zeros((*grid_shape, d_z), device=device, dtype=torch.float32)
     if valid_cpu.numel() == 0 or not bool(valid_cpu.any()):
@@ -1476,9 +1488,10 @@ def _encode_masked_grid(
     flat_idx = (
         torch.nonzero(valid_cpu.reshape(-1), as_tuple=False)
         .reshape(-1)
-        .to(device=device, non_blocking=True)
+        .to(device=device, non_blocking=nb)
     )
-    out.view(-1, d_z).index_copy_(0, flat_idx, flat_z)
+    out_flat = out.reshape(-1, d_z)
+    out_flat[flat_idx] = flat_z
     return out
 
 
@@ -1493,6 +1506,7 @@ def encode_reasoning_batch(
 ) -> Dict[str, Any]:
     """Encode ONLY valid prompt/micro/think/answer/KB entries via frozen P1 v3 (BF16 on CUDA)."""
     d_z = int(encoder.z_dim)
+    nb = device.type == "cuda"
     pb_mask_cpu = batch["prompt_beat_mask"].bool()
     pm_mask_cpu = batch["prompt_micro_mask"].bool()
     th_val_cpu = batch["think_beat_valid"].bool()
@@ -1530,14 +1544,15 @@ def encode_reasoning_batch(
         kb_flat_idx = (
             torch.nonzero(kb_val_cpu.reshape(-1), as_tuple=False)
             .reshape(-1)
-            .to(device=device, non_blocking=True)
+            .to(device=device, non_blocking=nb)
         )
-        kb_span_z_wht.view(-1, d_z).index_copy_(0, kb_flat_idx, whitener.whiten(kb_raw_flat))
+        kb_flat = kb_span_z_wht.reshape(-1, d_z)
+        kb_flat[kb_flat_idx] = whitener.whiten(kb_raw_flat)
 
-    kb_valid = kb_val_cpu.to(device=device, non_blocking=True)
-    kb_span_ids_dev = batch["kb_span_ids"].to(device=device, dtype=torch.long, non_blocking=True)
+    kb_valid = kb_val_cpu.to(device=device, non_blocking=nb)
+    kb_span_ids_dev = batch["kb_span_ids"].to(device=device, dtype=torch.long, non_blocking=nb)
     kb_span_mask_dev = batch["kb_span_tok_mask"].to(
-        device=device, dtype=torch.bool, non_blocking=True
+        device=device, dtype=torch.bool, non_blocking=nb
     )
     kb_hashes = batch.get("kb_span_hashes")
     if kb_hashes is None:
@@ -1564,29 +1579,29 @@ def encode_reasoning_batch(
         "ctx_z_raw": ctx_z_raw,
         "prompt_beat_z_raw": prompt_beat_z_raw,
         "prompt_beat_role": batch["prompt_beat_role"].to(
-            device=device, dtype=torch.long, non_blocking=True
+            device=device, dtype=torch.long, non_blocking=nb
         ),
-        "prompt_beat_mask": pb_mask_cpu.to(device=device, non_blocking=True),
+        "prompt_beat_mask": pb_mask_cpu.to(device=device, non_blocking=nb),
         "prompt_micro_z_raw": prompt_micro_z_raw,
         "prompt_micro_role": batch["prompt_micro_role"].to(
-            device=device, dtype=torch.long, non_blocking=True
+            device=device, dtype=torch.long, non_blocking=nb
         ),
-        "prompt_micro_mask": pm_mask_cpu.to(device=device, non_blocking=True),
-        "need_think": batch["need_think"].to(device=device, dtype=torch.float32, non_blocking=True),
+        "prompt_micro_mask": pm_mask_cpu.to(device=device, non_blocking=nb),
+        "need_think": batch["need_think"].to(device=device, dtype=torch.float32, non_blocking=nb),
         "think_beat_z_raw": think_beat_z_raw,
-        "think_beat_valid": th_val_cpu.to(device=device, non_blocking=True),
+        "think_beat_valid": th_val_cpu.to(device=device, non_blocking=nb),
         "ans_sent_macro_z_raw": ans_sent_macro_z_raw,
-        "ans_sent_valid": s_val_cpu.to(device=device, non_blocking=True),
+        "ans_sent_valid": s_val_cpu.to(device=device, non_blocking=nb),
         "ans_beat_z_raw": ans_beat_z_raw,
-        "ans_beat_valid": b_val_cpu.to(device=device, non_blocking=True),
+        "ans_beat_valid": b_val_cpu.to(device=device, non_blocking=nb),
         "ans_beat_target_ids": batch["ans_beat_ids"].to(
-            device=device, dtype=torch.long, non_blocking=True
+            device=device, dtype=torch.long, non_blocking=nb
         ),
         "ans_beat_target_mask": batch["ans_beat_tok_mask"].to(
-            device=device, dtype=torch.bool, non_blocking=True
+            device=device, dtype=torch.bool, non_blocking=nb
         ),
         "turn_ends_at_last_sent": batch["turn_ends_at_last_sent"].to(
-            device=device, dtype=torch.bool, non_blocking=True
+            device=device, dtype=torch.bool, non_blocking=nb
         ),
         "knowledge_pool": pool,
     }

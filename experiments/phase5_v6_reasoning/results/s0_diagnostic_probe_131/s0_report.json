@@ -1,0 +1,3751 @@
+{
+  "meta": {
+    "device": "mps",
+    "seed": 42,
+    "probes": [
+      "s0_1",
+      "s0_2",
+      "s0_3",
+      "s0_4"
+    ],
+    "v46_mounted": true,
+    "v46_zh_k128_mode": "exact",
+    "eval_coarse_proj_k": 128,
+    "v6_ckpt": "checkpoints/p5_v63_a2_v46_10k/phase5_v6_reasoning_step_010000.safetensors",
+    "p1_ckpt": "checkpoints/p1_v3/charencoder_pt_v3_best",
+    "p4_ckpt": "checkpoints/p4_v43_simplex_1p6m/phase4_v43_simplex_1p6m.safetensors",
+    "n_val_chains": 128,
+    "n_cl_prompts": 16,
+    "thresholds": {
+      "need_think_threshold": 0.59,
+      "think_stop_threshold": 0.53,
+      "beat_stop_threshold": 0.74,
+      "turn_stop_threshold": 0.23
+    },
+    "total_elapsed_s": 675.0186227919767
+  },
+  "s0_1": {
+    "evaluate_val_latent_uses_pointer_fusion": true,
+    "arms": [
+      {
+        "arm": "baseline_v63",
+        "copy_snap_threshold": 0.55,
+        "disable_pointer": false,
+        "elapsed_s": 103.04674991592765,
+        "fused_micro_wht": 0.3722315949826182,
+        "fused_micro_raw": 0.5469348640858848,
+        "pure_flow_bo4_raw": 0.610345388871963,
+        "fused_macro_raw": 0.655526217374002,
+        "fused_copy_prev_trap": 0.3959731543624161,
+        "prog_auc": 0.5739533397251517,
+        "mean_pi": 0.40843082878721154,
+        "pi_p50": 0.29670096933841705,
+        "pi_p90": 0.9483290910720825,
+        "snap_rate": 0.3544600938967136,
+        "macro_snap_rate": 0.15527950310559005,
+        "cl_snap_rate": 0.4342105263157895,
+        "val_latent": {
+          "n_val_chains": 128,
+          "n_val_beats": 426,
+          "micro_top1_raw_cos": 0.5469348640858848,
+          "micro_best4_raw_cos": 0.610345388871963,
+          "micro_top1_wht_cos": 0.3722315949826182,
+          "macro_top1_raw_cos": 0.655526217374002,
+          "funnel_hit_075": 0.2136150234741784,
+          "funnel_hit_080": 0.15258215962441316,
+          "pre_proj_wht_rms": 0.9999999945432367,
+          "val_ptr_pi_micro_mean": 0.40843082878721154,
+          "confounded_intra_doc_r1": 0.28859060402684567,
+          "copy_prev_trap_rate": 0.3959731543624161,
+          "same_doc_progression_auc": 0.5739533397251517,
+          "beat_stop_f1": 0.9390243902439024,
+          "turn_stop_f1": 0.8976377952755905
+        },
+        "val_closed_loop": {
+          "n_prompts": 16,
+          "k_simplex_rerank": 4,
+          "mean_rt_cos": 0.8973944410681725,
+          "mean_ptr_pi": 0.4054900176035097,
+          "gen_vs_gt_zgod_cos": 0.7124155759811401,
+          "val_closed_loop_sem_r1": 0.6875,
+          "entity_recall": 0.46153846153846156,
+          "distinct_bigram_ratio": 0.8326506171172419,
+          "non_stutter": 0.9879170662954467,
+          "utf8_valid_rate": 1.0,
+          "runaway_rate": 0.0,
+          "mean_stop_beat": 3.5,
+          "selector_perm_max_abs_diff": 1.1920928955078125e-07,
+          "pointer_perm_max_abs_diff": 1.6391277313232422e-07
+        },
+        "showcase": [
+          {
+            "tag": "zh_direct_qa",
+            "lang": "zh",
+            "expected_need_think": false,
+            "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+            "need_think_prob": 0.9644272923469543,
+            "actual_think_beats": 6,
+            "decoded_think": "什么是哈希么？ | 的是， | 因此即等于1的 | 即为1.25， | 即10.5， | 即15.0，",
+            "answer_text": "什么是哈希表啊？什么是哈希表啊？",
+            "mean_rt_cos": 0.8739255145192146,
+            "mean_ptr_pi": 0.6851512491703033,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_direct_qa",
+            "lang": "en",
+            "expected_need_think": false,
+            "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+            "need_think_prob": 1.74971830801951e-06,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "What is the boiling point point of the water at water is boiling point of the point standard and boiling.Sure, the water point and time, and point of the boiling and water standard of their atmospheric in the and water of in the boiling.",
+            "mean_rt_cos": 0.924411229789257,
+            "mean_ptr_pi": 0.32859335001558065,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "zh_logic_math",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+            "need_think_prob": 0.8575236201286316,
+            "actual_think_beats": 6,
+            "decoded_think": "好，我现在看这一问题 | 题，主题是要池到0 | 10公里， | 就是10^20= | 即10+2=40， | 即10+325=",
+            "answer_text": "池水池总容量为48吨。池水池总容量为48吨。",
+            "mean_rt_cos": 0.9728367105126381,
+            "mean_ptr_pi": 0.7751810988411307,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "zh_multihop_entity",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+            "need_think_prob": 0.15904207527637482,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "Dra点codrarestaurantco连向缓存/Va；",
+            "mean_rt_cos": 0.8951838910579681,
+            "mean_ptr_pi": 0.5369806326925755,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_multihop_entity",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+            "need_think_prob": 0.2258298546075821,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "Cache Mira is A healthy is what healthy.",
+            "mean_rt_cos": 0.8758268132805824,
+            "mean_ptr_pi": 0.5856175236403942,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_code_debug",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+            "need_think_prob": 0.9988148212432861,
+            "actual_think_beats": 6,
+            "decoded_think": "The title is welcome  | different of one  | int(x = 2 = /1) | 3, 4) in 2 | 3 = (x^2, 4(1)] | 2 is (3, 45.",
+            "answer_text": "32725=308.",
+            "mean_rt_cos": 0.9385130330920219,
+            "mean_ptr_pi": 0.6290795467793941,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          }
+        ]
+      },
+      {
+        "arm": "snap_080",
+        "copy_snap_threshold": 0.8,
+        "disable_pointer": false,
+        "elapsed_s": 91.41082900005858,
+        "fused_micro_wht": 0.3831563818234592,
+        "fused_micro_raw": 0.5547610345720685,
+        "pure_flow_bo4_raw": 0.613085349365859,
+        "fused_macro_raw": 0.6603012890178964,
+        "fused_copy_prev_trap": 0.3724832214765101,
+        "prog_auc": 0.5928970917225951,
+        "mean_pi": 0.40394682887539335,
+        "pi_p50": 0.29918865859508514,
+        "pi_p90": 0.945534348487854,
+        "snap_rate": 0.24413145539906103,
+        "macro_snap_rate": 0.043478260869565216,
+        "cl_snap_rate": 0.24305555555555555,
+        "val_latent": {
+          "n_val_chains": 128,
+          "n_val_beats": 426,
+          "micro_top1_raw_cos": 0.5547610345720685,
+          "micro_best4_raw_cos": 0.613085349365859,
+          "micro_top1_wht_cos": 0.3831563818234592,
+          "macro_top1_raw_cos": 0.6603012890178964,
+          "funnel_hit_075": 0.22535211267605634,
+          "funnel_hit_080": 0.15258215962441316,
+          "pre_proj_wht_rms": 0.9999999934239007,
+          "val_ptr_pi_micro_mean": 0.40394682887539335,
+          "confounded_intra_doc_r1": 0.30201342281879195,
+          "copy_prev_trap_rate": 0.3724832214765101,
+          "same_doc_progression_auc": 0.5928970917225951,
+          "beat_stop_f1": 0.9390243902439024,
+          "turn_stop_f1": 0.8976377952755905
+        },
+        "val_closed_loop": {
+          "n_prompts": 16,
+          "k_simplex_rerank": 4,
+          "mean_rt_cos": 0.8947292150308689,
+          "mean_ptr_pi": 0.4058275851033007,
+          "gen_vs_gt_zgod_cos": 0.7187932729721069,
+          "val_closed_loop_sem_r1": 0.75,
+          "entity_recall": 0.44871794871794873,
+          "distinct_bigram_ratio": 0.8352503268162544,
+          "non_stutter": 0.9908142777626318,
+          "utf8_valid_rate": 1.0,
+          "runaway_rate": 0.0,
+          "mean_stop_beat": 3.5,
+          "selector_perm_max_abs_diff": 1.1920928955078125e-07,
+          "pointer_perm_max_abs_diff": 1.6391277313232422e-07
+        },
+        "showcase": [
+          {
+            "tag": "zh_direct_qa",
+            "lang": "zh",
+            "expected_need_think": false,
+            "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+            "need_think_prob": 0.9644272923469543,
+            "actual_think_beats": 6,
+            "decoded_think": "什么是哈希表啊？ | 的，是， | 因此即等于1的 | 即为1.5。 | 3为1.5， | 即3.50，",
+            "answer_text": "什么是哈希表啊？希产成的一个基含度是。什么是哈希表么？和哈原列的一对物，因为其是对具体内发现的复据性的情度。",
+            "mean_rt_cos": 0.8018869981169701,
+            "mean_ptr_pi": 0.3722715191543102,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_direct_qa",
+            "lang": "en",
+            "expected_need_think": false,
+            "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+            "need_think_prob": 1.74971830801951e-06,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "What is the boiling following point of the water at boiling and the the point of water standard  boiling.Sure, the point of the point, and water of in the atmospheric in pressure, and their atmospheric, and water is to the boiling ",
+            "mean_rt_cos": 0.9252989739179611,
+            "mean_ptr_pi": 0.36462387442588806,
+            "utf8_valid": true,
+            "non_stutter": 0.9869565217391304
+          },
+          {
+            "tag": "zh_logic_math",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+            "need_think_prob": 0.8575236201286316,
+            "actual_think_beats": 6,
+            "decoded_think": "好吧，我正看这个问题 | ，问题是题目到一 | 140里， | 即104=20， | 即180+25= | 140时。",
+            "answer_text": "池水池总容量为48吨。池水池总容量为48吨。，同4吨。",
+            "mean_rt_cos": 0.9146266728639603,
+            "mean_ptr_pi": 0.6631402401253581,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "zh_multihop_entity",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+            "need_think_prob": 0.15904207527637482,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "点连节点Drcova向缓存Vga；适续处向缓存V状态。",
+            "mean_rt_cos": 0.8133989199995995,
+            "mean_ptr_pi": 0.4110025893896818,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_multihop_entity",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+            "need_think_prob": 0.2258298546075821,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "Cache is Mira Status is healthy is what is.The Mira to healthy is miraled.",
+            "mean_rt_cos": 0.9013574868440628,
+            "mean_ptr_pi": 0.6111503578722477,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_code_debug",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+            "need_think_prob": 0.9988148212432861,
+            "actual_think_beats": 6,
+            "decoded_think": "The Title is Python! | the nums of  | int(x = 2, 1] |  if 2, *3] | [2/2] if = 3(1. | ^ 2x = ([2) + 3.",
+            "answer_text": "for * x = if (2]",
+            "mean_rt_cos": 0.9396703913807869,
+            "mean_ptr_pi": 0.7884663045406342,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          }
+        ]
+      },
+      {
+        "arm": "blend_only",
+        "copy_snap_threshold": 1.01,
+        "disable_pointer": false,
+        "elapsed_s": 100.06152933405247,
+        "fused_micro_wht": 0.3838673835803925,
+        "fused_micro_raw": 0.5563084464957456,
+        "pure_flow_bo4_raw": 0.6140651426544772,
+        "fused_macro_raw": 0.6648172972180089,
+        "fused_copy_prev_trap": 0.3825503355704698,
+        "prog_auc": 0.5823825503355705,
+        "mean_pi": 0.40313009875323713,
+        "pi_p50": 0.29041723906993866,
+        "pi_p90": 0.9467551410198212,
+        "snap_rate": 0.0,
+        "macro_snap_rate": 0.0,
+        "cl_snap_rate": 0.0,
+        "val_latent": {
+          "n_val_chains": 128,
+          "n_val_beats": 426,
+          "micro_top1_raw_cos": 0.5563084464957456,
+          "micro_best4_raw_cos": 0.6140651426544772,
+          "micro_top1_wht_cos": 0.3838673835803925,
+          "macro_top1_raw_cos": 0.6648172972180089,
+          "funnel_hit_075": 0.22065727699530516,
+          "funnel_hit_080": 0.15492957746478872,
+          "pre_proj_wht_rms": 0.9999999941234857,
+          "val_ptr_pi_micro_mean": 0.40313009875323713,
+          "confounded_intra_doc_r1": 0.28523489932885904,
+          "copy_prev_trap_rate": 0.3825503355704698,
+          "same_doc_progression_auc": 0.5823825503355705,
+          "beat_stop_f1": 0.9390243902439024,
+          "turn_stop_f1": 0.8976377952755905
+        },
+        "val_closed_loop": {
+          "n_prompts": 16,
+          "k_simplex_rerank": 4,
+          "mean_rt_cos": 0.8890315334384258,
+          "mean_ptr_pi": 0.3940204094307354,
+          "gen_vs_gt_zgod_cos": 0.7254468202590942,
+          "val_closed_loop_sem_r1": 0.6875,
+          "entity_recall": 0.44871794871794873,
+          "distinct_bigram_ratio": 0.8296487831701387,
+          "non_stutter": 0.9961920626679878,
+          "utf8_valid_rate": 1.0,
+          "runaway_rate": 0.0,
+          "mean_stop_beat": 3.6875,
+          "selector_perm_max_abs_diff": 1.1920928955078125e-07,
+          "pointer_perm_max_abs_diff": 1.6391277313232422e-07
+        },
+        "showcase": [
+          {
+            "tag": "zh_direct_qa",
+            "lang": "zh",
+            "expected_need_think": false,
+            "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+            "need_think_prob": 0.9644272923469543,
+            "actual_think_beats": 6,
+            "decoded_think": "什么是哈希表啊？ | 的，是， | 即此是等于1的 | 即为1.5， | 即为3.5， | 3为5.0。",
+            "answer_text": "什么是哈希表啊？哈H是一的功能？什么是哈希表啊？是物体的某的产度，以其由于哈希物质发现的定的属度。",
+            "mean_rt_cos": 0.8575170710682869,
+            "mean_ptr_pi": 0.4402640387415886,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_direct_qa",
+            "lang": "en",
+            "expected_need_think": false,
+            "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+            "need_think_prob": 1.74971830801951e-06,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "The is what point the boiling point of a water at water is boiling the point of standard boiling.Sure, the water point and bright, and point of the boiling and where that is that point atmosphere. and pressure and boiling. The boiling.",
+            "mean_rt_cos": 0.9074797406792641,
+            "mean_ptr_pi": 0.32149020209908485,
+            "utf8_valid": true,
+            "non_stutter": 0.9957264957264957
+          },
+          {
+            "tag": "zh_logic_math",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+            "need_think_prob": 0.8575236201286316,
+            "actual_think_beats": 6,
+            "decoded_think": "好吧，我正看这个问题 | ，问题是题目到一 | 140里， | 即10=320， | 即140+25= | 120米。",
+            "answer_text": "水池容总容量为48吨。水池总容量为48吨。，4吨。",
+            "mean_rt_cos": 0.9393548145890236,
+            "mean_ptr_pi": 0.7653311528265476,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "zh_multihop_entity",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+            "need_think_prob": 0.15904207527637482,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "c连点节点DravoV向缓存ga；且依缓状态。",
+            "mean_rt_cos": 0.7893595024943352,
+            "mean_ptr_pi": 0.4493495412170887,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_multihop_entity",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+            "need_think_prob": 0.2258298546075821,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "Cache Mira Status Cache is healthy he is what is.The mira calls healthy is mira as.",
+            "mean_rt_cos": 0.8964106738567352,
+            "mean_ptr_pi": 0.5222155824303627,
+            "utf8_valid": true,
+            "non_stutter": 0.9878048780487805
+          },
+          {
+            "tag": "en_code_debug",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+            "need_think_prob": 0.9988148212432861,
+            "actual_think_beats": 6,
+            "decoded_think": "The title is python  | for nums of  | int {x= 2 = 4] |  [ 2x = 3, 1) ^ 2} |  is (3, 92] | x = [(2, 3) -1.",
+            "answer_text": "for [ x = x= * 2]",
+            "mean_rt_cos": 0.9461821913719177,
+            "mean_ptr_pi": 0.7323369681835175,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          }
+        ]
+      },
+      {
+        "arm": "no_ptr",
+        "copy_snap_threshold": 1.01,
+        "disable_pointer": true,
+        "elapsed_s": 114.82432866701856,
+        "fused_micro_wht": 0.40286924594689705,
+        "fused_micro_raw": 0.5663351781771216,
+        "pure_flow_bo4_raw": 0.6147663869278531,
+        "fused_macro_raw": 0.6609723901156312,
+        "fused_copy_prev_trap": 0.30201342281879195,
+        "prog_auc": 0.6465963566634707,
+        "mean_pi": 0.0,
+        "pi_p50": 0.0,
+        "pi_p90": 0.0,
+        "snap_rate": 0.0,
+        "macro_snap_rate": 0.0,
+        "cl_snap_rate": 0.0,
+        "val_latent": {
+          "n_val_chains": 128,
+          "n_val_beats": 426,
+          "micro_top1_raw_cos": 0.5663351781771216,
+          "micro_best4_raw_cos": 0.6147663869278531,
+          "micro_top1_wht_cos": 0.40286924594689705,
+          "macro_top1_raw_cos": 0.6609723901156312,
+          "funnel_hit_075": 0.20657276995305165,
+          "funnel_hit_080": 0.13380281690140844,
+          "pre_proj_wht_rms": 0.9999999949629877,
+          "val_ptr_pi_micro_mean": 0.0,
+          "confounded_intra_doc_r1": 0.3959731543624161,
+          "copy_prev_trap_rate": 0.30201342281879195,
+          "same_doc_progression_auc": 0.6465963566634707,
+          "beat_stop_f1": 0.9390243902439024,
+          "turn_stop_f1": 0.8976377952755905
+        },
+        "val_closed_loop": {
+          "n_prompts": 16,
+          "k_simplex_rerank": 4,
+          "mean_rt_cos": 0.84069968186892,
+          "mean_ptr_pi": 0.0,
+          "gen_vs_gt_zgod_cos": 0.714535117149353,
+          "val_closed_loop_sem_r1": 0.625,
+          "entity_recall": 0.34615384615384615,
+          "distinct_bigram_ratio": 0.7942227490322984,
+          "non_stutter": 0.9948167975204302,
+          "utf8_valid_rate": 1.0,
+          "runaway_rate": 0.0,
+          "mean_stop_beat": 4.0,
+          "selector_perm_max_abs_diff": 1.1920928955078125e-07,
+          "pointer_perm_max_abs_diff": 5.960464477539063e-08
+        },
+        "showcase": [
+          {
+            "tag": "zh_direct_qa",
+            "lang": "zh",
+            "expected_need_think": false,
+            "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+            "need_think_prob": 0.9644272923469543,
+            "actual_think_beats": 6,
+            "decoded_think": "好的，问题是否问是用户满 | 量的关思是的 | 因此时间的值是 | 即为5.0， | 即10.5， | 即1.50，",
+            "answer_text": "哈间杂度是一种的表的集合量和概件的具的程度，以便在整述具体期间的发现题的属的程度。",
+            "mean_rt_cos": 0.731337770819664,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_direct_qa",
+            "lang": "en",
+            "expected_need_think": false,
+            "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+            "need_think_prob": 1.74971830801951e-06,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "The water of point of the atmospheric pressure standard in the boiling standard point and atmospheric a pressure of boiling and their pressure in atmospheric, including, and there like to , and take face, and atmospheric pressure, atmospheric, and you the boiling and take. ",
+            "mean_rt_cos": 0.9047425165772438,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 0.9853479853479854
+          },
+          {
+            "tag": "zh_logic_math",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+            "need_think_prob": 0.8575236201286316,
+            "actual_think_beats": 6,
+            "decoded_think": "好吧，我现在这个问题 | 题，题目是说一张叫空 | 140米， | 即10=320， | 即140+25= | 140米。",
+            "answer_text": "定池排水从12个水共：万池需成18吨水，同时耗来水吨池。计算按期间的总数：",
+            "mean_rt_cos": 0.76883964240551,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "zh_multihop_entity",
+            "lang": "zh",
+            "expected_need_think": true,
+            "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+            "need_think_prob": 0.15904207527637482,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "它输入处于O态连的流程可LNowSQR)连处于文本的节件进制。连向进行分态。",
+            "mean_rt_cos": 0.7337592393159866,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          },
+          {
+            "tag": "en_multihop_entity",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+            "need_think_prob": 0.2258298546075821,
+            "actual_think_beats": 0,
+            "decoded_think": "",
+            "answer_text": "The routes of he brokerled is th routes healthy is atl cache serviceled, healthy is a broker to the service and and call of the service.Atl, Mira as Mira as as broker, and well t is titan rot is cacheled, and Nova, Broker; Mira is Li broker, and Service. Atl Mira is Cache titan ",
+            "mean_rt_cos": 0.8614256754517555,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 0.9928057553956835
+          },
+          {
+            "tag": "en_code_debug",
+            "lang": "en",
+            "expected_need_think": true,
+            "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+            "need_think_prob": 0.9988148212432861,
+            "actual_think_beats": 6,
+            "decoded_think": "The title is python  | features for  | x = 2 = int (1] | 3, 4) in 2 | x = (2^2, 3) - 1] | 5 is (3, 40.",
+            "answer_text": "36251840.",
+            "mean_rt_cos": 0.9061233550310135,
+            "mean_ptr_pi": 0.0,
+            "utf8_valid": true,
+            "non_stutter": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "s0_2": {
+    "elapsed_s": 237.34630162501708,
+    "curated": {
+      "n_groups": 4,
+      "decode_ks": [
+        "k1024",
+        "k128"
+      ],
+      "summary_by_m": {
+        "1": {
+          "k1024_rt_cos_raw": 0.8628401011228561,
+          "k1024_rt_cos_wht": 0.7618318647146225,
+          "k1024_prompt_lex_overlap": 0.6854166666666667,
+          "k1024_non_stutter": 0.9932432432432432,
+          "k128_rt_cos_raw": 0.8213680684566498,
+          "k128_rt_cos_wht": 0.7155588865280151,
+          "k128_prompt_lex_overlap": 0.5839285714285715,
+          "k128_non_stutter": 0.9924242424242424,
+          "pre_norm_length": 1.0,
+          "cos_mean_prompt": 0.43695609271526337,
+          "cos_single_gt_prompt": 0.43695609271526337,
+          "mean_to_gt_cos": 1.0000000596046448,
+          "mean_copy_prev_trap": 0.0,
+          "n_groups": 4.0
+        },
+        "2": {
+          "k1024_rt_cos_raw": 0.8844991773366928,
+          "k1024_rt_cos_wht": 0.8071181327104568,
+          "k1024_prompt_lex_overlap": 0.65,
+          "k1024_non_stutter": 0.9755769230769231,
+          "k128_rt_cos_raw": 0.8171721994876862,
+          "k128_rt_cos_wht": 0.7000443935394287,
+          "k128_prompt_lex_overlap": 0.7178571428571429,
+          "k128_non_stutter": 1.0,
+          "pre_norm_length": 0.9086647033691406,
+          "cos_mean_prompt": 0.4443870261311531,
+          "cos_single_gt_prompt": 0.4069415554404259,
+          "mean_to_gt_cos": 0.9086647033691406,
+          "mean_copy_prev_trap": 0.0,
+          "n_groups": 4.0
+        },
+        "4": {
+          "k1024_rt_cos_raw": 0.8372560888528824,
+          "k1024_rt_cos_wht": 0.7252804338932037,
+          "k1024_prompt_lex_overlap": 0.5474025974025974,
+          "k1024_non_stutter": 1.0,
+          "k128_rt_cos_raw": 0.8145971447229385,
+          "k128_rt_cos_wht": 0.69336998462677,
+          "k128_prompt_lex_overlap": 0.48484848484848486,
+          "k128_non_stutter": 0.993421052631579,
+          "pre_norm_length": 0.7739877849817276,
+          "cos_mean_prompt": 0.5422247275710106,
+          "cos_single_gt_prompt": 0.42579688504338264,
+          "mean_to_gt_cos": 0.7739877849817276,
+          "mean_copy_prev_trap": 0.0,
+          "n_groups": 4.0
+        },
+        "8": {
+          "k1024_rt_cos_raw": 0.8432000279426575,
+          "k1024_rt_cos_wht": 0.7480130344629288,
+          "k1024_prompt_lex_overlap": 0.4994949494949495,
+          "k1024_non_stutter": 0.9818181818181818,
+          "k128_rt_cos_raw": 0.8277771919965744,
+          "k128_rt_cos_wht": 0.7287856340408325,
+          "k128_prompt_lex_overlap": 0.40625,
+          "k128_non_stutter": 0.9897959183673469,
+          "pre_norm_length": 0.7359985709190369,
+          "cos_mean_prompt": 0.5353983268141747,
+          "cos_single_gt_prompt": 0.3952361047267914,
+          "mean_to_gt_cos": 0.7359986007213593,
+          "mean_copy_prev_trap": 0.09375,
+          "n_groups": 4.0
+        }
+      },
+      "groups": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "continuations": [
+            "哈希表用散列存键值对。",
+            "它通过哈希函数快速定位。",
+            "平均查找复杂度为O(1)。",
+            "键值对经散列映射到数组。",
+            "基于数组实现的键值结构。",
+            "常数级平均查找的数据结构",
+            "哈希表支持高效插入与查询",
+            "散列表按哈希值直接寻址。"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.4837135076522827,
+              "cos_single_gt_prompt": 0.4837135076522827,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "用哈希分散存记对键值。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9120268821716309,
+                  "rt_cos_wht": 0.8692643642425537,
+                  "prompt_lex_overlap": 0.2,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "对哈希配置重值的号用输出",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7708157896995544,
+                  "rt_cos_wht": 0.6627651453018188,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8484923839569092,
+              "cos_mean_prompt": 0.5481737852096558,
+              "cos_single_gt_prompt": 0.4651212692260742,
+              "mean_to_gt_cos": 0.8484923839569092,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "用过哈希分希位置函数。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.860555112361908,
+                  "rt_cos_wht": 0.8033467531204224,
+                  "prompt_lex_overlap": 0.3,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "用哈希函数的直速输出。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.822523295879364,
+                  "rt_cos_wht": 0.7536977529525757,
+                  "prompt_lex_overlap": 0.3,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7369899749755859,
+              "cos_mean_prompt": 0.5743588209152222,
+              "cos_single_gt_prompt": 0.4232966899871826,
+              "mean_to_gt_cos": 0.7369899153709412,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "用出搜函数中价值序列。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8164355158805847,
+                  "rt_cos_wht": 0.7271230220794678,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "用数字去哈整率的分找出。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7875345349311829,
+                  "rt_cos_wht": 0.6900229454040527,
+                  "prompt_lex_overlap": 0.2727272727272727,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.6557978391647339,
+              "cos_mean_prompt": 0.5892061591148376,
+              "cos_single_gt_prompt": 0.38640010356903076,
+              "mean_to_gt_cos": 0.6557978391647339,
+              "mean_copy_prev_trap": 0.125,
+              "decoded": {
+                "k1024": {
+                  "text": "用于哈数象查函数排值。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8019590973854065,
+                  "rt_cos_wht": 0.7153904438018799,
+                  "prompt_lex_overlap": 0.2,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "用哈杂度确定输出的常值列",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7784237861633301,
+                  "rt_cos_wht": 0.6838520765304565,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "continuations": [
+            "Water boils at 100 degrees Celsius.",
+            "At standard pressure, water boils at 100 C.",
+            "The boiling point of water is 212 F.",
+            "Pure water reaches boiling at 373.15 K.",
+            "Liquid water turns to steam at 100 C.",
+            "At sea level, water boils at 100 degrees.",
+            "Under 1 atm, water boils at 100 Celsius.",
+            "Its standard boiling point is 100 degrees C."
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.29702192544937134,
+              "cos_single_gt_prompt": 0.29702192544937134,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Water is at boiling of pressure is 10.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8202168941497803,
+                  "rt_cos_wht": 0.6634261608123779,
+                  "prompt_lex_overlap": 0.875,
+                  "non_stutter": 0.972972972972973
+                },
+                "k128": {
+                  "text": "Water is a boiling pressure to 10.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8263054490089417,
+                  "rt_cos_wht": 0.6745784282684326,
+                  "prompt_lex_overlap": 0.5714285714285714,
+                  "non_stutter": 0.9696969696969697
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.9066564440727234,
+              "cos_mean_prompt": 0.2701912522315979,
+              "cos_single_gt_prompt": 0.2449706345796585,
+              "mean_to_gt_cos": 0.9066565036773682,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Water is standard boiling pressure, 100 was pressure.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8733541965484619,
+                  "rt_cos_wht": 0.7655454277992249,
+                  "prompt_lex_overlap": 0.75,
+                  "non_stutter": 0.9423076923076923
+                },
+                "k128": {
+                  "text": "106 Boiling is standard is water c.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7694464921951294,
+                  "rt_cos_wht": 0.5763656497001648,
+                  "prompt_lex_overlap": 0.7142857142857143,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7184837460517883,
+              "cos_mean_prompt": 0.3222697675228119,
+              "cos_single_gt_prompt": 0.2315455824136734,
+              "mean_to_gt_cos": 0.7184838056564331,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Water is the boiling standard boiling point of 10 /9c.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7973995208740234,
+                  "rt_cos_wht": 0.6229218244552612,
+                  "prompt_lex_overlap": 0.8,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "12 is boiling of Pressure is the by 10.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.750754714012146,
+                  "rt_cos_wht": 0.5334201455116272,
+                  "prompt_lex_overlap": 0.6666666666666666,
+                  "non_stutter": 0.9736842105263158
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.7446849942207336,
+              "cos_mean_prompt": 0.29744186997413635,
+              "cos_single_gt_prompt": 0.22150051593780518,
+              "mean_to_gt_cos": 0.7446851134300232,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Water is at pressure standard boiling standard is 10000.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8262385129928589,
+                  "rt_cos_wht": 0.6753156781196594,
+                  "prompt_lex_overlap": 0.8888888888888888,
+                  "non_stutter": 0.9272727272727272
+                },
+                "k128": {
+                  "text": "1 water standard boiling of pressure is about 100.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8399591445922852,
+                  "rt_cos_wht": 0.6914915442466736,
+                  "prompt_lex_overlap": 0.6666666666666666,
+                  "non_stutter": 0.9591836734693877
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "continuations": [
+            "每小时净进水为8吨。",
+            "每小时净增水量为8吨。",
+            "装满水池总共需要6小时。",
+            "48吨除以8吨等于6小时。",
+            "水池每小时蓄水8吨。",
+            "因此需要6小时才能装满。",
+            "净流量每小时8吨，需6时。",
+            "计算可得装满耗时6小时。"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.6818714737892151,
+              "cos_single_gt_prompt": 0.6818714737892151,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "吨。每小时进排水为8。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9184975028038025,
+                  "rt_cos_wht": 0.896755576133728,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "小时吨80流水。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8389307260513306,
+                  "rt_cos_wht": 0.7895486354827881,
+                  "prompt_lex_overlap": 0.7142857142857143,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.9794424176216125,
+              "cos_mean_prompt": 0.6846595406532288,
+              "cos_single_gt_prompt": 0.6705846190452576,
+              "mean_to_gt_cos": 0.9794423580169678,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "力。每小时洗进水量为8。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9146157503128052,
+                  "rt_cos_wht": 0.8876029253005981,
+                  "prompt_lex_overlap": 0.8,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "0小时水量为吨。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8416604399681091,
+                  "rt_cos_wht": 0.7841567397117615,
+                  "prompt_lex_overlap": 0.8571428571428571,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.8425426483154297,
+              "cos_mean_prompt": 0.7432901263237,
+              "cos_single_gt_prompt": 0.626253604888916,
+              "mean_to_gt_cos": 0.8425426483154297,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "每摄水吨满小时少为8吨。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9191011190414429,
+                  "rt_cos_wht": 0.8947881460189819,
+                  "prompt_lex_overlap": 0.8181818181818182,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "每小时水约80吨。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8819341659545898,
+                  "rt_cos_wht": 0.8469809889793396,
+                  "prompt_lex_overlap": 0.75,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.7946592569351196,
+              "cos_mean_prompt": 0.7264233231544495,
+              "cos_single_gt_prompt": 0.5772590041160583,
+              "mean_to_gt_cos": 0.7946593165397644,
+              "mean_copy_prev_trap": 0.25,
+              "decoded": {
+                "k1024": {
+                  "text": "每小时要装水量为68吨。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8882203698158264,
+                  "rt_cos_wht": 0.8599522113800049,
+                  "prompt_lex_overlap": 0.9090909090909091,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "每小时耗为60吨。",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8224634528160095,
+                  "rt_cos_wht": 0.779923141002655,
+                  "prompt_lex_overlap": 0.625,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "continuations": [
+            "Service Atlas is finally throttled.",
+            "The final status is throttled.",
+            "Atlas inherits Cache Helix throttled.",
+            "Broker Nova leads to throttled Helix.",
+            "Following the chain, Atlas is throttled.",
+            "Service Atlas ends up throttled.",
+            "Cache Helix makes Atlas throttled.",
+            "Thus, Service Atlas status is throttled."
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.2852174639701843,
+              "cos_single_gt_prompt": 0.2852174639701843,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Atl as Service of the Healthy.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8006191253662109,
+                  "rt_cos_wht": 0.6178813576698303,
+                  "prompt_lex_overlap": 0.6666666666666666,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "Atlas is a Service of ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8494203090667725,
+                  "rt_cos_wht": 0.735343337059021,
+                  "prompt_lex_overlap": 0.8,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.9000675678253174,
+              "cos_mean_prompt": 0.27452352643013,
+              "cos_single_gt_prompt": 0.2470896989107132,
+              "mean_to_gt_cos": 0.9000675678253174,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "The calls of Servicethled.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8894716501235962,
+                  "rt_cos_wht": 0.771977424621582,
+                  "prompt_lex_overlap": 0.75,
+                  "non_stutter": 0.96
+                },
+                "k128": {
+                  "text": "The Status of Healthy final ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8350585699081421,
+                  "rt_cos_wht": 0.6859574317932129,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7979347705841064,
+              "cos_mean_prompt": 0.5289801955223083,
+              "cos_single_gt_prompt": 0.42209166288375854,
+              "mean_to_gt_cos": 0.7979347705841064,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Atl broker service rot Broker th healthy.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8160881996154785,
+                  "rt_cos_wht": 0.656288743019104,
+                  "prompt_lex_overlap": 0.5714285714285714,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "He t Service rotThled.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8381651639938354,
+                  "rt_cos_wht": 0.7030558586120605,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.7488521933555603,
+              "cos_mean_prompt": 0.5285219550132751,
+              "cos_single_gt_prompt": 0.39578479528427124,
+              "mean_to_gt_cos": 0.7488521337509155,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "Atl as rot\nHe brokerthled.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8563821315765381,
+                  "rt_cos_wht": 0.7413938045501709,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "He T as Atlservice thled.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8702623844146729,
+                  "rt_cos_wht": 0.7598757743835449,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "corpus_mined": {
+      "n_groups": 16,
+      "decode_ks": [
+        "k1024",
+        "k128"
+      ],
+      "summary_by_m": {
+        "1": {
+          "k1024_rt_cos_raw": 0.943671204149723,
+          "k1024_rt_cos_wht": 0.9070866256952286,
+          "k1024_prompt_lex_overlap": 0.2999526515151515,
+          "k1024_non_stutter": 0.9693181818181819,
+          "k128_rt_cos_raw": 0.8870622180402279,
+          "k128_rt_cos_wht": 0.8226513862609863,
+          "k128_prompt_lex_overlap": 0.30992739898989896,
+          "k128_non_stutter": 0.9963235294117647,
+          "pre_norm_length": 1.0,
+          "cos_mean_prompt": 0.3202804591273889,
+          "cos_single_gt_prompt": 0.3202804591273889,
+          "mean_to_gt_cos": 1.0000000521540642,
+          "mean_copy_prev_trap": 0.0,
+          "n_groups": 16.0
+        },
+        "2": {
+          "k1024_rt_cos_raw": 0.8474448435008526,
+          "k1024_rt_cos_wht": 0.7578078750520945,
+          "k1024_prompt_lex_overlap": 0.3288419913419913,
+          "k1024_non_stutter": 0.96875,
+          "k128_rt_cos_raw": 0.8107391446828842,
+          "k128_rt_cos_wht": 0.7019439600408077,
+          "k128_prompt_lex_overlap": 0.33530618686868685,
+          "k128_non_stutter": 0.9945693597560976,
+          "pre_norm_length": 0.7893161997199059,
+          "cos_mean_prompt": 0.3648464074358344,
+          "cos_single_gt_prompt": 0.28693027840927243,
+          "mean_to_gt_cos": 0.7893161810934544,
+          "mean_copy_prev_trap": 0.0,
+          "n_groups": 16.0
+        },
+        "4": {
+          "k1024_rt_cos_raw": 0.8073711656033993,
+          "k1024_rt_cos_wht": 0.6912254262715578,
+          "k1024_prompt_lex_overlap": 0.3332589285714286,
+          "k1024_non_stutter": 1.0,
+          "k128_rt_cos_raw": 0.7991589196026325,
+          "k128_rt_cos_wht": 0.6778782308101654,
+          "k128_prompt_lex_overlap": 0.34923791486291483,
+          "k128_non_stutter": 1.0,
+          "pre_norm_length": 0.6439622193574905,
+          "cos_mean_prompt": 0.363872880814597,
+          "cos_single_gt_prompt": 0.2321926936856471,
+          "mean_to_gt_cos": 0.6439622081816196,
+          "mean_copy_prev_trap": 0.125,
+          "n_groups": 16.0
+        },
+        "8": {
+          "k1024_rt_cos_raw": 0.8170603923499584,
+          "k1024_rt_cos_wht": 0.7131655104458332,
+          "k1024_prompt_lex_overlap": 0.4810132575757576,
+          "k1024_non_stutter": 0.9951923076923077,
+          "k128_rt_cos_raw": 0.7969606146216393,
+          "k128_rt_cos_wht": 0.6820160169154406,
+          "k128_prompt_lex_overlap": 0.4090322871572872,
+          "k128_non_stutter": 1.0,
+          "pre_norm_length": 0.5540992431342602,
+          "cos_mean_prompt": 0.3817278522765264,
+          "cos_single_gt_prompt": 0.2132979198358953,
+          "mean_to_gt_cos": 0.5540992561727762,
+          "mean_copy_prev_trap": 0.2734375,
+          "n_groups": 16.0
+        }
+      },
+      "groups": [
+        {
+          "tag": "corpus_zh_00",
+          "lang": "zh",
+          "prompt": "生成一篇有关环保的文章，重点介绍如何减少塑料污染，并给出实用建议。\n塑料污染越来越严重，大量废弃物进入海洋，危害环境和生物。深入探讨如何减少塑料污染，并给出实用建议。",
+          "continuations": [
+            "总之，减少塑料污染是每个",
+            "环境污染不是单一的问题，",
+            "可以看出，",
+            "在“保护我们的地球吧”后",
+            "总之，污染对生态系统的影",
+            "总结来说，",
+            "环保是我们每个人的责任，",
+            "总体而言，"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.5972821116447449,
+              "cos_single_gt_prompt": 0.5972821116447449,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总之，塑料污染减少是每个",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9742017984390259,
+                  "rt_cos_wht": 0.9663982391357422,
+                  "prompt_lex_overlap": 0.5454545454545454,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": " 整体减少塑料污染就是一",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9028303623199463,
+                  "rt_cos_wht": 0.8618944883346558,
+                  "prompt_lex_overlap": 0.6363636363636364,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8710028529167175,
+              "cos_mean_prompt": 0.627937376499176,
+              "cos_single_gt_prompt": 0.5469352006912231,
+              "mean_to_gt_cos": 0.8710027933120728,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "环境污染不仅是每个问题，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8931304216384888,
+                  "rt_cos_wht": 0.8468906283378601,
+                  "prompt_lex_overlap": 0.36363636363636365,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "环保不要是一个生态污染，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8387695550918579,
+                  "rt_cos_wht": 0.765650749206543,
+                  "prompt_lex_overlap": 0.5454545454545454,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5891509652137756,
+              "cos_mean_prompt": 0.5318337678909302,
+              "cos_single_gt_prompt": 0.31333035230636597,
+              "mean_to_gt_cos": 0.5891510248184204,
+              "mean_copy_prev_trap": 0.25,
+              "decoded": {
+                "k1024": {
+                  "text": "不看出污保下的是，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.769870400428772,
+                  "rt_cos_wht": 0.6623854637145996,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "环保，还是能放在一下，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7893496155738831,
+                  "rt_cos_wht": 0.6820895671844482,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5655062794685364,
+              "cos_mean_prompt": 0.5149106383323669,
+              "cos_single_gt_prompt": 0.291185200214386,
+              "mean_to_gt_cos": 0.5655063390731812,
+              "mean_copy_prev_trap": 0.375,
+              "decoded": {
+                "k1024": {
+                  "text": "总是污染来说，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7725978493690491,
+                  "rt_cos_wht": 0.678124189376831,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "整体结论是个体都能染的，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7003650069236755,
+                  "rt_cos_wht": 0.5622845888137817,
+                  "prompt_lex_overlap": 0.18181818181818182,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_01",
+          "lang": "zh",
+          "prompt": "先化简, 再求值: <=ft(1-x+(3)/(x+1) ) / \\frac{x^{2}+4 x+4}{x+1}, 其中 x=\\tan 45^{\\circ}+<=ft(1/2 )^{-1}.",
+          "continuations": [
+            "先化简代数式 <=ft(",
+            "\\frac{2sqrt(2) \\cos <=ft(",
+            "16/3",
+            "(1) 求表达式 a^{",
+            "a < - \\frac {3}{16}",
+            "已知函数 f(x) =",
+            "D: (-1,0) \\cup (0,2]",
+            "已知函数 f(x)"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.5835341215133667,
+              "cos_single_gt_prompt": 0.5835341215133667,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "简先化数代式 = f(",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.95893394947052,
+                  "rt_cos_wht": 0.9321997165679932,
+                  "prompt_lex_overlap": 0.625,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "=简式先化(数简式Pf=",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9038048982620239,
+                  "rt_cos_wht": 0.839556097984314,
+                  "prompt_lex_overlap": 0.6363636363636364,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8598747253417969,
+              "cos_mean_prompt": 0.7094236612319946,
+              "cos_single_gt_prompt": 0.6100155115127563,
+              "mean_to_gt_cos": 0.8598747253417969,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "<st{ \\fcr(2=",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8984159827232361,
+                  "rt_cos_wht": 0.827012300491333,
+                  "prompt_lex_overlap": 0.9,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "x =frt(s(2^",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8886923789978027,
+                  "rt_cos_wht": 0.8088558912277222,
+                  "prompt_lex_overlap": 0.875,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6935396194458008,
+              "cos_mean_prompt": 0.7456168532371521,
+              "cos_single_gt_prompt": 0.5171148180961609,
+              "mean_to_gt_cos": 0.6935396194458008,
+              "mean_copy_prev_trap": 0.75,
+              "decoded": {
+                "k1024": {
+                  "text": "16 = t{2^(",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.881331205368042,
+                  "rt_cos_wht": 0.8034213781356812,
+                  "prompt_lex_overlap": 0.8571428571428571,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "x=16^2/3t(",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8818719387054443,
+                  "rt_cos_wht": 0.8080646395683289,
+                  "prompt_lex_overlap": 0.8888888888888888,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.6942571997642517,
+              "cos_mean_prompt": 0.7569727897644043,
+              "cos_single_gt_prompt": 0.5255337953567505,
+              "mean_to_gt_cos": 0.6942571997642517,
+              "mean_copy_prev_trap": 0.625,
+              "decoded": {
+                "k1024": {
+                  "text": "x = 1}){2f(",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9109141230583191,
+                  "rt_cos_wht": 0.8530901074409485,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "x=(316)^(",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8917762637138367,
+                  "rt_cos_wht": 0.8220379948616028,
+                  "prompt_lex_overlap": 0.8333333333333334,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_02",
+          "lang": "zh",
+          "prompt": "根据某个主题，生成一个包含逻辑概述和相关事实的新闻文章。\n主题：“人工智能进入医疗行业”",
+          "continuations": [
+            "总体来说，",
+            "C. 对未来研究方向和应",
+            "总的来说，",
+            "未来，AI将继续发展，",
+            "总之，人工智能、",
+            "\"人工智能伦理问题探讨\"",
+            "总之，AI是未来重要的趋",
+            "总之，人工智能技术的应用"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.09128028154373169,
+              "cos_single_gt_prompt": 0.09128028154373169,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总体来说，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9998307228088379,
+                  "rt_cos_wht": 0.9998120665550232,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "体总是总体来说，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9385160207748413,
+                  "rt_cos_wht": 0.9110891819000244,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.6997796297073364,
+              "cos_mean_prompt": 0.17862920463085175,
+              "cos_single_gt_prompt": 0.12500107288360596,
+              "mean_to_gt_cos": 0.6997796297073364,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总体对和来说，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7897000908851624,
+                  "rt_cos_wht": 0.6741717457771301,
+                  "prompt_lex_overlap": 0.16666666666666666,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "研究当般体验和总体，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.729066014289856,
+                  "rt_cos_wht": 0.5879015922546387,
+                  "prompt_lex_overlap": 0.1111111111111111,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6443477869033813,
+              "cos_mean_prompt": 0.1610679030418396,
+              "cos_single_gt_prompt": 0.1037837415933609,
+              "mean_to_gt_cos": 0.6443478465080261,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总对的来说，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7670722603797913,
+                  "rt_cos_wht": 0.6612417101860046,
+                  "prompt_lex_overlap": 0.2,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "总体于未来的发展，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7941806316375732,
+                  "rt_cos_wht": 0.6874411702156067,
+                  "prompt_lex_overlap": 0.125,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5707917213439941,
+              "cos_mean_prompt": 0.345431387424469,
+              "cos_single_gt_prompt": 0.19716937839984894,
+              "mean_to_gt_cos": 0.5707918405532837,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总之，智能的来",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7632650136947632,
+                  "rt_cos_wht": 0.6507856249809265,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "总论，人工智能的总及，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8329495191574097,
+                  "rt_cos_wht": 0.7518772482872009,
+                  "prompt_lex_overlap": 0.5555555555555556,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_03",
+          "lang": "zh",
+          "prompt": "描述制作一本自己的DIY手工笔记本的过程。",
+          "continuations": [
+            "完成以上步骤后，",
+            "当程序运行时，",
+            "5.奖励成果:",
+            "及时寻求帮助和反馈，",
+            "面部识别技术：例如，",
+            "Reversed string: dlrow olleh",
+            "拌匀后即可享用美味的意大",
+            "注意，制作拿铁咖啡需要细"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.20730124413967133,
+              "cos_single_gt_prompt": 0.20730124413967133,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "完成完以上步骤后，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9899255633354187,
+                  "rt_cos_wht": 0.9855009317398071,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "然后完成下的步骤，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9051740169525146,
+                  "rt_cos_wht": 0.858275294303894,
+                  "prompt_lex_overlap": 0.125,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8103898763656616,
+              "cos_mean_prompt": 0.30219632387161255,
+              "cos_single_gt_prompt": 0.24489685893058777,
+              "mean_to_gt_cos": 0.8103898763656616,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "当执行步骤时，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8670504093170166,
+                  "rt_cos_wht": 0.8102470636367798,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "当序以进行过程后，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8572653532028198,
+                  "rt_cos_wht": 0.785546064376831,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5774662494659424,
+              "cos_mean_prompt": 0.19965948164463043,
+              "cos_single_gt_prompt": 0.11529660224914551,
+              "mean_to_gt_cos": 0.5774661898612976,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "当现进骤后，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7147125005722046,
+                  "rt_cos_wht": 0.5719659328460693,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "并激动以下成就，",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.6804843544960022,
+                  "rt_cos_wht": 0.49235469102859497,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.4037819504737854,
+              "cos_mean_prompt": 0.2849929928779602,
+              "cos_single_gt_prompt": 0.11507502943277359,
+              "mean_to_gt_cos": 0.4037819504737854,
+              "mean_copy_prev_trap": 0.125,
+              "decoded": {
+                "k1024": {
+                  "text": "要获现过程后：",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7352973222732544,
+                  "rt_cos_wht": 0.5938570499420166,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "要获受功能过程后：",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7240568399429321,
+                  "rt_cos_wht": 0.573154091835022,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_04",
+          "lang": "zh",
+          "prompt": "写一篇小红书风格的帖子，标题是生日时朋友圈可以这样发🔥超有趣",
+          "continuations": [
+            "✨生日朋友圈发什么才",
+            "✨【震惊！",
+            "🍋🔥【酸辣柠",
+            "✨【粉底液功课来啦~",
+            "💄【吹爆雅诗兰黛这",
+            "✨【🚩超实用毛",
+            "📱✨《没用过",
+            "标题：🇬🇧这"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.510063648223877,
+              "cos_single_gt_prompt": 0.510063648223877,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "生日朋圈朋友圈历什么发发",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9225731492042542,
+                  "rt_cos_wht": 0.8948475122451782,
+                  "prompt_lex_overlap": 0.75,
+                  "non_stutter": 0.9090909090909091
+                },
+                "k128": {
+                  "text": "生时朋友距一篇日包！",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7710784673690796,
+                  "rt_cos_wht": 0.6721360087394714,
+                  "prompt_lex_overlap": 0.7777777777777778,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7696336507797241,
+              "cos_mean_prompt": 0.3992960751056671,
+              "cos_single_gt_prompt": 0.30731168389320374,
+              "mean_to_gt_cos": 0.7696335911750793,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "么生Ü什么惊震！",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.781860888004303,
+                  "rt_cos_wht": 0.6803562641143799,
+                  "prompt_lex_overlap": 0.14285714285714285,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "发日朋Z一起惊震！",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7248396873474121,
+                  "rt_cos_wht": 0.6179205179214478,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6338565349578857,
+              "cos_mean_prompt": 0.3394777178764343,
+              "cos_single_gt_prompt": 0.2151801735162735,
+              "mean_to_gt_cos": 0.6338565349578857,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "𜨸矔酸帖！",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7651335000991821,
+                  "rt_cos_wht": 0.6491730809211731,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "粉小生震帖!",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7618746757507324,
+                  "rt_cos_wht": 0.6492965221405029,
+                  "prompt_lex_overlap": 0.6,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5612542033195496,
+              "cos_mean_prompt": 0.33536386489868164,
+              "cos_single_gt_prompt": 0.18822437524795532,
+              "mean_to_gt_cos": 0.5612541437149048,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "烸发超辣🔸",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7489252090454102,
+                  "rt_cos_wht": 0.6239790916442871,
+                  "prompt_lex_overlap": 0.4,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "发𨔚小粉]\n",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7009308338165283,
+                  "rt_cos_wht": 0.5548620223999023,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_05",
+          "lang": "zh",
+          "prompt": "请问关于“大鲨鱼”这款游戏的难度如何？",
+          "continuations": [
+            "关于“大鲨鱼”游戏的难度",
+            "当然可以！",
+            "以下是一个关于共建休闲钓",
+            "冰块能够漂浮在水面上，",
+            "好的，我将按照您的要求创",
+            "“大美女”这个称呼的使用",
+            "关于您2008年注册的账",
+            "达斯·魔（Darth"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.8056994676589966,
+              "cos_single_gt_prompt": 0.8056994676589966,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "关于“大鲨鱼”游戏的难度",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9998090863227844,
+                  "rt_cos_wht": 0.9997888803482056,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "挑战游“大鲨鱼戏的难度关",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.906092643737793,
+                  "rt_cos_wht": 0.8688243627548218,
+                  "prompt_lex_overlap": 0.8333333333333334,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7070096731185913,
+              "cos_mean_prompt": 0.6199353933334351,
+              "cos_single_gt_prompt": 0.43830031156539917,
+              "mean_to_gt_cos": 0.7070096731185913,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "可以大“鱼戏的",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7221975326538086,
+                  "rt_cos_wht": 0.6221181750297546,
+                  "prompt_lex_overlap": 0.7142857142857143,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "你可能考用大鲨游戏可以难",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7331557273864746,
+                  "rt_cos_wht": 0.6277376413345337,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5789668560028076,
+              "cos_mean_prompt": 0.5346788167953491,
+              "cos_single_gt_prompt": 0.3095613121986389,
+              "mean_to_gt_cos": 0.5789668560028076,
+              "mean_copy_prev_trap": 0.25,
+              "decoded": {
+                "k1024": {
+                  "text": "可以在一下大鲨游",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7257359027862549,
+                  "rt_cos_wht": 0.6335750222206116,
+                  "prompt_lex_overlap": 0.375,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "可以设您是一下游鲨网来运",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7059757709503174,
+                  "rt_cos_wht": 0.5887100100517273,
+                  "prompt_lex_overlap": 0.16666666666666666,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.42696619033813477,
+              "cos_mean_prompt": 0.49892908334732056,
+              "cos_single_gt_prompt": 0.21302583813667297,
+              "mean_to_gt_cos": 0.42696619033813477,
+              "mean_copy_prev_trap": 0.875,
+              "decoded": {
+                "k1024": {
+                  "text": "可以关于您的大鱼",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.6522724628448486,
+                  "rt_cos_wht": 0.5470253825187683,
+                  "prompt_lex_overlap": 0.625,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "可经用于您创下这个的大鱼",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.6121342778205872,
+                  "rt_cos_wht": 0.4992789328098297,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_06",
+          "lang": "zh",
+          "prompt": "编写一篇关于如何提高集中力的文章，不少于300字。",
+          "continuations": [
+            "总之，如果你想提高集中力",
+            "总之，提高写作技能需要付",
+            "总之，提高工作效率需要有",
+            "因此，我们需要采取行动来",
+            "总之，环保问题影响整个地",
+            "总之，瑜伽有许多好处，",
+            "为了提高机器翻译的准确度",
+            "关于加强基层党建工作的通"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.3856726586818695,
+              "cos_single_gt_prompt": 0.3856726586818695,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总想，如果你想提高集中力",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9769570231437683,
+                  "rt_cos_wht": 0.9681059122085571,
+                  "prompt_lex_overlap": 0.5454545454545454,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "当想在提高集想中力的 ",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7705784440040588,
+                  "rt_cos_wht": 0.6684306263923645,
+                  "prompt_lex_overlap": 0.6,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.805947482585907,
+              "cos_mean_prompt": 0.4397404193878174,
+              "cos_single_gt_prompt": 0.35440772771835327,
+              "mean_to_gt_cos": 0.8059476017951965,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总之，如果要提高集中力能",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8582837581634521,
+                  "rt_cos_wht": 0.8035368919372559,
+                  "prompt_lex_overlap": 0.5454545454545454,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "当要在提高工作中力就能写",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7575395107269287,
+                  "rt_cos_wht": 0.6421048641204834,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6994688510894775,
+              "cos_mean_prompt": 0.36973536014556885,
+              "cos_single_gt_prompt": 0.25861838459968567,
+              "mean_to_gt_cos": 0.6994688510894775,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总之，需要提高行动力 ",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8625885248184204,
+                  "rt_cos_wht": 0.796862006187439,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "需要，当提高工作效力就有",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8205797076225281,
+                  "rt_cos_wht": 0.7409639358520508,
+                  "prompt_lex_overlap": 0.2727272727272727,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5447449684143066,
+              "cos_mean_prompt": 0.37186771631240845,
+              "cos_single_gt_prompt": 0.20257306098937988,
+              "mean_to_gt_cos": 0.5447449684143066,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "总之，要提高行动力的总",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.798622190952301,
+                  "rt_cos_wht": 0.7224640846252441,
+                  "prompt_lex_overlap": 0.4,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "需要提高工作去合成中力的",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7688626646995544,
+                  "rt_cos_wht": 0.684227466583252,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_zh_07",
+          "lang": "zh",
+          "prompt": "世界上有没有绝对真理？走正道",
+          "continuations": [
+            "关于“世界上是否存在绝对",
+            "对孩子进行说理教育是否有",
+            "辩论赛的本质兼具探寻真相",
+            "一个人有权发表的声明范围",
+            "轮回转世的概念在不同宗教",
+            "“零乘以任何数都等于零”",
+            "爱因斯坦在引力理论上的独",
+            "在信息爆炸的时代，"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.6164434552192688,
+              "cos_single_gt_prompt": 0.6164434552192688,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "关于世界上否存有是否绝对",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.9594964385032654,
+                  "rt_cos_wht": 0.9369213581085205,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "论于世界上一必否存在绝对",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.920807957649231,
+                  "rt_cos_wht": 0.8812229633331299,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7636469006538391,
+              "cos_mean_prompt": 0.5750916004180908,
+              "cos_single_gt_prompt": 0.43916696310043335,
+              "mean_to_gt_cos": 0.7636468410491943,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "对于世子之否是否有否有行",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7955940961837769,
+                  "rt_cos_wht": 0.6953325271606445,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "评论世界上是否种实没有定",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.78957200050354,
+                  "rt_cos_wht": 0.6799159049987793,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6372265815734863,
+              "cos_mean_prompt": 0.5416907668113708,
+              "cos_single_gt_prompt": 0.3451797366142273,
+              "mean_to_gt_cos": 0.6372265815734863,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "人在对论的证理是否有否实",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.8069111108779907,
+                  "rt_cos_wht": 0.7214434146881104,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "理论人界所在的性的确否有",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7749450206756592,
+                  "rt_cos_wht": 0.6762905716896057,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5041335821151733,
+              "cos_mean_prompt": 0.5290079712867737,
+              "cos_single_gt_prompt": 0.2666907012462616,
+              "mean_to_gt_cos": 0.5041335821151733,
+              "mean_copy_prev_trap": 0.75,
+              "decoded": {
+                "k1024": {
+                  "text": "在理论之产的证世界没有",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7560901641845703,
+                  "rt_cos_wht": 0.642333984375,
+                  "prompt_lex_overlap": 0.45454545454545453,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "对物界中发生的绝对观论有",
+                  "mode": "zh_exact",
+                  "rt_cos_raw": 0.7655401229858398,
+                  "rt_cos_wht": 0.6604348421096802,
+                  "prompt_lex_overlap": 0.4166666666666667,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_08",
+          "lang": "en",
+          "prompt": "Translate the graph of y= \\sqrt {2}\\sin (2x+ \\frac {pi}{3}) to the right by \\phi(0 < \\phi < pi) units to obtain the graph of the function y=2\\sin x(\\sin x-\\cos x)-1. Then, \\phi= __.",
+          "continuations": [
+            "\\frac {13pi}{24}",
+            "pi/6",
+            "\\frac{2sqrt(2) \\cos <=ft(",
+            "The sum of the given series is",
+            "\\{x<=ft| .-3<=slant x<=slant 5\\}",
+            "(1)(2)(3)",
+            "C: 3/5",
+            "1/2"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.4820781648159027,
+              "cos_single_gt_prompt": 0.4820781648159027,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "\\3of {23} {13}{",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9103490114212036,
+                  "rt_cos_wht": 0.8531728982925415,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "3pi(2,13}{\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8265783190727234,
+                  "rt_cos_wht": 0.7178560495376587,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7908034920692444,
+              "cos_mean_prompt": 0.3731766641139984,
+              "cos_single_gt_prompt": 0.29510942101478577,
+              "mean_to_gt_cos": 0.7908033728599548,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "pi\\> {36/2pi!",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8775501251220703,
+                  "rt_cos_wht": 0.7973884344100952,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "pi64, <}pi(pi.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8054115176200867,
+                  "rt_cos_wht": 0.6937496662139893,
+                  "prompt_lex_overlap": 0.6666666666666666,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5471133589744568,
+              "cos_mean_prompt": 0.5859410762786865,
+              "cos_single_gt_prompt": 0.32057619094848633,
+              "mean_to_gt_cos": 0.547113299369812,
+              "mean_copy_prev_trap": 0.5,
+              "decoded": {
+                "k1024": {
+                  "text": "<6} if \\pi(pi\\/",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7971969246864319,
+                  "rt_cos_wht": 0.6368526816368103,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "<*pi \\pi<pi(2.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7082176208496094,
+                  "rt_cos_wht": 0.5086362361907959,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5635834336280823,
+              "cos_mean_prompt": 0.6161520481109619,
+              "cos_single_gt_prompt": 0.34725305438041687,
+              "mean_to_gt_cos": 0.563583493232727,
+              "mean_copy_prev_trap": 0.25,
+              "decoded": {
+                "k1024": {
+                  "text": "3/(2} < pi[1/pi/3)",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8795382380485535,
+                  "rt_cos_wht": 0.778518795967102,
+                  "prompt_lex_overlap": 1.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "3_pi(2) to(3/2).",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8429139852523804,
+                  "rt_cos_wht": 0.7337643504142761,
+                  "prompt_lex_overlap": 0.8,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_09",
+          "lang": "en",
+          "prompt": "Arrange the digits from 0 to 9 into a ten-digit number where the first digit is not zero and all digits are unique. How many such ten-digit numbers are divisible by 99?",
+          "continuations": [
+            "285120",
+            "360",
+            "5.09",
+            "6.3",
+            "20%",
+            "1.3",
+            "31 units",
+            "x<=ft(AB ) and y <=ft(AC )"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": -0.030910147354006767,
+              "cos_single_gt_prompt": -0.030910147354006767,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "28182510.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9367620944976807,
+                  "rt_cos_wht": 0.9066941738128662,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "282515812.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9509074687957764,
+                  "rt_cos_wht": 0.9283990859985352,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8740332126617432,
+              "cos_mean_prompt": -0.0669919028878212,
+              "cos_single_gt_prompt": -0.058553148061037064,
+              "mean_to_gt_cos": 0.8740330934524536,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "3602815\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9731415510177612,
+                  "rt_cos_wht": 0.9606181979179382,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "361285380.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9505665898323059,
+                  "rt_cos_wht": 0.9267887473106384,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7926207184791565,
+              "cos_mean_prompt": -0.04843641817569733,
+              "cos_single_gt_prompt": -0.038391709327697754,
+              "mean_to_gt_cos": 0.7926207184791565,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "3618025.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9469987154006958,
+                  "rt_cos_wht": 0.9225727915763855,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "36286015.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9470005035400391,
+                  "rt_cos_wht": 0.9250795841217041,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.658668041229248,
+              "cos_mean_prompt": -0.022313188761472702,
+              "cos_single_gt_prompt": -0.014696983620524406,
+              "mean_to_gt_cos": 0.658668041229248,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "362813.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9145081043243408,
+                  "rt_cos_wht": 0.875838577747345,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "36 1 21930.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8915854692459106,
+                  "rt_cos_wht": 0.8339825868606567,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_10",
+          "lang": "en",
+          "prompt": "Louie sells Dodge, Hyundai, and Kia vehicles, and his company has 400 vehicles for sale on the store's parking lot. Half of the vehicles on the lot are Dodge, and there are half as many Hyundai vehicles on the lot as there are Dodge vehicles. How many Kia vehicles are on the lot?",
+          "continuations": [
+            "100",
+            "Kolya",
+            "\\text{The locus of points is a",
+            "Given points A, B, C, D,",
+            "23248",
+            "154",
+            "105",
+            "81.5"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": -0.04465159401297569,
+              "cos_single_gt_prompt": -0.04465159401297569,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "100100",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9946808815002441,
+                  "rt_cos_wht": 0.9916790723800659,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 0.6
+                },
+                "k128": {
+                  "text": "101010.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9478383660316467,
+                  "rt_cos_wht": 0.9189057946205139,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7029485106468201,
+              "cos_mean_prompt": 0.09202966094017029,
+              "cos_single_gt_prompt": 0.06469210982322693,
+              "mean_to_gt_cos": 0.7029485702514648,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "100",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7970072627067566,
+                  "rt_cos_wht": 0.7039000391960144,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 0.5
+                },
+                "k128": {
+                  "text": "kia010.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7145623564720154,
+                  "rt_cos_wht": 0.6147617101669312,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5063140392303467,
+              "cos_mean_prompt": 0.24143707752227783,
+              "cos_single_gt_prompt": 0.12224297970533371,
+              "mean_to_gt_cos": 0.5063139200210571,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "kia for on ge, 1.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.6896225810050964,
+                  "rt_cos_wht": 0.4119139015674591,
+                  "prompt_lex_overlap": 0.6,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "0 for Kia, 1 0 ge,",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7276473045349121,
+                  "rt_cos_wht": 0.5461007356643677,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5369690656661987,
+              "cos_mean_prompt": 0.10006390511989594,
+              "cos_single_gt_prompt": 0.05373121798038483,
+              "mean_to_gt_cos": 0.5369691252708435,
+              "mean_copy_prev_trap": 0.125,
+              "decoded": {
+                "k1024": {
+                  "text": "10450 18.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8975088596343994,
+                  "rt_cos_wht": 0.8404913544654846,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "1 | 104,50.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8242495059967041,
+                  "rt_cos_wht": 0.7182721495628357,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_11",
+          "lang": "en",
+          "prompt": "n pairs of socks are hanging for drying in a random order (as they were taken out of the washing machine). There are no two pairs of identical socks. The socks are hanging behind a drying sheet, so the Absent-Minded Scientist picks one sock at a time by touch and compares each new sock with all the previous ones. Find the expected number of socks picked by the Scientist until he has a complete pair.",
+          "continuations": [
+            "sqrt(pi n)",
+            "\\text{The area of the square is",
+            "(B) III. and IV. only",
+            "24.44%",
+            "2pi(a - f)",
+            "|e - f| > |b - d|",
+            "pi/24",
+            "(3x^2)/(10)"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.078785739839077,
+              "cos_single_gt_prompt": 0.078785739839077,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "print(pick) (pairs()",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7556643486022949,
+                  "rt_cos_wht": 0.5701781511306763,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "ing) (cks(string))",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7610629796981812,
+                  "rt_cos_wht": 0.580700695514679,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 0.9411764705882353
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7920457720756531,
+              "cos_mean_prompt": 0.3116154670715332,
+              "cos_single_gt_prompt": 0.24681369960308075,
+              "mean_to_gt_cos": 0.7920458316802979,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "#ckspairs(as a are ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7075388431549072,
+                  "rt_cos_wht": 0.43682661652565,
+                  "prompt_lex_overlap": 0.75,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "# cks(as pairs's ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7251359820365906,
+                  "rt_cos_wht": 0.4679945707321167,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.5515648722648621,
+              "cos_mean_prompt": 0.0675957128405571,
+              "cos_single_gt_prompt": 0.037283413112163544,
+              "mean_to_gt_cos": 0.5515649318695068,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "4. There pairs(as in ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.733924150466919,
+                  "rt_cos_wht": 0.5262245535850525,
+                  "prompt_lex_overlap": 0.8,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "4. 7) (as previous) in ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7340613007545471,
+                  "rt_cos_wht": 0.5372632145881653,
+                  "prompt_lex_overlap": 0.6,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5422422885894775,
+              "cos_mean_prompt": -0.021998343989253044,
+              "cos_single_gt_prompt": -0.011928433552384377,
+              "mean_to_gt_cos": 0.5422422289848328,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "-2. if (pair(pair) / 2)",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8321447372436523,
+                  "rt_cos_wht": 0.6840180158615112,
+                  "prompt_lex_overlap": 0.4,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "if pair (2, 2/4) * (pair.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8315258026123047,
+                  "rt_cos_wht": 0.7014032602310181,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_12",
+          "lang": "en",
+          "prompt": "Group A and Group B together consist of 200 people. A sample of 40 people is taken for a survey using stratified random sampling method. If there are 16 people from Group A in the sample, then the number of people in Group B is __.",
+          "continuations": [
+            "120",
+            "\\1056",
+            "50%",
+            "34.29",
+            "(-inf, 0)",
+            "Given that A and B are two points",
+            "525",
+            "To determine Y's original speed,"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.03009539097547531,
+              "cos_single_gt_prompt": 0.03009539097547531,
+              "mean_to_gt_cos": 1.0000001192092896,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "1202120\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9118998050689697,
+                  "rt_cos_wht": 0.8660085201263428,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "12120( 120\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.932208776473999,
+                  "rt_cos_wht": 0.8996694087982178,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.8803592324256897,
+              "cos_mean_prompt": -0.03066205233335495,
+              "cos_single_gt_prompt": -0.02699362114071846,
+              "mean_to_gt_cos": 0.8803592324256897,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "1205106\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9316878318786621,
+                  "rt_cos_wht": 0.9011455774307251,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "161020,15\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.860641360282898,
+                  "rt_cos_wht": 0.796928882598877,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7346314787864685,
+              "cos_mean_prompt": 0.005209852010011673,
+              "cos_single_gt_prompt": 0.0038273250684142113,
+              "mean_to_gt_cos": 0.7346314191818237,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "139250.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8740251064300537,
+                  "rt_cos_wht": 0.8178097009658813,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "15094,215.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8921284675598145,
+                  "rt_cos_wht": 0.8466190099716187,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.5291837453842163,
+              "cos_mean_prompt": 0.14841225743293762,
+              "cos_single_gt_prompt": 0.07853735238313675,
+              "mean_to_gt_cos": 0.5291837453842163,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "525 in 5, 100.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8422045111656189,
+                  "rt_cos_wht": 0.7626801133155823,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 0.9230769230769231
+                },
+                "k128": {
+                  "text": "5 0 in $502410,",
+                  "mode": "en",
+                  "rt_cos_raw": 0.836391806602478,
+                  "rt_cos_wht": 0.7533889412879944,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_13",
+          "lang": "en",
+          "prompt": "Return your final response within . For how many integers n , where 1 <= n <= 1000 , is the number 1/2\\binom{2n}{n} even?",
+          "continuations": [
+            "To determine how many integers n",
+            "The equation to solve is 2^x + 3 =",
+            "Given the problem where x > 1 ,",
+            "Given the sequence \\{a_n\\} with",
+            "To prove that for any natural",
+            "Given that \\sin x + \\sin y = 1,",
+            "The continued fractions in question",
+            "To prove that for positive real"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.17323221266269684,
+              "cos_single_gt_prompt": 0.17323221266269684,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "To integers or determine within many ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9715061783790588,
+                  "rt_cos_wht": 0.942256510257721,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "To integers and integers within ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9083124399185181,
+                  "rt_cos_wht": 0.8127244114875793,
+                  "prompt_lex_overlap": 0.6,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7444648742675781,
+              "cos_mean_prompt": 0.38340136408805847,
+              "cos_single_gt_prompt": 0.28542888164520264,
+              "mean_to_gt_cos": 0.7444648742675781,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "To integers to determine within / is = this ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8664340376853943,
+                  "rt_cos_wht": 0.6917015314102173,
+                  "prompt_lex_overlap": 0.42857142857142855,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "within = this your response to determine  ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8213331699371338,
+                  "rt_cos_wht": 0.5798195600509644,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 0.975609756097561
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.6698836088180542,
+              "cos_mean_prompt": 0.45685404539108276,
+              "cos_single_gt_prompt": 0.306039035320282,
+              "mean_to_gt_cos": 0.6698836088180542,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "The given the number be within is where number1n ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.782660961151123,
+                  "rt_cos_wht": 0.5610299706459045,
+                  "prompt_lex_overlap": 0.6666666666666666,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "The your bin given example to the given ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.7777524590492249,
+                  "rt_cos_wht": 0.510564923286438,
+                  "prompt_lex_overlap": 0.375,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.6261407732963562,
+              "cos_mean_prompt": 0.37319523096084595,
+              "cos_single_gt_prompt": 0.23367273807525635,
+              "mean_to_gt_cos": 0.626140832901001,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "To integers for the within* is ^ = ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8375867605209351,
+                  "rt_cos_wht": 0.6435796022415161,
+                  "prompt_lex_overlap": 0.8333333333333334,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "To even is your response within is ",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8607937693595886,
+                  "rt_cos_wht": 0.682338297367096,
+                  "prompt_lex_overlap": 0.8571428571428571,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_14",
+          "lang": "en",
+          "prompt": "Let \\ell be a real number satisfying the equation ((1+\\ell)^2)/(1+\\ell^2)=13/37 . Then\n((1+\\ell)^3)/(1+\\ell^3)=\\frac mn, where m and n are positive coprime integers. Find m+n .",
+          "continuations": [
+            "1525",
+            "Given f(x) = x^2 + 3x + 2 ,",
+            "(1002/1000)/((1-1/1000)^3)",
+            "502.5",
+            "2^{n+1} - 2",
+            "16/3",
+            "To find \\sin(\\alpha + \\beta) where",
+            "Given the inequality \\sin^2 x + a"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.09001889824867249,
+              "cos_single_gt_prompt": 0.09001889824867249,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "15252515\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9898778200149536,
+                  "rt_cos_wht": 0.9859830141067505,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "152575 152\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9731936454772949,
+                  "rt_cos_wht": 0.9625598788261414,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7700487375259399,
+              "cos_mean_prompt": 0.4639047384262085,
+              "cos_single_gt_prompt": 0.35722923278808594,
+              "mean_to_gt_cos": 0.7700486779212952,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "3 ^252515)\n15, =25",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9078999757766724,
+                  "rt_cos_wht": 0.8591504096984863,
+                  "prompt_lex_overlap": 0.25,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "if 3 = 125,325+5\\512",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9074069261550903,
+                  "rt_cos_wht": 0.8551766872406006,
+                  "prompt_lex_overlap": 0.16666666666666666,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.740068793296814,
+              "cos_mean_prompt": 0.45296794176101685,
+              "cos_single_gt_prompt": 0.33522742986679077,
+              "mean_to_gt_cos": 0.740068793296814,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "150 ^252(15),301.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9034614562988281,
+                  "rt_cos_wht": 0.8506894707679749,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "3^2= 151515),250.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.9235694408416748,
+                  "rt_cos_wht": 0.8795349597930908,
+                  "prompt_lex_overlap": 0.5,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.654391884803772,
+              "cos_mean_prompt": 0.6424592733383179,
+              "cos_single_gt_prompt": 0.4204201400279999,
+              "mean_to_gt_cos": 0.654391884803772,
+              "mean_copy_prev_trap": 0.5,
+              "decoded": {
+                "k1024": {
+                  "text": "if = 2^2515(1 1^2/3)",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8984683752059937,
+                  "rt_cos_wht": 0.8366037607192993,
+                  "prompt_lex_overlap": 0.7142857142857143,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "if 13^25(1+5 +82num1)",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8971682786941528,
+                  "rt_cos_wht": 0.8376256227493286,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        },
+        {
+          "tag": "corpus_en_15",
+          "lang": "en",
+          "prompt": "The solution set of the inequality 1+ sqrt(3)\\tan x >= 0 is \\_\\_\\_\\_\\_.",
+          "continuations": [
+            "<=ft\\{ x \\mid -pi/6 + kpi <= x <",
+            "820",
+            "r ≈ 4,\\;",
+            "Given the inequality \\sin^2 x + a",
+            "(-inf, 2) \\cup (3, inf)",
+            "To find all possible values of a",
+            "To determine that n must be even",
+            "Problem 1 Solution:"
+          ],
+          "by_m": {
+            "1": {
+              "m": 1,
+              "pre_norm_length": 1.0,
+              "cos_mean_prompt": 0.548561692237854,
+              "cos_single_gt_prompt": 0.548561692237854,
+              "mean_to_gt_cos": 1.0,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "<\\< = = </ <p:p 2/\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8462713956832886,
+                  "rt_cos_wht": 0.713839054107666,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "< = [if <p (p(6+6;\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8740106821060181,
+                  "rt_cos_wht": 0.7801778316497803,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "2": {
+              "m": 2,
+              "pre_norm_length": 0.7870705723762512,
+              "cos_mean_prompt": 0.4588185250759125,
+              "cos_single_gt_prompt": 0.3611225485801697,
+              "mean_to_gt_cos": 0.7870705127716064,
+              "mean_copy_prev_trap": 0.0,
+              "decoded": {
+                "k1024": {
+                  "text": "82 +8_8_8_20 =is\n",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8916246891021729,
+                  "rt_cos_wht": 0.8145295977592468,
+                  "prompt_lex_overlap": 0.3333333333333333,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "8_2+8| (82 =  36.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.867868185043335,
+                  "rt_cos_wht": 0.7802503108978271,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 0.9375
+                }
+              }
+            },
+            "4": {
+              "m": 4,
+              "pre_norm_length": 0.7071751952171326,
+              "cos_mean_prompt": 0.6366361379623413,
+              "cos_single_gt_prompt": 0.45021331310272217,
+              "mean_to_gt_cos": 0.7071751356124878,
+              "mean_copy_prev_trap": 0.25,
+              "decoded": {
+                "k1024": {
+                  "text": "\\8= 8\\ i ^2 +2, 4.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8966933488845825,
+                  "rt_cos_wht": 0.8324457406997681,
+                  "prompt_lex_overlap": 0.0,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "if = +2} i(3+2+8, 8.",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8669039011001587,
+                  "rt_cos_wht": 0.7670419216156006,
+                  "prompt_lex_overlap": 0.14285714285714285,
+                  "non_stutter": 1.0
+                }
+              }
+            },
+            "8": {
+              "m": 8,
+              "pre_norm_length": 0.48297256231307983,
+              "cos_mean_prompt": 0.634198009967804,
+              "cos_single_gt_prompt": 0.30630025267601013,
+              "mean_to_gt_cos": 0.48297253251075745,
+              "mean_copy_prev_trap": 0.75,
+              "decoded": {
+                "k1024": {
+                  "text": "if = < \\ to num is a 1^2,",
+                  "mode": "en",
+                  "rt_cos_raw": 0.8330223560333252,
+                  "rt_cos_wht": 0.6772584319114685,
+                  "prompt_lex_overlap": 0.2857142857142857,
+                  "non_stutter": 1.0
+                },
+                "k128": {
+                  "text": "if is to list of inequality on 8+1+23,",
+                  "mode": "en",
+                  "rt_cos_raw": 0.770125687122345,
+                  "rt_cos_wht": 0.5433238744735718,
+                  "prompt_lex_overlap": 0.4,
+                  "non_stutter": 1.0
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "s0_3": {
+    "elapsed_s": 26.79766100004781,
+    "micro_flow_head": {
+      "n_items": 426,
+      "n_with_prev": 298,
+      "num_modes": 4,
+      "pairwise_cos_mean": 0.8136249966627929,
+      "pairwise_cos_p10": 0.6651351451873779,
+      "pairwise_cos_p50": 0.8332797288894653,
+      "pairwise_cos_p90": 0.9327816963195801,
+      "tether_cos_mean": 0.8111569285392761,
+      "tether_cos_min": 0.5011415481567383,
+      "tether_cos_max": 0.9516944885253906,
+      "tether_per_branch_mean": [
+        0.7967113256454468,
+        0.8419432044029236,
+        0.7883889079093933,
+        0.8175843954086304
+      ],
+      "sigma_128_mean": 0.0335579439997673,
+      "sigma_cone_norm_mean": 0.37966489791870117,
+      "anchor_copy_prev_trap_rate": 0.0906040295958519,
+      "per_branch_copy_prev_trap_rate": [
+        0.3154362440109253,
+        0.29530200362205505,
+        0.34899330139160156,
+        0.29194632172584534
+      ],
+      "mean_branch_copy_prev_trap_rate": 0.3129194676876068,
+      "energy_top1_copy_prev_trap_rate": 0.3154362440109253,
+      "any_of_k_escapes_trap_overall": 0.8489933013916016,
+      "any_of_k_escapes_trap_when_anchor_trapped": 0.18518517911434174,
+      "mu_u_wht_cos": 0.3568360209465027,
+      "energy_top1_wht_cos": 0.39858365058898926,
+      "oracle_best_k_wht_cos": 0.4651929438114166,
+      "energy_vs_oracle_gap": 0.06660927832126617,
+      "energy_oracle_match_acc": 0.3262910842895508,
+      "selected_branch_hist": [
+        0.3262910842895508,
+        0.2887323796749115,
+        0.16431924700737,
+        0.22065727412700653
+      ],
+      "branch_load_ema": [
+        0.23239873349666595,
+        0.24413597583770752,
+        0.26880499720573425,
+        0.25466012954711914
+      ],
+      "branch_load_entropy": 1.3848570585250854
+    },
+    "macro_flow_head": {
+      "n_items": 161,
+      "n_with_prev": 33,
+      "num_modes": 4,
+      "pairwise_cos_mean": 0.7853730506732227,
+      "pairwise_cos_p10": 0.6376206278800964,
+      "pairwise_cos_p50": 0.8109211921691895,
+      "pairwise_cos_p90": 0.8994827568531036,
+      "tether_cos_mean": 0.8447437882423401,
+      "tether_cos_min": 0.5118191242218018,
+      "tether_cos_max": 0.9591310024261475,
+      "tether_per_branch_mean": [
+        0.8480662703514099,
+        0.8555074334144592,
+        0.8307895064353943,
+        0.8446118831634521
+      ],
+      "sigma_128_mean": 0.03358237072825432,
+      "sigma_cone_norm_mean": 0.3799411654472351,
+      "anchor_copy_prev_trap_rate": 0.21212121844291687,
+      "per_branch_copy_prev_trap_rate": [
+        0.4848484992980957,
+        0.42424243688583374,
+        0.5454545617103577,
+        0.42424243688583374
+      ],
+      "mean_branch_copy_prev_trap_rate": 0.4696969836950302,
+      "energy_top1_copy_prev_trap_rate": 0.42424243688583374,
+      "any_of_k_escapes_trap_overall": 0.6060606241226196,
+      "any_of_k_escapes_trap_when_anchor_trapped": 0.0,
+      "mu_u_wht_cos": 0.5020554065704346,
+      "energy_top1_wht_cos": 0.5349533557891846,
+      "oracle_best_k_wht_cos": 0.6010137796401978,
+      "energy_vs_oracle_gap": 0.0660603940486908,
+      "energy_oracle_match_acc": 0.43478259444236755,
+      "selected_branch_hist": [
+        0.40993788838386536,
+        0.19254659116268158,
+        0.29192546010017395,
+        0.10559006035327911
+      ],
+      "branch_load_ema": [
+        0.2582833170890808,
+        0.24703705310821533,
+        0.26136863231658936,
+        0.23331080377101898
+      ],
+      "branch_load_entropy": 1.3853164911270142
+    },
+    "showcase_first_answer_beat": [
+      {
+        "tag": "zh_direct_qa",
+        "lang": "zh",
+        "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+        "pairwise_cos_mean": 0.8689945439497629,
+        "mu_u": {
+          "cos_to_ctx": 0.6107081174850464,
+          "decoded_text": "哈希杂度一种是由鸡数的表",
+          "rt_cos_raw": 0.8031627535820007
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": false,
+            "energy": 2.326432943344116,
+            "cos_to_mu": 0.903982400894165,
+            "cos_to_ctx": 0.6514682769775391,
+            "decoded_text": "哈希杂度是指一种常数的分",
+            "rt_cos_raw": 0.8387405276298523
+          },
+          {
+            "k": 1,
+            "is_energy_top1": true,
+            "energy": 2.6367344856262207,
+            "cos_to_mu": 0.8647449016571045,
+            "cos_to_ctx": 0.6425164937973022,
+            "decoded_text": "哈h杂度是指一个常希的表",
+            "rt_cos_raw": 0.8203052282333374
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 2.420588731765747,
+            "cos_to_mu": 0.837287425994873,
+            "cos_to_ctx": 0.6003637313842773,
+            "decoded_text": "哈希·哈l)是一种直率表",
+            "rt_cos_raw": 0.8256440162658691
+          },
+          {
+            "k": 3,
+            "is_energy_top1": false,
+            "energy": 2.281048536300659,
+            "cos_to_mu": 0.8624260425567627,
+            "cos_to_ctx": 0.5842124223709106,
+            "decoded_text": "什度是由简表的一个么数所",
+            "rt_cos_raw": 0.7788741588592529
+          }
+        ]
+      },
+      {
+        "tag": "en_direct_qa",
+        "lang": "en",
+        "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+        "pairwise_cos_mean": 0.8994211951891581,
+        "mu_u": {
+          "cos_to_ctx": 0.6688101291656494,
+          "decoded_text": "Water is the pressure and point ",
+          "rt_cos_raw": 0.7825385928153992
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": false,
+            "energy": 2.8251938819885254,
+            "cos_to_mu": 0.9170244932174683,
+            "cos_to_ctx": 0.639033854007721,
+            "decoded_text": "Boiling pressure of the point standard ",
+            "rt_cos_raw": 0.8470437526702881
+          },
+          {
+            "k": 1,
+            "is_energy_top1": false,
+            "energy": 2.9196746349334717,
+            "cos_to_mu": 0.9361057877540588,
+            "cos_to_ctx": 0.7440928220748901,
+            "decoded_text": "The boiling of atmospheric is standard ",
+            "rt_cos_raw": 0.9025980830192566
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 2.846313714981079,
+            "cos_to_mu": 0.9310160279273987,
+            "cos_to_ctx": 0.6628851890563965,
+            "decoded_text": "At boiling   pressure is a point ",
+            "rt_cos_raw": 0.8985076546669006
+          },
+          {
+            "k": 3,
+            "is_energy_top1": true,
+            "energy": 2.9978909492492676,
+            "cos_to_mu": 0.8960442543029785,
+            "cos_to_ctx": 0.7637786865234375,
+            "decoded_text": "The point of is the standard atmospheric ",
+            "rt_cos_raw": 0.9445686340332031
+          }
+        ]
+      },
+      {
+        "tag": "zh_logic_math",
+        "lang": "zh",
+        "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+        "pairwise_cos_mean": 0.833459198474884,
+        "mu_u": {
+          "cos_to_ctx": 0.7094666957855225,
+          "decoded_text": "容下每个水量是120水，",
+          "rt_cos_raw": 0.7425689697265625
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": true,
+            "energy": 2.7921621799468994,
+            "cos_to_mu": 0.8109161257743835,
+            "cos_to_ctx": 0.7742898464202881,
+            "decoded_text": "万池节成12水的水源：",
+            "rt_cos_raw": 0.7987526059150696
+          },
+          {
+            "k": 1,
+            "is_energy_top1": false,
+            "energy": 2.588078498840332,
+            "cos_to_mu": 0.8778359889984131,
+            "cos_to_ctx": 0.788542628288269,
+            "decoded_text": "池共成15小时以20个水",
+            "rt_cos_raw": 0.80268394947052
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 2.2653958797454834,
+            "cos_to_mu": 0.8140847682952881,
+            "cos_to_ctx": 0.6916837692260742,
+            "decoded_text": "每40吨以120水，",
+            "rt_cos_raw": 0.8044002056121826
+          },
+          {
+            "k": 3,
+            "is_energy_top1": false,
+            "energy": 2.3327879905700684,
+            "cos_to_mu": 0.8550849556922913,
+            "cos_to_ctx": 0.7105493545532227,
+            "decoded_text": "当一天需要每池的2个水，",
+            "rt_cos_raw": 0.8356842398643494
+          }
+        ]
+      },
+      {
+        "tag": "zh_multihop_entity",
+        "lang": "zh",
+        "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+        "pairwise_cos_mean": 0.8590457836786906,
+        "mu_u": {
+          "cos_to_ctx": 0.566382110118866,
+          "decoded_text": "可是它处于L态连接输级，",
+          "rt_cos_raw": 0.701567530632019
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": false,
+            "energy": 2.1910834312438965,
+            "cos_to_mu": 0.8858250379562378,
+            "cos_to_ctx": 0.5796820521354675,
+            "decoded_text": "它可处于在线连流程库进行",
+            "rt_cos_raw": 0.8020436763763428
+          },
+          {
+            "k": 1,
+            "is_energy_top1": true,
+            "energy": 2.24241042137146,
+            "cos_to_mu": 0.8946677446365356,
+            "cos_to_ctx": 0.6007049083709717,
+            "decoded_text": "它会处于连接缓文本中的进",
+            "rt_cos_raw": 0.7514834403991699
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 2.0898895263671875,
+            "cos_to_mu": 0.8500895500183105,
+            "cos_to_ctx": 0.6564694046974182,
+            "decoded_text": "可连接在LROV程序)",
+            "rt_cos_raw": 0.7996042370796204
+          },
+          {
+            "k": 3,
+            "is_energy_top1": false,
+            "energy": 2.102625846862793,
+            "cos_to_mu": 0.8829291462898254,
+            "cos_to_ctx": 0.5136187076568604,
+            "decoded_text": "它处在输入传本的过程连进",
+            "rt_cos_raw": 0.7619798183441162
+          }
+        ]
+      },
+      {
+        "tag": "en_multihop_entity",
+        "lang": "en",
+        "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+        "pairwise_cos_mean": 0.8592826724052429,
+        "mu_u": {
+          "cos_to_ctx": 0.6070855855941772,
+          "decoded_text": "He Broker; th Service types broker led ",
+          "rt_cos_raw": 0.7438639402389526
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": false,
+            "energy": 2.324282646179199,
+            "cos_to_mu": 0.8114535808563232,
+            "cos_to_ctx": 0.5947691202163696,
+            "decoded_text": "Atl broker Led is Service th service ",
+            "rt_cos_raw": 0.8130466341972351
+          },
+          {
+            "k": 1,
+            "is_energy_top1": false,
+            "energy": 2.4929728507995605,
+            "cos_to_mu": 0.9154597520828247,
+            "cos_to_ctx": 0.6237530708312988,
+            "decoded_text": "He broker t is a service cache led ",
+            "rt_cos_raw": 0.8251856565475464
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 2.4401183128356934,
+            "cos_to_mu": 0.9152228236198425,
+            "cos_to_ctx": 0.6788743734359741,
+            "decoded_text": "There Broker Cache Service t He calls service ",
+            "rt_cos_raw": 0.8296491503715515
+          },
+          {
+            "k": 3,
+            "is_energy_top1": true,
+            "energy": 2.672175168991089,
+            "cos_to_mu": 0.8218915462493896,
+            "cos_to_ctx": 0.5218542814254761,
+            "decoded_text": "Healthy is a service rot to broker is ",
+            "rt_cos_raw": 0.8672505617141724
+          }
+        ]
+      },
+      {
+        "tag": "en_code_debug",
+        "lang": "en",
+        "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+        "pairwise_cos_mean": 0.6606225768725077,
+        "mu_u": {
+          "cos_to_ctx": 0.6860529184341431,
+          "decoded_text": "for = in range( int(x = 1, 4])",
+          "rt_cos_raw": 0.9048624634742737
+        },
+        "branches": [
+          {
+            "k": 0,
+            "is_energy_top1": false,
+            "energy": 1.4182684421539307,
+            "cos_to_mu": 0.7375003099441528,
+            "cos_to_ctx": 0.48203057050704956,
+            "decoded_text": "for if_nums(input(0) *]:",
+            "rt_cos_raw": 0.827377200126648
+          },
+          {
+            "k": 1,
+            "is_energy_top1": true,
+            "energy": 1.9440151453018188,
+            "cos_to_mu": 0.9293790459632874,
+            "cos_to_ctx": 0.7576596736907959,
+            "decoded_text": "if = x = < int(4(0, 1)]",
+            "rt_cos_raw": 0.8965921401977539
+          },
+          {
+            "k": 2,
+            "is_energy_top1": false,
+            "energy": 1.7941912412643433,
+            "cos_to_mu": 0.9089756608009338,
+            "cos_to_ctx": 0.7513574957847595,
+            "decoded_text": "if = x = (int(2, 1, 4]",
+            "rt_cos_raw": 0.937923789024353
+          },
+          {
+            "k": 3,
+            "is_energy_top1": false,
+            "energy": 1.3193871974945068,
+            "cos_to_mu": 0.6086810827255249,
+            "cos_to_ctx": 0.36597418785095215,
+            "decoded_text": "for x in example in python is the 0]:",
+            "rt_cos_raw": 0.8359678983688354
+          }
+        ]
+      }
+    ]
+  },
+  "s0_4": {
+    "elapsed_s": 0.0573891670210287,
+    "micro_all": {
+      "mu_u": {
+        "n_samples": 426,
+        "gt_parallel_energy_frac": 0.13525143265724182,
+        "pred_parallel_energy_frac": 0.22390465438365936,
+        "parallel_energy_excess": 0.08865322172641754,
+        "gt_orth_energy_frac": 0.8647486567497253,
+        "pred_orth_energy_frac": 0.7760953903198242,
+        "total_wht_cos": 0.3568360209465027,
+        "parallel_contribution": 0.1274345964193344,
+        "orthogonal_contribution": 0.22940140962600708,
+        "orthogonal_dir_cos": 0.27603134512901306,
+        "parallel_share_of_total_cos": 0.3571236897029506,
+        "max_orth_dot_err": 1.993030309677124e-07,
+        "max_pythagorean_err": 5.960464477539062e-07,
+        "max_cos_decomp_err": 2.980232238769531e-07
+      },
+      "u_energy_top1": {
+        "n_samples": 426,
+        "gt_parallel_energy_frac": 0.13525143265724182,
+        "pred_parallel_energy_frac": 0.32373347878456116,
+        "parallel_energy_excess": 0.18848204612731934,
+        "gt_orth_energy_frac": 0.8647486567497253,
+        "pred_orth_energy_frac": 0.676266610622406,
+        "total_wht_cos": 0.39858365058898926,
+        "parallel_contribution": 0.16472703218460083,
+        "orthogonal_contribution": 0.23385663330554962,
+        "orthogonal_dir_cos": 0.29966649413108826,
+        "parallel_share_of_total_cos": 0.41328095605823967,
+        "max_orth_dot_err": 2.2444874048233032e-07,
+        "max_pythagorean_err": 5.960464477539062e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      },
+      "u_oracle_best4": {
+        "n_samples": 426,
+        "gt_parallel_energy_frac": 0.13525143265724182,
+        "pred_parallel_energy_frac": 0.3045995533466339,
+        "parallel_energy_excess": 0.1693481206893921,
+        "gt_orth_energy_frac": 0.8647486567497253,
+        "pred_orth_energy_frac": 0.6954004764556885,
+        "total_wht_cos": 0.4651929438114166,
+        "parallel_contribution": 0.16756831109523773,
+        "orthogonal_contribution": 0.2976246178150177,
+        "orthogonal_dir_cos": 0.3774970769882202,
+        "parallel_share_of_total_cos": 0.36021249531929234,
+        "max_orth_dot_err": 1.9744038581848145e-07,
+        "max_pythagorean_err": 7.152557373046875e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      },
+      "u_fused": {
+        "n_samples": 426,
+        "gt_parallel_energy_frac": 0.13525143265724182,
+        "pred_parallel_energy_frac": 0.38478827476501465,
+        "parallel_energy_excess": 0.24953684210777283,
+        "gt_orth_energy_frac": 0.8647486567497253,
+        "pred_orth_energy_frac": 0.6152117252349854,
+        "total_wht_cos": 0.3729636073112488,
+        "parallel_contribution": 0.17615872621536255,
+        "orthogonal_contribution": 0.19680486619472504,
+        "orthogonal_dir_cos": 0.25790274143218994,
+        "parallel_share_of_total_cos": 0.4723214886442072,
+        "max_orth_dot_err": 2.4831388145685196e-07,
+        "max_pythagorean_err": 7.152557373046875e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      }
+    },
+    "micro_with_prev": {
+      "mu_u": {
+        "n_samples": 298,
+        "gt_parallel_energy_frac": 0.13909666240215302,
+        "pred_parallel_energy_frac": 0.1830960363149643,
+        "parallel_energy_excess": 0.04399937391281128,
+        "gt_orth_energy_frac": 0.8609033226966858,
+        "pred_orth_energy_frac": 0.8169040679931641,
+        "total_wht_cos": 0.32974979281425476,
+        "parallel_contribution": 0.10709542036056519,
+        "orthogonal_contribution": 0.22265435755252838,
+        "orthogonal_dir_cos": 0.2632642984390259,
+        "parallel_share_of_total_cos": 0.32477782456376286,
+        "max_orth_dot_err": 1.9744038581848145e-07,
+        "max_pythagorean_err": 5.960464477539062e-07,
+        "max_cos_decomp_err": 1.7881393432617188e-07
+      },
+      "u_energy_top1": {
+        "n_samples": 298,
+        "gt_parallel_energy_frac": 0.13909666240215302,
+        "pred_parallel_energy_frac": 0.32173818349838257,
+        "parallel_energy_excess": 0.18264152109622955,
+        "gt_orth_energy_frac": 0.8609033226966858,
+        "pred_orth_energy_frac": 0.6782619953155518,
+        "total_wht_cos": 0.37952372431755066,
+        "parallel_contribution": 0.15994229912757874,
+        "orthogonal_contribution": 0.21958142518997192,
+        "orthogonal_dir_cos": 0.28377455472946167,
+        "parallel_share_of_total_cos": 0.42142898817506774,
+        "max_orth_dot_err": 2.2444874048233032e-07,
+        "max_pythagorean_err": 5.960464477539062e-07,
+        "max_cos_decomp_err": 2.086162567138672e-07
+      },
+      "u_oracle_best4": {
+        "n_samples": 298,
+        "gt_parallel_energy_frac": 0.13909666240215302,
+        "pred_parallel_energy_frac": 0.2974780201911926,
+        "parallel_energy_excess": 0.1583813577890396,
+        "gt_orth_energy_frac": 0.8609033226966858,
+        "pred_orth_energy_frac": 0.7025220394134521,
+        "total_wht_cos": 0.4494614601135254,
+        "parallel_contribution": 0.16372936964035034,
+        "orthogonal_contribution": 0.28573209047317505,
+        "orthogonal_dir_cos": 0.3636786937713623,
+        "parallel_share_of_total_cos": 0.3642789964661162,
+        "max_orth_dot_err": 1.9744038581848145e-07,
+        "max_pythagorean_err": 7.152557373046875e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      },
+      "u_fused": {
+        "n_samples": 298,
+        "gt_parallel_energy_frac": 0.13909666240215302,
+        "pred_parallel_energy_frac": 0.3963746130466461,
+        "parallel_energy_excess": 0.2572779506444931,
+        "gt_orth_energy_frac": 0.8609033226966858,
+        "pred_orth_energy_frac": 0.603625476360321,
+        "total_wht_cos": 0.3551792502403259,
+        "parallel_contribution": 0.17394693195819855,
+        "orthogonal_contribution": 0.18123231828212738,
+        "orthogonal_dir_cos": 0.24136847257614136,
+        "parallel_share_of_total_cos": 0.48974407103033285,
+        "max_orth_dot_err": 1.9744038581848145e-07,
+        "max_pythagorean_err": 7.152557373046875e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      }
+    },
+    "macro_all": {
+      "mu_u": {
+        "n_samples": 161,
+        "gt_parallel_energy_frac": 0.18948395550251007,
+        "pred_parallel_energy_frac": 0.34465491771698,
+        "parallel_energy_excess": 0.1551709622144699,
+        "gt_orth_energy_frac": 0.8105161786079407,
+        "pred_orth_energy_frac": 0.6553452014923096,
+        "total_wht_cos": 0.5020554065704346,
+        "parallel_contribution": 0.2297506183385849,
+        "orthogonal_contribution": 0.27230486273765564,
+        "orthogonal_dir_cos": 0.3643304109573364,
+        "parallel_share_of_total_cos": 0.4576200461778169,
+        "max_orth_dot_err": 2.277083694934845e-07,
+        "max_pythagorean_err": 5.960464477539062e-07,
+        "max_cos_decomp_err": 2.980232238769531e-07
+      },
+      "u_energy_top1": {
+        "n_samples": 161,
+        "gt_parallel_energy_frac": 0.18948395550251007,
+        "pred_parallel_energy_frac": 0.3613811135292053,
+        "parallel_energy_excess": 0.17189715802669525,
+        "gt_orth_energy_frac": 0.8105161786079407,
+        "pred_orth_energy_frac": 0.6386190056800842,
+        "total_wht_cos": 0.5349533557891846,
+        "parallel_contribution": 0.23729416728019714,
+        "orthogonal_contribution": 0.2976592183113098,
+        "orthogonal_dir_cos": 0.4008752107620239,
+        "parallel_share_of_total_cos": 0.4435791732348913,
+        "max_orth_dot_err": 2.277083694934845e-07,
+        "max_pythagorean_err": 4.76837158203125e-07,
+        "max_cos_decomp_err": 2.384185791015625e-07
+      },
+      "u_oracle_best4": {
+        "n_samples": 161,
+        "gt_parallel_energy_frac": 0.18948395550251007,
+        "pred_parallel_energy_frac": 0.3491497039794922,
+        "parallel_energy_excess": 0.15966574847698212,
+        "gt_orth_energy_frac": 0.8105161786079407,
+        "pred_orth_energy_frac": 0.6508503556251526,
+        "total_wht_cos": 0.6010137796401978,
+        "parallel_contribution": 0.23816591501235962,
+        "orthogonal_contribution": 0.36284783482551575,
+        "orthogonal_dir_cos": 0.48328351974487305,
+        "parallel_share_of_total_cos": 0.39627363478245003,
+        "max_orth_dot_err": 2.277083694934845e-07,
+        "max_pythagorean_err": 4.76837158203125e-07,
+        "max_cos_decomp_err": 2.980232238769531e-07
+      },
+      "u_fused": {
+        "n_samples": 161,
+        "gt_parallel_energy_frac": 0.18948395550251007,
+        "pred_parallel_energy_frac": 0.4509871006011963,
+        "parallel_energy_excess": 0.2615031450986862,
+        "gt_orth_energy_frac": 0.8105161786079407,
+        "pred_orth_energy_frac": 0.5490130186080933,
+        "total_wht_cos": 0.520050048828125,
+        "parallel_contribution": 0.262873113155365,
+        "orthogonal_contribution": 0.2571769654750824,
+        "orthogonal_dir_cos": 0.36005985736846924,
+        "parallel_share_of_total_cos": 0.5054765666260783,
+        "max_orth_dot_err": 2.3958273231983185e-07,
+        "max_pythagorean_err": 7.152557373046875e-07,
+        "max_cos_decomp_err": 4.172325134277344e-07
+      }
+    }
+  }
+}

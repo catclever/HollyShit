@@ -873,21 +873,40 @@ class CartridgeLeftBrainV46(nn.Module):
         (so bf16/fp16 ``storage_dtype`` files load into fp32 models)."""
         from safetensors.torch import load_file
 
+        # Bug Fix / Apple Silicon MPS & BF16-Safe Adapter Loading (#131):
+        # (1) Problem: `load_file(path, device=str(self.base.vocab_emb.device))` raised
+        #     `safetensors_rust.SafetensorError: device mps:0 is invalid` on Apple Silicon MPS
+        #     because the Rust safetensors backend only accepts `"cpu"` or `"cuda:N"`, never
+        #     `"mps"` / `"mps:0"`. Placing raw `bfloat16` adapter weights onto MPS prior to
+        #     upcasting to `float32` can also fail or degrade on MPS builds.
+        # (2) Resolution: Always load safetensors onto `"cpu"` via `load_file(path, device="cpu")`,
+        #     cast every floating tensor to its target parameter/buffer dtype (`float32` on MPS/CPU)
+        #     ON CPU first, and then transfer to the target parameter/buffer device.
+        # (3) Caveat: Keep `device="cpu"` in `load_file` and cast dtype BEFORE `.to(device=...)`
+        #     so `bf16` storage files (`phase4_v46_cartridge_adapters_bf16.safetensors`) work
+        #     uniformly across CPU, CUDA, and Apple Silicon MPS.
         def _cast_like(src: Dict[str, torch.Tensor], target: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
-            return {k: (v.to(dtype=target[k].dtype) if k in target else v) for k, v in src.items()}
+            out: Dict[str, torch.Tensor] = {}
+            for k, v in src.items():
+                if k in target:
+                    t = target[k]
+                    out[k] = v.to(dtype=t.dtype).to(device=t.device)
+                else:
+                    out[k] = v
+            return out
 
         meta = self._read_adapter_meta(path)
         if int(meta.get("format_version", -1)) != ADAPTER_FORMAT_VERSION:
             raise ValueError(f"unsupported adapter format {meta.get('format_version')}")
         if int(meta.get("lora_r", -1)) != self.lora_r:
             raise ValueError(f"LoRA rank mismatch: file r={meta.get('lora_r')} vs model r={self.lora_r}")
-        sd = load_file(path, device=str(self.base.vocab_emb.device))
+        sd = load_file(path, device="cpu")
         lora_map = dict(self._lora_params(COARSE_ADAPTER) + self._lora_params(EN_ADAPTER))
         used = set()
         with torch.no_grad():
             for k, p in lora_map.items():
                 if k in sd:
-                    p.copy_(sd[k].to(dtype=p.dtype))
+                    p.copy_(sd[k].to(dtype=p.dtype).to(device=p.device))
                     used.add(k)
                 elif strict and (COARSE_ADAPTER in k or meta.get("has_en")):
                     raise KeyError(f"missing adapter tensor {k}")

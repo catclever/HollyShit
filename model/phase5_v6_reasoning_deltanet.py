@@ -2695,13 +2695,20 @@ class Phase5V6ReasoningPlanner(nn.Module):
         th_stop_tidx_list: List[torch.Tensor] = []
         th_stop_tgt_list: List[torch.Tensor] = []
 
+        # Bug Fix / PyTorch MPS Async `non_blocking=True` Race Guard (#131):
+        # (1) Problem: Unconditional `non_blocking=True` on CPU->MPS transfers of index/mask
+        #     tensors can race with subsequent MPS indexing kernels and read stale zeros.
+        # (2) Resolution: Gate `non_blocking=(device.type == "cuda")` so CUDA keeps async H2D
+        #     overlap while MPS/CPU execute synchronous transfers.
+        # (3) Caveat: Keep `nb_h2d = (device.type == "cuda")` for all CPU->device mask/index copies.
+        nb_h2d = device.type == "cuda"
         if t_think > 0:
             th_mask_cpu = torch.stack([th_val_cpu[:, t] for t in th_active_steps], dim=0)
             th_t_cpu, th_b_cpu = torch.nonzero(th_mask_cpu, as_tuple=True)
             th_active_counts = [th_step_counts_cpu[t] for t in th_active_steps]
-            th_mask_dev = th_mask_cpu.to(device=device, non_blocking=True)
-            th_t_dev = th_t_cpu.to(device=device, non_blocking=True)
-            th_b_dev = th_b_cpu.to(device=device, non_blocking=True)
+            th_mask_dev = th_mask_cpu.to(device=device, non_blocking=nb_h2d)
+            th_t_dev = th_t_cpu.to(device=device, non_blocking=nb_h2d)
+            th_b_dev = th_b_cpu.to(device=device, non_blocking=nb_h2d)
         else:
             th_active_counts = []
             th_mask_dev = torch.zeros((0, bsz), device=device, dtype=torch.bool)
@@ -2862,9 +2869,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
             macro_mask_cpu = torch.stack([s_val_cpu[:, s] for s in s_active_steps], dim=0)
             macro_t_cpu, macro_b_cpu = torch.nonzero(macro_mask_cpu, as_tuple=True)
             macro_active_counts = [s_step_counts_cpu[s] for s in s_active_steps]
-            macro_mask_dev = macro_mask_cpu.to(device=device, non_blocking=True)
-            macro_t_dev = macro_t_cpu.to(device=device, non_blocking=True)
-            macro_b_dev = macro_b_cpu.to(device=device, non_blocking=True)
+            macro_mask_dev = macro_mask_cpu.to(device=device, non_blocking=nb_h2d)
+            macro_t_dev = macro_t_cpu.to(device=device, non_blocking=nb_h2d)
+            macro_b_dev = macro_b_cpu.to(device=device, non_blocking=nb_h2d)
             u_macro_gt_steps = torch.stack(
                 [u_macro_gt_all[:, s, :] for s in s_active_steps], dim=1
             )
@@ -2883,9 +2890,9 @@ class Phase5V6ReasoningPlanner(nn.Module):
             )
             micro_t_cpu, micro_b_cpu = torch.nonzero(micro_mask_cpu, as_tuple=True)
             micro_active_counts = [b_step_counts_cpu[s][k] for (s, k) in b_active_coords]
-            micro_mask_dev = micro_mask_cpu.to(device=device, non_blocking=True)
-            micro_t_dev = micro_t_cpu.to(device=device, non_blocking=True)
-            micro_b_dev = micro_b_cpu.to(device=device, non_blocking=True)
+            micro_mask_dev = micro_mask_cpu.to(device=device, non_blocking=nb_h2d)
+            micro_t_dev = micro_t_cpu.to(device=device, non_blocking=nb_h2d)
+            micro_b_dev = micro_b_cpu.to(device=device, non_blocking=nb_h2d)
             u_micro_gt_steps = torch.stack(
                 [u_beat_gt_all[:, s, k, :] for (s, k) in b_active_coords], dim=1
             )
