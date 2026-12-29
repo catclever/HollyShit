@@ -1,0 +1,980 @@
+{
+  "meta": {
+    "task_id": "verify_p1_ug_role_frame_prototype_133",
+    "ckpt_path": "checkpoints/p1_v3/charencoder_pt_v3_best",
+    "global_step": 50745,
+    "device": "mps",
+    "arch_config": {
+      "version": 3,
+      "vocab_size": 8000,
+      "d_model": 1024,
+      "n_heads": 8,
+      "n_layers": 6,
+      "max_seq_len": 256,
+      "z_dim": 1024,
+      "d_sub": 32,
+      "pad_token_id": 256,
+      "num_slots": 32,
+      "slot_code_dim": 64,
+      "num_pos_freqs": 8,
+      "slot_attn_heads": 4,
+      "sphere_scale": true,
+      "ug_version": "p1_ug_role_frame_two_pass_133",
+      "n_freeze": 4,
+      "unfreeze_top_layers": 2,
+      "d_rel": 256,
+      "rel_heads": 4,
+      "rel_layers": 2,
+      "num_frames": 4,
+      "frame_dim": 256,
+      "ug_flat_dim": 1024,
+      "w_concept_frozen": true
+    },
+    "total_elapsed_sec": 616.5685613155365
+  },
+  "zero_leakage_audit": {
+    "passed": true,
+    "blacklist_sentence_count": 2341,
+    "blacklist_zh_content_count": 326,
+    "blacklist_en_word_count": 355,
+    "train_entity_count": 64,
+    "train_transitive_verb_count": 32,
+    "train_state_predicate_count": 24,
+    "audited_train_sentence_count": 704,
+    "zh_exact_overlap": [],
+    "zh_substring_overlap": [],
+    "en_word_overlap": [],
+    "sentence_overlap": []
+  },
+  "pretrain_shortcut_audit": {
+    "lex_char_bigram_zh_passive_acc": 0.0,
+    "lex_char_bigram_xling_role_acc": 0.0,
+    "lex_char_bigram_clause_flip_acc": 0.0,
+    "surface_rel_pos_cross_passive_acc": 0.08333333333333333,
+    "max_shortcut_acc": 0.08333333333333333,
+    "shortcut_free_below_55pct": true
+  },
+  "training": {
+    "steps": 650,
+    "elapsed_sec": 522.5369038581848,
+    "trainable_params": 28083480,
+    "frozen_params": 92353540,
+    "calibration": {
+      "raw_centered_span_pair_cos": 0.06970810803875403,
+      "projected_64d_span_pair_cos": 0.08950663095768582,
+      "pca_top64_explained_var_ratio": 0.6937593896112871,
+      "num_paired_spans": 176,
+      "num_wild_zh_spans": 512,
+      "num_wild_en_spans": 512,
+      "wild_corpus_source": "/Users/kael/.gemini/antigravity/brain/65b02f14-c057-4f1a-b740-e0ebab41e207/scratch/corpus_planb_50k.jsonl"
+    },
+    "history": [
+      {
+        "step": 1,
+        "loss_total": 6.839074611663818,
+        "loss_tok_role": 3.2103846073150635,
+        "loss_pol": 0.9221339821815491,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 2.806861400604248,
+        "loss_hsub_keep": 0.0
+      },
+      {
+        "step": 100,
+        "loss_total": 3.992757558822632,
+        "loss_tok_role": 1.759220838546753,
+        "loss_pol": 0.20546568930149078,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 2.1856331825256348,
+        "loss_hsub_keep": 0.17683179676532745
+      },
+      {
+        "step": 200,
+        "loss_total": 6.347765922546387,
+        "loss_tok_role": 3.997591972351074,
+        "loss_pol": 0.21409930288791656,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 2.2949137687683105,
+        "loss_hsub_keep": 0.19309449195861816
+      },
+      {
+        "step": 300,
+        "loss_total": 2.879953145980835,
+        "loss_tok_role": 1.3004627227783203,
+        "loss_pol": 0.0019397789146751165,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 1.7637996673583984,
+        "loss_hsub_keep": 0.16554102301597595
+      },
+      {
+        "step": 400,
+        "loss_total": 1.857304573059082,
+        "loss_tok_role": 0.586445689201355,
+        "loss_pol": 2.841434434230905e-05,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 1.48820161819458,
+        "loss_hsub_keep": 0.08025505393743515
+      },
+      {
+        "step": 500,
+        "loss_total": 1.6370155811309814,
+        "loss_tok_role": 0.4682854413986206,
+        "loss_pol": 0.00018342945259064436,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 1.3626484870910645,
+        "loss_hsub_keep": 0.07833627611398697
+      },
+      {
+        "step": 600,
+        "loss_total": 1.6056891679763794,
+        "loss_tok_role": 0.40862923860549927,
+        "loss_pol": 2.0259234588593245e-05,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 1.4078667163848877,
+        "loss_hsub_keep": 0.07073606550693512
+      },
+      {
+        "step": 650,
+        "loss_total": 1.6626883745193481,
+        "loss_tok_role": 0.37425336241722107,
+        "loss_pol": 1.2865262760897167e-05,
+        "loss_xling_concept": 0.0,
+        "loss_equiv": 1.5286157131195068,
+        "loss_hsub_keep": 0.06552301347255707
+      }
+    ]
+  },
+  "gate_a_zero_shot_132": {
+    "elapsed_sec": 12.782563209533691,
+    "h_sub_preservation": {
+      "mean_cos": 0.9956515431404114,
+      "native_api_mean_cos": 0.995904803276062,
+      "p05_cos": 0.9907836318016052,
+      "min_cos": 0.8987301588058472,
+      "num_tokens": 13653
+    },
+    "suites": {
+      "T1_xling_role": {
+        "p1v3_z_god_frozen": {
+          "raw": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.0,
+            "xling_vs_zswap_margin": -0.5929806032558779,
+            "xling_dir_acc": 0.5520833333333334,
+            "xling_4quad_acc": 0.0,
+            "xling_all4_strict_acc": 0.0,
+            "xling_margin": 0.0009158132673995276,
+            "xling_same_prop_cos": 0.3837515387533003,
+            "mono_zh_ab_ba_cos": 0.976732142009178,
+            "mono_en_ab_ba_cos": 0.9764417261850236
+          },
+          "lang_centered": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.0,
+            "xling_vs_zswap_margin": -0.8398314529915996,
+            "xling_dir_acc": 0.5416666666666666,
+            "xling_4quad_acc": 0.041666666666666664,
+            "xling_all4_strict_acc": 0.041666666666666664,
+            "xling_margin": 0.0018173440347671592,
+            "xling_same_prop_cos": 0.12371929064184482,
+            "mono_zh_ab_ba_cos": 0.9635507436334444,
+            "mono_en_ab_ba_cos": 0.8863271925767483
+          },
+          "procrustes_loocv": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.0,
+            "xling_vs_zswap_margin": -0.8811417370181732,
+            "xling_dir_acc": 0.5,
+            "xling_4quad_acc": 0.041666666666666664,
+            "xling_all4_strict_acc": 0.0,
+            "xling_margin": -0.0005588536281084847,
+            "xling_same_prop_cos": 0.08231207517191373,
+            "mono_zh_ab_ba_cos": 0.9634538121900871,
+            "mono_en_ab_ba_cos": 0.875683213670514
+          }
+        },
+        "p1_ug_flat_1024": {
+          "raw": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.10416666666666667,
+            "xling_vs_zswap_margin": -0.2738722356706141,
+            "xling_dir_acc": 0.75,
+            "xling_4quad_acc": 0.625,
+            "xling_all4_strict_acc": 0.5833333333333334,
+            "xling_margin": 0.045262493125814394,
+            "xling_same_prop_cos": 0.4522219490181208,
+            "mono_zh_ab_ba_cos": 0.7260941846887349,
+            "mono_en_ab_ba_cos": 0.5844888408038608
+          },
+          "lang_centered": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.10416666666666667,
+            "xling_vs_zswap_margin": -0.3802363422182404,
+            "xling_dir_acc": 0.7708333333333334,
+            "xling_4quad_acc": 0.5833333333333334,
+            "xling_all4_strict_acc": 0.5833333333333334,
+            "xling_margin": 0.07404451143293092,
+            "xling_same_prop_cos": 0.1625351324635885,
+            "mono_zh_ab_ba_cos": 0.542771474681829,
+            "mono_en_ab_ba_cos": 0.35667592785370333
+          },
+          "procrustes_loocv": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.020833333333333332,
+            "xling_vs_zswap_margin": -0.44584212962512,
+            "xling_dir_acc": 0.625,
+            "xling_4quad_acc": 0.4583333333333333,
+            "xling_all4_strict_acc": 0.3333333333333333,
+            "xling_margin": 0.0160867235994585,
+            "xling_same_prop_cos": 0.08668119704648741,
+            "mono_zh_ab_ba_cos": 0.5325233266716074,
+            "mono_en_ab_ba_cos": 0.31616525248808236
+          }
+        },
+        "p1_ug_frame_set": {
+          "raw": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.10416666666666667,
+            "xling_vs_zswap_margin": -0.27387221607690054,
+            "xling_dir_acc": 0.75,
+            "xling_4quad_acc": 0.625,
+            "xling_all4_strict_acc": 0.5833333333333334,
+            "xling_margin": 0.04526248931263884,
+            "xling_same_prop_cos": 0.45222194539383054,
+            "mono_zh_ab_ba_cos": 0.7260941614707311,
+            "mono_en_ab_ba_cos": 0.5844888525704542
+          },
+          "lang_centered": {
+            "num_families": 24,
+            "xling_vs_zswap_acc": 0.10416666666666667,
+            "xling_vs_zswap_margin": -0.4034745652267399,
+            "xling_dir_acc": 0.7395833333333334,
+            "xling_4quad_acc": 0.625,
+            "xling_all4_strict_acc": 0.625,
+            "xling_margin": 0.06690999443768912,
+            "xling_same_prop_cos": 0.12358997674891725,
+            "mono_zh_ab_ba_cos": 0.5270645419756571,
+            "mono_en_ab_ba_cos": 0.3035518224351108
+          }
+        }
+      },
+      "T2_voice": {
+        "p1v3_z_god_frozen": {
+          "raw": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.0,
+            "zh_passive_act_anchor_acc": 0.0,
+            "zh_passive_bei_anchor_acc": 0.21875,
+            "zh_passive_vs_actswap_margin": -0.01971575710411729,
+            "zh_ba_vs_actswap_acc": 0.21875,
+            "zh_ba_strict_both_acc": 0.21875,
+            "zh_ba_vs_actswap_margin": -0.010487102048201382,
+            "xling_act_to_enpass_4quad_acc": 0.0,
+            "xling_act_to_enpass_dir_acc": 0.421875,
+            "xling_act_to_enpass_margin": -0.0011526418110738602,
+            "xling_bei_to_enpass_4quad_acc": 0.125,
+            "xling_bei_to_enpass_margin": 0.0009966569862057224
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.0,
+            "zh_passive_act_anchor_acc": 0.0,
+            "zh_passive_bei_anchor_acc": 0.21875,
+            "zh_passive_vs_actswap_margin": -0.029345886230344544,
+            "zh_ba_vs_actswap_acc": 0.21875,
+            "zh_ba_strict_both_acc": 0.21875,
+            "zh_ba_vs_actswap_margin": -0.015584651654265005,
+            "xling_act_to_enpass_4quad_acc": 0.0,
+            "xling_act_to_enpass_dir_acc": 0.453125,
+            "xling_act_to_enpass_margin": -0.0030356582182754035,
+            "xling_bei_to_enpass_4quad_acc": 0.0625,
+            "xling_bei_to_enpass_margin": 0.0024750278594168206
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.0,
+            "zh_passive_act_anchor_acc": 0.0,
+            "zh_passive_bei_anchor_acc": 0.21875,
+            "zh_passive_vs_actswap_margin": -0.030142823400385686,
+            "zh_ba_vs_actswap_acc": 0.21875,
+            "zh_ba_strict_both_acc": 0.21875,
+            "zh_ba_vs_actswap_margin": -0.015601064596413479,
+            "xling_act_to_enpass_4quad_acc": 0.0625,
+            "xling_act_to_enpass_dir_acc": 0.453125,
+            "xling_act_to_enpass_margin": -0.0025854718923758527,
+            "xling_bei_to_enpass_4quad_acc": 0.125,
+            "xling_bei_to_enpass_margin": 0.0013591662683194849
+          }
+        },
+        "p1_ug_flat_1024": {
+          "raw": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.8125,
+            "zh_passive_act_anchor_acc": 0.875,
+            "zh_passive_bei_anchor_acc": 0.90625,
+            "zh_passive_vs_actswap_margin": 0.15961714431813603,
+            "zh_ba_vs_actswap_acc": 0.9375,
+            "zh_ba_strict_both_acc": 0.875,
+            "zh_ba_vs_actswap_margin": 0.16569840336221153,
+            "xling_act_to_enpass_4quad_acc": 0.6875,
+            "xling_act_to_enpass_dir_acc": 0.734375,
+            "xling_act_to_enpass_margin": 0.01990152996256262,
+            "xling_bei_to_enpass_4quad_acc": 0.5,
+            "xling_bei_to_enpass_margin": 0.0135839728125487
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.84375,
+            "zh_passive_act_anchor_acc": 0.875,
+            "zh_passive_bei_anchor_acc": 0.9375,
+            "zh_passive_vs_actswap_margin": 0.2708017481976387,
+            "zh_ba_vs_actswap_acc": 0.9375,
+            "zh_ba_strict_both_acc": 0.875,
+            "zh_ba_vs_actswap_margin": 0.27942601786814886,
+            "xling_act_to_enpass_4quad_acc": 0.75,
+            "xling_act_to_enpass_dir_acc": 0.75,
+            "xling_act_to_enpass_margin": 0.0323980011765265,
+            "xling_bei_to_enpass_4quad_acc": 0.5,
+            "xling_bei_to_enpass_margin": 0.02146184181987935
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.84375,
+            "zh_passive_act_anchor_acc": 0.90625,
+            "zh_passive_bei_anchor_acc": 0.90625,
+            "zh_passive_vs_actswap_margin": 0.2771317598989115,
+            "zh_ba_vs_actswap_acc": 0.9375,
+            "zh_ba_strict_both_acc": 0.90625,
+            "zh_ba_vs_actswap_margin": 0.28541646547140853,
+            "xling_act_to_enpass_4quad_acc": 0.375,
+            "xling_act_to_enpass_dir_acc": 0.609375,
+            "xling_act_to_enpass_margin": 0.018909095071982598,
+            "xling_bei_to_enpass_4quad_acc": 0.375,
+            "xling_bei_to_enpass_margin": 0.01580060260490218
+          }
+        },
+        "p1_ug_frame_set": {
+          "raw": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.8125,
+            "zh_passive_act_anchor_acc": 0.875,
+            "zh_passive_bei_anchor_acc": 0.90625,
+            "zh_passive_vs_actswap_margin": 0.159617162309587,
+            "zh_ba_vs_actswap_acc": 0.9375,
+            "zh_ba_strict_both_acc": 0.875,
+            "zh_ba_vs_actswap_margin": 0.1656984407454729,
+            "xling_act_to_enpass_4quad_acc": 0.6875,
+            "xling_act_to_enpass_dir_acc": 0.734375,
+            "xling_act_to_enpass_margin": 0.019901526160538197,
+            "xling_bei_to_enpass_4quad_acc": 0.5,
+            "xling_bei_to_enpass_margin": 0.013583976775407791
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_passive_vs_actswap_acc": 0.78125,
+            "zh_passive_act_anchor_acc": 0.84375,
+            "zh_passive_bei_anchor_acc": 0.90625,
+            "zh_passive_vs_actswap_margin": 0.2531583041418344,
+            "zh_ba_vs_actswap_acc": 0.90625,
+            "zh_ba_strict_both_acc": 0.84375,
+            "zh_ba_vs_actswap_margin": 0.2748833857476711,
+            "xling_act_to_enpass_4quad_acc": 0.6875,
+            "xling_act_to_enpass_dir_acc": 0.703125,
+            "xling_act_to_enpass_margin": 0.02337482271832414,
+            "xling_bei_to_enpass_4quad_acc": 0.4375,
+            "xling_bei_to_enpass_margin": 0.011914355233216156
+          }
+        }
+      },
+      "T3_neg": {
+        "p1v3_z_god_frozen": {
+          "raw": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.0625,
+            "zh_dneg_vs_sneg_margin": -0.04674142961556789,
+            "xling_polarity_4quad_acc": 0.0625,
+            "xling_polarity_dir_acc": 0.5,
+            "xling_polarity_margin": 0.0007966362683370113,
+            "mono_zh_pos_neg_cos": 0.8994482473932631,
+            "mono_en_pos_neg_cos": 0.9883296105863635
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.0625,
+            "zh_dneg_vs_sneg_margin": -0.07081472562825586,
+            "xling_polarity_4quad_acc": 0.125,
+            "xling_polarity_dir_acc": 0.515625,
+            "xling_polarity_margin": 0.002205025198646577,
+            "mono_zh_pos_neg_cos": 0.8520221669032151,
+            "mono_en_pos_neg_cos": 0.9427362744449785
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.0625,
+            "zh_dneg_vs_sneg_margin": -0.07989674405186183,
+            "xling_polarity_4quad_acc": 0.8125,
+            "xling_polarity_dir_acc": 0.875,
+            "xling_polarity_margin": 0.050376304245036904,
+            "mono_zh_pos_neg_cos": 0.8483662409419038,
+            "mono_en_pos_neg_cos": 0.9402923238576472
+          }
+        },
+        "p1_ug_flat_1024": {
+          "raw": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.9375,
+            "zh_dneg_vs_sneg_margin": 0.37211344357938675,
+            "xling_polarity_4quad_acc": 0.875,
+            "xling_polarity_dir_acc": 0.9375,
+            "xling_polarity_margin": 0.3280391496525015,
+            "mono_zh_pos_neg_cos": 0.5191062290831555,
+            "mono_en_pos_neg_cos": 0.552727891522142
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.9375,
+            "zh_dneg_vs_sneg_margin": 0.3104287706045535,
+            "xling_polarity_4quad_acc": 0.875,
+            "xling_polarity_dir_acc": 0.921875,
+            "xling_polarity_margin": 0.29691380266679257,
+            "mono_zh_pos_neg_cos": 0.5237890546083863,
+            "mono_en_pos_neg_cos": 0.5201152996823829
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.9375,
+            "zh_dneg_vs_sneg_margin": 0.42220547602745884,
+            "xling_polarity_4quad_acc": 0.875,
+            "xling_polarity_dir_acc": 0.9375,
+            "xling_polarity_margin": 0.3905287929000173,
+            "mono_zh_pos_neg_cos": 0.42661377944781564,
+            "mono_en_pos_neg_cos": 0.4258608301576421
+          }
+        },
+        "p1_ug_frame_set": {
+          "raw": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.9375,
+            "zh_dneg_vs_sneg_margin": 0.3721134103834629,
+            "xling_polarity_4quad_acc": 0.875,
+            "xling_polarity_dir_acc": 0.921875,
+            "xling_polarity_margin": 0.32401092423242517,
+            "mono_zh_pos_neg_cos": 0.5191062353551388,
+            "mono_en_pos_neg_cos": 0.5527278687804937
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_dneg_vs_sneg_acc": 0.875,
+            "zh_dneg_vs_sneg_margin": 0.27891805302351713,
+            "xling_polarity_4quad_acc": 0.6875,
+            "xling_polarity_dir_acc": 0.828125,
+            "xling_polarity_margin": 0.2546437076816801,
+            "mono_zh_pos_neg_cos": 0.526548326946795,
+            "mono_en_pos_neg_cos": 0.5383053123950958
+          }
+        }
+      },
+      "T4_binding": {
+        "p1v3_z_god_frozen": {
+          "raw": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 0.0,
+            "zh_flip_vs_cross_margin": -0.014576976063785801,
+            "en_flip_vs_cross_acc": 0.0,
+            "en_flip_vs_cross_margin": -0.013100923780195645,
+            "xling_binding_4quad_acc": 0.125,
+            "xling_binding_dir_acc": 0.609375,
+            "xling_binding_margin": 0.0030578812179193346,
+            "xling_binding_clauseflip_4quad_acc": 0.0,
+            "xling_binding_clauseflip_margin": -0.003080424259225522
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 0.0,
+            "zh_flip_vs_cross_margin": -0.020547396438054182,
+            "en_flip_vs_cross_acc": 0.0,
+            "en_flip_vs_cross_margin": -0.052663474162851116,
+            "xling_binding_4quad_acc": 0.25,
+            "xling_binding_dir_acc": 0.59375,
+            "xling_binding_margin": 0.00554294705484459,
+            "xling_binding_clauseflip_4quad_acc": 0.0,
+            "xling_binding_clauseflip_margin": -0.005648847746525034
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 0.0,
+            "zh_flip_vs_cross_margin": -0.02146925544647611,
+            "en_flip_vs_cross_acc": 0.0,
+            "en_flip_vs_cross_margin": -0.05806603665216905,
+            "xling_binding_4quad_acc": 0.1875,
+            "xling_binding_dir_acc": 0.5625,
+            "xling_binding_margin": 0.0025858877951505134,
+            "xling_binding_clauseflip_4quad_acc": 0.0,
+            "xling_binding_clauseflip_margin": -0.002513763324659133
+          }
+        },
+        "p1_ug_flat_1024": {
+          "raw": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 1.0,
+            "zh_flip_vs_cross_margin": 0.1553756593408289,
+            "en_flip_vs_cross_acc": 0.84375,
+            "en_flip_vs_cross_margin": 0.11642760405691881,
+            "xling_binding_4quad_acc": 0.5,
+            "xling_binding_dir_acc": 0.671875,
+            "xling_binding_margin": 0.0032961736409102063,
+            "xling_binding_clauseflip_4quad_acc": 0.3125,
+            "xling_binding_clauseflip_margin": 0.00039783532299035584
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 1.0,
+            "zh_flip_vs_cross_margin": 0.21313798802268652,
+            "en_flip_vs_cross_acc": 0.84375,
+            "en_flip_vs_cross_margin": 0.17665716418299668,
+            "xling_binding_4quad_acc": 0.4375,
+            "xling_binding_dir_acc": 0.65625,
+            "xling_binding_margin": 0.0048117971446015135,
+            "xling_binding_clauseflip_4quad_acc": 0.3125,
+            "xling_binding_clauseflip_margin": 0.000521959381939472
+          },
+          "procrustes_loocv": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 1.0,
+            "zh_flip_vs_cross_margin": 0.2544223778069871,
+            "en_flip_vs_cross_acc": 0.84375,
+            "en_flip_vs_cross_margin": 0.20163770623089014,
+            "xling_binding_4quad_acc": 0.25,
+            "xling_binding_dir_acc": 0.5625,
+            "xling_binding_margin": 0.005499443180664455,
+            "xling_binding_clauseflip_4quad_acc": 0.3125,
+            "xling_binding_clauseflip_margin": 0.001015840523249087
+          }
+        },
+        "p1_ug_frame_set": {
+          "raw": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 1.0,
+            "zh_flip_vs_cross_margin": 0.10203956440091133,
+            "en_flip_vs_cross_acc": 0.96875,
+            "en_flip_vs_cross_margin": 0.1093918178230524,
+            "xling_binding_4quad_acc": 0.6875,
+            "xling_binding_dir_acc": 0.75,
+            "xling_binding_margin": 0.016693455167114735,
+            "xling_binding_clauseflip_4quad_acc": 0.625,
+            "xling_binding_clauseflip_margin": 0.016888601705431938
+          },
+          "lang_centered": {
+            "num_families": 16,
+            "zh_flip_vs_cross_acc": 1.0,
+            "zh_flip_vs_cross_margin": 0.17278034426271915,
+            "en_flip_vs_cross_acc": 0.96875,
+            "en_flip_vs_cross_margin": 0.1923327688127756,
+            "xling_binding_4quad_acc": 0.625,
+            "xling_binding_dir_acc": 0.71875,
+            "xling_binding_margin": 0.02659207198303193,
+            "xling_binding_clauseflip_4quad_acc": 0.6875,
+            "xling_binding_clauseflip_margin": 0.02743723156163469
+          }
+        }
+      },
+      "T5_tok_probe": {
+        "feature_names": [
+          "L_top_frozen",
+          "L_top_active",
+          "h_rel",
+          "h_role_tok",
+          "h_sub",
+          "surface_rel_pos"
+        ],
+        "per_feature": {
+          "L_top_frozen": {
+            "in_ZH_SVO": {
+              "acc": 0.9661458333333334,
+              "auc": 0.9941948784722222
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.22135416666666666,
+              "auc": 0.09429253472222222
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 0.4869791666666667,
+              "auc": 0.4723307291666667
+            },
+            "in_EN_ACT": {
+              "acc": 0.9661458333333334,
+              "auc": 0.998291015625
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.0078125,
+              "auc": 0.00035264756944444444
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.515625,
+              "auc": 0.5091213650173612
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.4947916666666667,
+              "auc": 0.5098741319444444
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.4986979166666667,
+              "auc": 0.5085584852430556
+            }
+          },
+          "L_top_active": {
+            "in_ZH_SVO": {
+              "acc": 0.9713541666666666,
+              "auc": 0.99755859375
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.24479166666666666,
+              "auc": 0.09369574652777778
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 0.5104166666666666,
+              "auc": 0.5053439670138888
+            },
+            "in_EN_ACT": {
+              "acc": 0.9921875,
+              "auc": 0.9998914930555556
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.0,
+              "auc": 0.0
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.5169270833333334,
+              "auc": 0.5594550238715278
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.53125,
+              "auc": 0.5671861436631944
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.5130208333333334,
+              "auc": 0.5592515733506944
+            }
+          },
+          "h_rel": {
+            "in_ZH_SVO": {
+              "acc": 0.9973958333333334,
+              "auc": 0.9998914930555556
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.5026041666666666,
+              "auc": 0.8710123697916666
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 0.9765625,
+              "auc": 0.9976942274305556
+            },
+            "in_EN_ACT": {
+              "acc": 1.0,
+              "auc": 1.0
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.9921875,
+              "auc": 0.9998101128472222
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.9856770833333334,
+              "auc": 0.9999593098958334
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.9973958333333334,
+              "auc": 0.9997151692708334
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.4908854166666667,
+              "auc": 0.5609266493055556
+            }
+          },
+          "h_role_tok": {
+            "in_ZH_SVO": {
+              "acc": 0.9869791666666666,
+              "auc": 0.9997829861111112
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.7994791666666666,
+              "auc": 0.885498046875
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 0.9609375,
+              "auc": 0.9970160590277778
+            },
+            "in_EN_ACT": {
+              "acc": 1.0,
+              "auc": 1.0
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.9921875,
+              "auc": 0.9999186197916666
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.99609375,
+              "auc": 0.9999796549479166
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.99609375,
+              "auc": 0.9999796549479166
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.99609375,
+              "auc": 0.9999728732638888
+            }
+          },
+          "h_sub": {
+            "in_ZH_SVO": {
+              "acc": 0.5755208333333334,
+              "auc": 0.6025661892361112
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.6380208333333334,
+              "auc": 0.7168511284722222
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 0.671875,
+              "auc": 0.7337239583333334
+            },
+            "in_EN_ACT": {
+              "acc": 0.8854166666666666,
+              "auc": 0.9677734375
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.13802083333333334,
+              "auc": 0.05324978298611111
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.5,
+              "auc": 0.5029703776041666
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.5052083333333334,
+              "auc": 0.5026380750868056
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.515625,
+              "auc": 0.5154283311631944
+            }
+          },
+          "surface_rel_pos": {
+            "in_ZH_SVO": {
+              "acc": 1.0,
+              "auc": 1.0
+            },
+            "ZH_SVO_to_ZH_BEI": {
+              "acc": 0.0,
+              "auc": 0.0
+            },
+            "ZH_SVO_BEI_to_ZH_BA": {
+              "acc": 1.0,
+              "auc": 1.0
+            },
+            "in_EN_ACT": {
+              "acc": 1.0,
+              "auc": 1.0
+            },
+            "EN_ACT_to_EN_PASS": {
+              "acc": 0.0,
+              "auc": 0.0
+            },
+            "ZH_ALL_to_EN_ALL_raw": {
+              "acc": 0.5,
+              "auc": 0.3184068467881944
+            },
+            "ZH_ALL_to_EN_ALL_centered": {
+              "acc": 0.5,
+              "auc": 0.3184068467881944
+            },
+            "ZH_ALL_to_EN_ALL_procrustes": {
+              "acc": 0.5,
+              "auc": 0.3184068467881944
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "T1_xling_role_4quad": {
+        "value": 0.625,
+        "threshold": 0.75,
+        "passed": false
+      },
+      "T2_passive_voice_inv": {
+        "zh_passive_acc": 0.8125,
+        "xling_act_to_enpass_acc": 0.6875,
+        "threshold": 0.75,
+        "passed": false
+      },
+      "T3_double_neg_polarity": {
+        "zh_dneg_acc": 0.9375,
+        "xling_polarity_acc": 0.875,
+        "threshold": 0.75,
+        "passed": true
+      },
+      "T4_two_clause_binding": {
+        "zh_flip_vs_cross_acc": 1.0,
+        "xling_binding_acc": 0.6875,
+        "xling_clauseflip_acc": 0.6875,
+        "threshold": 0.75,
+        "passed": false
+      },
+      "T5_tok_role_transfer": {
+        "zh_svo_to_bei_acc": 0.7994791666666666,
+        "en_act_to_pass_acc": 0.9921875,
+        "zh_all_to_en_all_acc": 0.99609375,
+        "threshold": 0.65,
+        "passed": true
+      },
+      "h_sub_32d_preservation": {
+        "mean_cos": 0.9956515431404114,
+        "p05_cos": 0.9907836318016052,
+        "min_cos": 0.8987301588058472,
+        "threshold": 0.99,
+        "passed": true
+      }
+    },
+    "num_passed": 3,
+    "num_total": 6
+  },
+  "gate_b_nat_realizer": {
+    "elapsed_sec": 79.7090711593628,
+    "probe_vocab_size": 238,
+    "proto_scale_final": 12.141275405883789,
+    "nat_steps": 900,
+    "nat_loss_start": 7.785038948059082,
+    "nat_loss_end": 0.05170010030269623,
+    "num_train_triples": 1152,
+    "min_entity_agent_train_count": 18,
+    "min_entity_patient_train_count": 15,
+    "num_heldout_triples": 48,
+    "single_clause_modes": {
+      "ZH_ACTIVE": {
+        "num_heldout_triples": 48,
+        "role_order_acc": 1.0,
+        "token_acc": 1.0,
+        "exact_match_acc": 1.0
+      },
+      "ZH_PASSIVE_BEI": {
+        "num_heldout_triples": 48,
+        "role_order_acc": 1.0,
+        "token_acc": 1.0,
+        "exact_match_acc": 1.0
+      },
+      "ZH_BA": {
+        "num_heldout_triples": 48,
+        "role_order_acc": 1.0,
+        "token_acc": 1.0,
+        "exact_match_acc": 1.0
+      },
+      "EN_ACTIVE": {
+        "num_heldout_triples": 48,
+        "role_order_acc": 0.10416666666666667,
+        "token_acc": 0.8465277777777778,
+        "exact_match_acc": 0.10416666666666667
+      },
+      "EN_PASSIVE": {
+        "num_heldout_triples": 48,
+        "role_order_acc": 0.125,
+        "token_acc": 0.8902529761904762,
+        "exact_match_acc": 0.125
+      }
+    },
+    "two_clause_graph": {
+      "num_heldout_graphs": 24,
+      "zh_graph_binding_acc": 1.0,
+      "en_graph_binding_acc": 0.8333333333333334,
+      "zh_cross_binding_error_rate": 0.0,
+      "en_cross_binding_error_rate": 0.08333333333333333
+    },
+    "showcase_single_clause": [
+      {
+        "input_zh_svo": "面包师清洁了钟表匠。",
+        "decoded_zh_active": "面包师清洁了钟表匠。",
+        "decoded_zh_passive_bei": "钟表匠被面包师清洁了。",
+        "decoded_zh_ba": "面包师把钟表匠清洁了。",
+        "decoded_en_active": "The baker observes the watchmaker.",
+        "decoded_en_passive": "The watchmaker was encouraged by the baker."
+      },
+      {
+        "input_zh_svo": "木匠培训了渔夫。",
+        "decoded_zh_active": "木匠培训了渔夫。",
+        "decoded_zh_passive_bei": "渔夫被木匠培训了。",
+        "decoded_zh_ba": "木匠把渔夫培训了。",
+        "decoded_en_active": "The carpenter invites the angler.",
+        "decoded_en_passive": "The angler was trained by the carpenter."
+      },
+      {
+        "input_zh_svo": "裁缝安慰了园丁。",
+        "decoded_zh_active": "裁缝安慰了园丁。",
+        "decoded_zh_passive_bei": "园丁被裁缝安慰了。",
+        "decoded_zh_ba": "裁缝把园丁安慰了。",
+        "decoded_en_active": "The tailor greets the gardener.",
+        "decoded_en_passive": "The gardener was criticized by the tailor."
+      },
+      {
+        "input_zh_svo": "园丁压缩了雕塑师。",
+        "decoded_zh_active": "园丁压缩了雕塑师。",
+        "decoded_zh_passive_bei": "雕塑师被园丁压缩了。",
+        "decoded_zh_ba": "园丁把雕塑师压缩了。",
+        "decoded_en_active": "The gardener stretches the sculptor.",
+        "decoded_en_passive": "The sculptor was praised by the gardener."
+      },
+      {
+        "input_zh_svo": "矿工模仿了牧羊人。",
+        "decoded_zh_active": "矿工模仿了牧羊人。",
+        "decoded_zh_passive_bei": "牧羊人被矿工模仿了。",
+        "decoded_zh_ba": "矿工把牧羊人模仿了。",
+        "decoded_en_active": "The miner polls the shepherd.",
+        "decoded_en_passive": "The shepherd was observed by the miner."
+      },
+      {
+        "input_zh_svo": "渔夫润滑了魔术师。",
+        "decoded_zh_active": "渔夫润滑了魔术师。",
+        "decoded_zh_passive_bei": "魔术师被渔夫润滑了。",
+        "decoded_zh_ba": "渔夫把魔术师润滑了。",
+        "decoded_en_active": "The angler reinforces the magician.",
+        "decoded_en_passive": "The magician was challenged by the angler."
+      },
+      {
+        "input_zh_svo": "牧羊人安抚了小提琴手。",
+        "decoded_zh_active": "牧羊人安抚了小提琴手。",
+        "decoded_zh_passive_bei": "小提琴手被牧羊人安抚了。",
+        "decoded_zh_ba": "牧羊人把小提琴手安抚了。",
+        "decoded_en_active": "The shepherd invites the violinist.",
+        "decoded_en_passive": "The violinist was soothed by the shepherd."
+      },
+      {
+        "input_zh_svo": "钟表匠轮询了会计师。",
+        "decoded_zh_active": "钟表匠轮询了会计师。",
+        "decoded_zh_passive_bei": "会计师被钟表匠轮询了。",
+        "decoded_zh_ba": "钟表匠把会计师轮询了。",
+        "decoded_en_active": "The watchmaker polls the accountant.",
+        "decoded_en_passive": "The accountant was observed by the watchmaker."
+      }
+    ],
+    "showcase_two_clause": [
+      {
+        "input_flipped_zh": "面包师清洁钟表匠；木匠培训渔夫。",
+        "decoded_canonical_zh": "木匠培训渔夫；面包师雇佣钟表匠。",
+        "decoded_canonical_en": "The carpenter forgives the angler; the baker greets the watchmaker."
+      },
+      {
+        "input_flipped_zh": "矿工模仿牧羊人；裁缝安慰园丁。",
+        "decoded_canonical_zh": "裁缝安慰园丁；矿工雇佣牧羊人。",
+        "decoded_canonical_en": "The tailor trains the gardener; the miner calibrates the shepherd."
+      },
+      {
+        "input_flipped_zh": "矿工模仿牧羊人；渔夫润滑魔术师。",
+        "decoded_canonical_zh": "渔夫润滑魔术师；矿工轮询牧羊人。",
+        "decoded_canonical_en": "The angler visits the magician; the miner criticizes the shepherd."
+      },
+      {
+        "input_flipped_zh": "牧羊人安抚小提琴手；钟表匠轮询会计师。",
+        "decoded_canonical_zh": "钟表匠轮询会计师；牧羊人轮询小提琴手。",
+        "decoded_canonical_en": "The watchmaker imitates the accountant; the shepherd invites the violinist."
+      }
+    ],
+    "gate_b_passed": false
+  }
+}
