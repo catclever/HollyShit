@@ -1,0 +1,1153 @@
+{
+  "meta": {
+    "task_id": 137,
+    "device": "mps",
+    "seed": 42,
+    "steps": 2000,
+    "batch_size": 256,
+    "lr": 0.001,
+    "flow_steps": 8,
+    "r1_eval_steps": 16,
+    "r1_cfg_scale": 1.5,
+    "r2_num_groups": 16,
+    "r2_num_codes": 256,
+    "r2_temp": 0.07,
+    "synthetic_tiny": false,
+    "n_zh_val_cl_prompts": 16,
+    "n_zh_showcase_prompts": 3,
+    "total_elapsed_s": 543.4234832079383,
+    "n_total_records": 4000,
+    "n_val_turns": 400,
+    "d_z": 1024,
+    "cond_dim": 512,
+    "n_train_turns": 3600,
+    "n_train_micro": 59659,
+    "n_val_micro": 2674,
+    "n_train_macro": 8952,
+    "n_val_macro": 1011
+  },
+  "ref_136": {
+    "C1a_gt_full1024": {
+      "val_bilingual_metrics": {
+        "n_prompts": 16,
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.9346091348458739,
+        "mean_rt_cos_vs_gt_full": 0.9346091348458739,
+        "gen_vs_gt_zgod_cos": 0.9692545533180237,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.5802469135802469,
+        "distinct_bigram_ratio": 0.8357990550825241,
+        "non_stutter": 0.9094858890041515,
+        "utf8_valid_rate": 1.0
+      },
+      "zh_showcase_mean_rt_cos": 0.9563148220380148,
+      "zh_showcase_non_stutter": 1.0,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "answer_text": "哈希函是一种通过分布函数将数据到数到放入串位置的结构。在较少于冲突的情况下，查找它的平均时间度复杂度为O(1)。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9593156576156616,
+          "mean_rt_cos_vs_gt_full": 0.9593156576156616,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "answer_text": "电池每排水小时减少124吨等于8吨。48除以8等于6，因此装满需要6小时。",
+          "n_gt_beats": 4,
+          "mean_rt_cos": 0.9648136794567108,
+          "mean_rt_cos_vs_gt_full": 0.9648136794567108,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9444444444444444
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "answer_text": "点站iron向网关节连Lyra，而网关Lya在当前关级L级状态。因此ino点中最终处 于降级状态。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9448151290416718,
+          "mean_rt_cos_vs_gt_full": 0.9448151290416718,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8936170212765957
+        }
+      }
+    },
+    "C2_NoTrunc": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.7937075715997944,
+        "gen_vs_gt_zgod_cos": 0.6239935159683228,
+        "val_closed_loop_sem_r1": 0.625,
+        "entity_recall": 0.35802469135802467,
+        "distinct_bigram_ratio": 0.7209823276051599,
+        "non_stutter": 0.9922595798179503,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.3125,
+        "mean_stop_beat": 8.25,
+        "copy_prev_trap_cl": 0.7931034482758621,
+        "mean_adj_beat_cos_cl": 0.3842820823995461,
+        "n_cl_transitions": 116,
+        "mean_nn_cos_128": null,
+        "mean_nn_cos_1024": null,
+        "unique_snap_ids": 0,
+        "unique_snap_ratio": null,
+        "prompt_bank_hit_rate": null,
+        "n_micro_snaps": 0,
+        "macro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.7336834782645815,
+      "zh_showcase_non_stutter": 0.9943502824858758,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问问用户是指。历 | 题的的含度， | 因此需要先所以确述所 | 因此，需要可能确述所 | 因此，需要可能证述 | 情形等，",
+          "answer_text": "它什么中的单的原理是以它的能的原理：以便它具体的原义体的单度：",
+          "mean_rt_cos": 0.7042288184165955,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 每路是要中的污气 | 1为240， | 12是40。 | 40即15+30=",
+          "answer_text": "时间为1120吨，所间为150个。约5 数。因此每处的息时间为：每除时间的温交因为：每度为25小时，即15小时为25秒，",
+          "mean_rt_cos": 0.7380798288754055,
+          "utf8_valid": true,
+          "non_stutter": 0.9830508474576272
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "需要在输入条置，需要确定正的位置来输入正在输入的条置，以便将其正处受到的",
+          "mean_rt_cos": 0.7587417875017438,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      }
+    },
+    "C2a_HardTrain1NN": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9230996894960602,
+        "gen_vs_gt_zgod_cos": 0.5678116679191589,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.24691358024691357,
+        "distinct_bigram_ratio": 0.737922352907994,
+        "non_stutter": 0.9862820503126947,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.0625,
+        "copy_prev_trap_cl": 0.7319587628865979,
+        "mean_adj_beat_cos_cl": 0.4465926917000991,
+        "n_cl_transitions": 97,
+        "mean_nn_cos_128": 0.8283123439177871,
+        "mean_nn_cos_1024": 0.774200911866501,
+        "unique_snap_ids": 193,
+        "unique_snap_ratio": 0.75390625,
+        "prompt_bank_hit_rate": 0.0,
+        "n_micro_snaps": 256,
+        "macro_telemetry": {
+          "n_snaps": 82,
+          "mean_nn_cos_128": 0.7256059533939129,
+          "mean_nn_cos_1024": 0.6607625041066146,
+          "unique_snap_ids": 65,
+          "unique_snap_ratio": 0.7926829268292683,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              5715,
+              5
+            ],
+            [
+              1993,
+              4
+            ],
+            [
+              8218,
+              4
+            ],
+            [
+              1507,
+              4
+            ],
+            [
+              7291,
+              3
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 84,
+          "mean_nn_cos_128": 0.8154874805893216,
+          "mean_nn_cos_1024": 0.7623280879287493,
+          "unique_snap_ids": 57,
+          "unique_snap_ratio": 0.6785714285714286,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              18819,
+              5
+            ],
+            [
+              38832,
+              3
+            ],
+            [
+              56257,
+              3
+            ],
+            [
+              46620,
+              3
+            ],
+            [
+              11187,
+              3
+            ]
+          ]
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.9184046139319738,
+      "zh_showcase_non_stutter": 1.0,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。",
+          "answer_text": "可以更深入地探索数学中的通过理解和自然数分度，抽象概与实际应用。",
+          "mean_rt_cos": 0.9847349524497986,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 为了给家中花给植水， | 所以350×120= | 35+127=14。 | 480 = 3608 99 / km 0mi0。 | 所以1250+500=",
+          "answer_text": "12^3 = 18平方，体积：216平方厘米 体积：261平方 米 1408 = 28公方。水池的底面积为12吨 = 18 3^2 方平，吨池的底部积为12 1408 = 18公方。",
+          "mean_rt_cos": 0.8637883067131042,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{。or <or存vega{确保所有安装正确零件和择正确的处理方式。",
+          "mean_rt_cos": 0.9066905826330185,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      }
+    },
+    "C2b_TurnAugTabu1NN": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9250836296081543,
+        "gen_vs_gt_zgod_cos": 0.5983091592788696,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.2839506172839506,
+        "distinct_bigram_ratio": 0.7843557230087956,
+        "non_stutter": 0.9917742808259088,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.8125,
+        "copy_prev_trap_cl": 0.7889908256880734,
+        "mean_adj_beat_cos_cl": 0.3473619317823867,
+        "n_cl_transitions": 109,
+        "mean_nn_cos_128": 0.798378590742747,
+        "mean_nn_cos_1024": 0.7412102919636351,
+        "unique_snap_ids": 156,
+        "unique_snap_ratio": 0.9454545454545454,
+        "prompt_bank_hit_rate": 0.05454545454545454,
+        "n_micro_snaps": 165,
+        "macro_telemetry": {
+          "n_snaps": 44,
+          "mean_nn_cos_128": 0.7012336321852424,
+          "mean_nn_cos_1024": 0.6327459893443368,
+          "unique_snap_ids": 44,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.045454545454545456,
+          "top5_hub_counts": [
+            [
+              3644,
+              1
+            ],
+            [
+              8952,
+              1
+            ],
+            [
+              5100,
+              1
+            ],
+            [
+              6857,
+              1
+            ],
+            [
+              1461,
+              1
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 36,
+          "mean_nn_cos_128": 0.8102069993813833,
+          "mean_nn_cos_1024": 0.7566940370533202,
+          "unique_snap_ids": 36,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.027777777777777776,
+          "top5_hub_counts": [
+            [
+              28738,
+              1
+            ],
+            [
+              58134,
+              1
+            ],
+            [
+              14222,
+              1
+            ],
+            [
+              46620,
+              1
+            ],
+            [
+              691,
+              1
+            ]
+          ]
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.9290294614103106,
+      "zh_showcase_non_stutter": 0.9823326432022084,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 化，所以需要明确所能的指 | 因此，在回答时需要明确其",
+          "answer_text": "通过理解自然和数学度，可以更深入地探索数学中的抽象念与实际应用。",
+          "mean_rt_cos": 0.9747170805931091,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 气象是大气层中悬杂动物、 | 每小50分0 米， | 是0.52020。 | 所以4+>1=5， | 所以15万50/3，",
+          "answer_text": "一个水池来每小时水12吨为12小时，计算每种物品的总数量：25 sum = sum 25 (8 (8 = 10)\n38 0 = if 50 2 = 2, 3 5, 800 = 5 = 8 4080 . list\n",
+          "mean_rt_cos": 0.9590669174989065,
+          "utf8_valid": true,
+          "non_stutter": 0.9904761904761905
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{的{< or存存 正确配置。择正确的处理方式。",
+          "mean_rt_cos": 0.853304386138916,
+          "utf8_valid": true,
+          "non_stutter": 0.9565217391304348
+        }
+      }
+    }
+  },
+  "arms": [
+    {
+      "arm": "R0_NoRefiner_ZH1024",
+      "parametric_zero_bank": true,
+      "elapsed_s": 118.19099783396814,
+      "ckpts": null,
+      "train_info": null,
+      "val_micro": {
+        "n_val": 2674,
+        "n_train_bank": 59659,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.6214037537574768,
+        "cos128_to_gt": 0.6852498054504395,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.6879395379691134,
+          "p10": 0.5304625272750855,
+          "p50": 0.6727081835269928,
+          "p90": 0.8758915960788727
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.7450836472151969,
+          "p10": 0.6018079519271851,
+          "p50": 0.7322790026664734,
+          "p90": 0.9096316754817962
+        },
+        "verbatim_copy_rate": 0.014958863146603107,
+        "unique_nearest_ids": 1910,
+        "unique_nearest_ratio": 0.7142857142857143,
+        "top1_hub_share": 0.0048616305160807775,
+        "top10_hub_share": 0.032909498878085267,
+        "normalized_nearest_entropy": 0.9804887134109587,
+        "active_code_perplexity": null,
+        "normalized_code_entropy": null,
+        "subspace_usage": null
+      },
+      "val_macro": {
+        "n_val": 1011,
+        "n_train_bank": 8952,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.4319794476032257,
+        "cos128_to_gt": 0.48188233375549316,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.6900112934329508,
+          "p10": 0.5004235506057739,
+          "p50": 0.6953191757202148,
+          "p90": 0.8682833313941956
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.7467015517099911,
+          "p10": 0.573503851890564,
+          "p50": 0.7607830166816711,
+          "p90": 0.9036670923233032
+        },
+        "verbatim_copy_rate": 0.002967359032481909,
+        "unique_nearest_ids": 743,
+        "unique_nearest_ratio": 0.734915924826904,
+        "top1_hub_share": 0.010880316518298714,
+        "top10_hub_share": 0.06528189910979229,
+        "normalized_nearest_entropy": 0.9795495074143414,
+        "active_code_perplexity": null,
+        "normalized_code_entropy": null,
+        "subspace_usage": null
+      },
+      "grad_flow": {
+        "grad_flow_ok": true,
+        "micro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.03900943696498871,
+          "min_grad_norm": 0.008007282391190529,
+          "nonzero_row_frac": 1.0
+        },
+        "macro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.05448629707098007,
+          "min_grad_norm": 0.03436647728085518,
+          "nonzero_row_frac": 1.0
+        }
+      },
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.7585189101450583,
+        "gen_vs_gt_zgod_cos": 0.6174750924110413,
+        "val_closed_loop_sem_r1": 0.875,
+        "entity_recall": 0.04081632653061224,
+        "distinct_bigram_ratio": 0.8874366581664613,
+        "non_stutter": 0.9975197821691923,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.5,
+        "mean_stop_beat": 8.5,
+        "copy_prev_trap_cl": 0.725,
+        "mean_adj_beat_cos_cl": 0.401119608238029,
+        "n_cl_transitions": 120,
+        "n_spoken_beats_audited": 136,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6361917980453548,
+        "spoken_nn_cos_1024_p50": 0.640681803226471,
+        "spoken_nn_cos_1024_p90": 0.7381754815578461,
+        "spoken_unique_nearest_ratio": 0.75,
+        "spoken_top10_hub_share": 0.2426470588235294
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7332479159037272,
+        "entity_recall": 0.0,
+        "non_stutter": 1.0,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.8606349754616237,
+        "n_spoken_beats_audited": 17,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6003212297663969,
+        "spoken_nn_cos_1024_p50": 0.5779727101325989,
+        "spoken_nn_cos_1024_p90": 0.7190951943397522,
+        "spoken_unique_nearest_ratio": 0.8823529411764706,
+        "spoken_top10_hub_share": 0.7058823529411765
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问题用户是解是平 | 问题的含度， | 因此需要明确想它的事 | 因此，可能需要确述 | 因此，可能需要说现 | 因此，可能要述的",
+          "answer_text": "它的常学的基本概述：其具体的分述：具体的原理：以其具体的分述来一种文化形式的逻本结构化的形式：",
+          "mean_rt_cos": 0.7086794078350067,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8043478260869565
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 故，是空池的体气 | 2为140， | 所以4+1025= | 4=150。",
+          "answer_text": "池所1的水时，集间为15时。约15小。因此处纳的时间为：每时间为25分，所共时量为25秒，所以5小时总度为：",
+          "mean_rt_cos": 0.7318458557128906,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8301886792452831
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "当需在接下条入，需要将正在的位置输入进行将输入并存储到的条件进接以输到的正置。",
+          "mean_rt_cos": 0.7592184841632843,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9473684210526315
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title select车 Solutions,Relationships车保）\n/车\n",
+          "mean_rt_cos": 0.6694039702415466,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8461538461538461
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影在超法创造的可不可重的角度，虽然可以几种与外片的加力否，相致性，尽可能对人本和技术产有隆 物影，以下是个步参：享细骤：一形式和控制基本性标系构制性，既然与特性角处，都能让其致协影角色追",
+          "mean_rt_cos": 0.6884612490733465,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9891304347826086
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "症状，根据患者表现，状见尿频、舌眼特急，状血尿频及维肾急、舌血频及性肾尿、连红质和脉N痛，便是尿红性的血检表现的病胞物。如果需要确测，需要准确出诊断，以便准确选出诊断，以准确进行诊断。适确的诊断。",
+          "mean_rt_cos": 0.791394516825676,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.845360824742268
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "需要根据以下标构设置，设计标制具体代码结构具体结构和要求，具体按据以下方向要构、方骤下：为 框案的基本和架的基则该代表使用户进行定位 使用范段与每个标名、使用标告和其互行特位（）和应用的定格式。方案使用/标格。",
+          "mean_rt_cos": 0.7564788262049357,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9117647058823529
+        }
+      ]
+    },
+    {
+      "arm": "R1_GeodesicCFM",
+      "parametric_zero_bank": true,
+      "elapsed_s": 124.08684595790692,
+      "ckpts": {
+        "micro": "checkpoints/callosum_denoiser_139/r1_geodesic_cfm_micro.pt",
+        "macro": "checkpoints/callosum_denoiser_139/r1_geodesic_cfm_macro.pt"
+      },
+      "train_info": {
+        "reused_ckpts": true,
+        "ckpts": {
+          "micro": "checkpoints/callosum_denoiser_139/r1_geodesic_cfm_micro.pt",
+          "macro": "checkpoints/callosum_denoiser_139/r1_geodesic_cfm_macro.pt"
+        }
+      },
+      "val_micro": {
+        "n_val": 2674,
+        "n_train_bank": 59659,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.5954797863960266,
+        "cos128_to_gt": 0.6717938184738159,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.6641412783823712,
+          "p10": 0.49717994034290314,
+          "p50": 0.6449215412139893,
+          "p90": 0.8634506702423097
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.7374512430060329,
+          "p10": 0.5908637106418609,
+          "p50": 0.7259053587913513,
+          "p90": 0.9053248703479767
+        },
+        "verbatim_copy_rate": 0.0,
+        "unique_nearest_ids": 1930,
+        "unique_nearest_ratio": 0.7217651458489155,
+        "top1_hub_share": 0.0048616305160807775,
+        "top10_hub_share": 0.028795811518324606,
+        "normalized_nearest_entropy": 0.981557421146516,
+        "active_code_perplexity": null,
+        "normalized_code_entropy": null,
+        "subspace_usage": null
+      },
+      "val_macro": {
+        "n_val": 1011,
+        "n_train_bank": 8952,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.4131067395210266,
+        "cos128_to_gt": 0.4705742299556732,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.6890297206349,
+          "p10": 0.48873215913772583,
+          "p50": 0.6841679215431213,
+          "p90": 0.8860732913017273
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.7524571293185656,
+          "p10": 0.5705528855323792,
+          "p50": 0.7611133456230164,
+          "p90": 0.9190443158149719
+        },
+        "verbatim_copy_rate": 0.03066270984709263,
+        "unique_nearest_ids": 771,
+        "unique_nearest_ratio": 0.7626112759643917,
+        "top1_hub_share": 0.009891196834817012,
+        "top10_hub_share": 0.06132542037586548,
+        "normalized_nearest_entropy": 0.9811412775939279,
+        "active_code_perplexity": null,
+        "normalized_code_entropy": null,
+        "subspace_usage": null
+      },
+      "grad_flow": {
+        "grad_flow_ok": true,
+        "micro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.04093816876411438,
+          "min_grad_norm": 0.0077138738706707954,
+          "nonzero_row_frac": 1.0
+        },
+        "macro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.05117359384894371,
+          "min_grad_norm": 0.018176164478063583,
+          "nonzero_row_frac": 1.0
+        }
+      },
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.7407198433171619,
+        "gen_vs_gt_zgod_cos": 0.6205030679702759,
+        "val_closed_loop_sem_r1": 0.8125,
+        "entity_recall": 0.10204081632653061,
+        "distinct_bigram_ratio": 0.8974592032424221,
+        "non_stutter": 0.9925411121079237,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.4375,
+        "mean_stop_beat": 8.25,
+        "copy_prev_trap_cl": 0.6896551724137931,
+        "mean_adj_beat_cos_cl": 0.3510237556143567,
+        "n_cl_transitions": 116,
+        "n_spoken_beats_audited": 132,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6009807417338545,
+        "spoken_nn_cos_1024_p50": 0.5989614427089691,
+        "spoken_nn_cos_1024_p90": 0.7101947605609894,
+        "spoken_unique_nearest_ratio": 0.7575757575757576,
+        "spoken_top10_hub_share": 0.2196969696969697
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7233218877088455,
+        "entity_recall": 0.1,
+        "non_stutter": 1.0,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.9182433283680532,
+        "n_spoken_beats_audited": 17,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.5784531796679777,
+        "spoken_nn_cos_1024_p50": 0.578913688659668,
+        "spoken_nn_cos_1024_p90": 0.722802710533142,
+        "spoken_unique_nearest_ratio": 0.8823529411764706,
+        "spoken_top10_hub_share": 0.7058823529411765
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问题是关于用户 | 问题的主题： | 所以，所以本有所要的理 | 所以所以不能说该 | 因此，所以不可能有所应述 | 所以，所以说明此可能有要",
+          "answer_text": "我在黑均平形的一种理为哈能的其历本的概式，以下的概述：的：所定维结构形成思式：机构化的形式结构；",
+          "mean_rt_cos": 0.7024235725402832,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9574468085106383
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "嗯，我好的， | 我现在要解决这个问题。 | 为240米， | 所以是10*4+2= | 12等为140。 | 所以1052=40，",
+          "answer_text": "池中1的水时间，时间1少为120时。约15小时。池中总计的时间为：每小的时间为25分钟，总度为520秒时，度为 50 2。",
+          "mean_rt_cos": 0.7693241323743548,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8275862068965517
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "当需在以下条态，需要在维存步骤中接到 向存并接到的过置中，正则到输入。",
+          "mean_rt_cos": 0.6982179582118988,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9696969696969697
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title-Customer title: Could Comment allez-Welcome july (10090-Vous)\n",
+          "mean_rt_cos": 0.7408684094746908,
+          "non_stutter": 0.9552238805970149,
+          "distinct_bigram_ratio": 0.8
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影在中央的技术造成与突性的和不势，同时可以共制的技术加少外要不同和制性，尽可选少艺术和艺术尽当传制性：毛机与风间更无法优化：保影力：摇拍主重和基本结构 拍摄动量和主持音片的动率实度。以下是几个详别进析：",
+          "mean_rt_cos": 0.6708309799432755,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.96
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者表现，状有异病，眼血频、尿急，及频、眼血频、尿急，见红频、舌血尿、舌维频及尿液特血 尿频D 出现的是血红质心常的表现 。如果需要进行诊断，如果需要检查准备，请确定是进行诊查以及评估准确的治择。因此，同此不加肾药物，",
+          "mean_rt_cos": 0.7766136427720388,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8504672897196262
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "我设计下编程键的需要方法计需要基础架构，需要一定字本的设计和应用要和具体方骤、使用方式：：一 和定性的标题 址用户选定在其中进行使用名使用户适均其分位的指标、查和方面，标名、特度，进行性和定格。的方定。根据决定步骤综合需要求，",
+          "mean_rt_cos": 0.7514150589704514,
+          "non_stutter": 0.9910714285714286,
+          "distinct_bigram_ratio": 0.9181818181818182
+        }
+      ]
+    },
+    {
+      "arm": "R2_ProductSubspace",
+      "parametric_zero_bank": true,
+      "elapsed_s": 215.44805687502958,
+      "ckpts": {
+        "micro": "checkpoints/callosum_denoiser_139/r2_product_subspace_micro.pt",
+        "macro": "checkpoints/callosum_denoiser_139/r2_product_subspace_macro.pt"
+      },
+      "train_info": {
+        "micro": {
+          "refiner_kind": "r2",
+          "level": "micro",
+          "steps": 2000,
+          "batch_size": 256,
+          "lr": 0.001,
+          "elapsed_s": 37.530894041992724,
+          "initial_loss": 2.084256172180176,
+          "final_loss_mean": 0.9792587924003601,
+          "last_metrics": {
+            "loss_total": 0.9740462899208069,
+            "loss_full_cos": 0.7107158303260803,
+            "loss_group_dir": 0.26239603757858276,
+            "loss_energy": 0.0005859709344804287,
+            "loss_balance": 0.004276454448699951,
+            "batch_norm_code_entropy": 0.9992642609674443,
+            "batch_code_perplexity": 254.957763671875
+          },
+          "n_params": 3354288
+        },
+        "macro": {
+          "refiner_kind": "r2",
+          "level": "macro",
+          "steps": 2000,
+          "batch_size": 256,
+          "lr": 0.001,
+          "elapsed_s": 40.63172920793295,
+          "initial_loss": 2.071028709411621,
+          "final_loss_mean": 0.9539532554149628,
+          "last_metrics": {
+            "loss_total": 0.9557024240493774,
+            "loss_full_cos": 0.7147632837295532,
+            "loss_group_dir": 0.24004997313022614,
+            "loss_energy": 0.0006259342189878225,
+            "loss_balance": 0.0038415193557739258,
+            "batch_norm_code_entropy": 0.9993124161096858,
+            "batch_code_perplexity": 255.02581787109375
+          },
+          "n_params": 3354288
+        }
+      },
+      "val_micro": {
+        "n_val": 2674,
+        "n_train_bank": 59659,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.17687885463237762,
+        "cos128_to_gt": 0.19338425993919373,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.32372421556185144,
+          "p10": 0.27316384613513944,
+          "p50": 0.3192434012889862,
+          "p90": 0.380134129524231
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.3950857906396833,
+          "p10": 0.3410352736711502,
+          "p50": 0.39218100905418396,
+          "p90": 0.4534425824880601
+        },
+        "verbatim_copy_rate": 0.0,
+        "unique_nearest_ids": 1436,
+        "unique_nearest_ratio": 0.537023186237846,
+        "top1_hub_share": 0.011219147344801795,
+        "top10_hub_share": 0.06843679880329095,
+        "normalized_nearest_entropy": 0.9519272324151947,
+        "active_code_perplexity": 190.3388240940504,
+        "normalized_code_entropy": 0.9464694083920859,
+        "subspace_usage": {
+          "num_groups": 16,
+          "num_codes": 256,
+          "active_code_perplexity": 190.3388240940504,
+          "normalized_code_entropy": 0.9464694083920859,
+          "min_subspace_perplexity": 182.79729076224677,
+          "mean_active_codes_per_subspace": 250.0625,
+          "principal_subspaces_perplexity": 202.07746949074985,
+          "tail_subspaces_perplexity": 188.66187475166478
+        }
+      },
+      "val_macro": {
+        "n_val": 1011,
+        "n_train_bank": 8952,
+        "d_z": 1024,
+        "wht_cos_to_gt": 0.10686030238866806,
+        "cos128_to_gt": 0.11583642661571503,
+        "nn_cos_1024_to_train_bank": {
+          "mean": 0.29318531234882234,
+          "p10": 0.2355818897485733,
+          "p50": 0.28775858879089355,
+          "p90": 0.3552394211292267
+        },
+        "nn_cos_128_to_train_bank": {
+          "mean": 0.36034092370468596,
+          "p10": 0.30188894271850586,
+          "p50": 0.3539179563522339,
+          "p90": 0.42743876576423645
+        },
+        "verbatim_copy_rate": 0.0,
+        "unique_nearest_ids": 662,
+        "unique_nearest_ratio": 0.6547972304648862,
+        "top1_hub_share": 0.011869436201780416,
+        "top10_hub_share": 0.0702274975272008,
+        "normalized_nearest_entropy": 0.9727142467279707,
+        "active_code_perplexity": 197.1833304850289,
+        "normalized_code_entropy": 0.9528964591738652,
+        "subspace_usage": {
+          "num_groups": 16,
+          "num_codes": 256,
+          "active_code_perplexity": 197.1833304850289,
+          "normalized_code_entropy": 0.9528964591738652,
+          "min_subspace_perplexity": 190.68052512795845,
+          "mean_active_codes_per_subspace": 240.5625,
+          "principal_subspaces_perplexity": 200.53015743861926,
+          "tail_subspaces_perplexity": 196.7052123488017
+        }
+      },
+      "grad_flow": {
+        "grad_flow_ok": true,
+        "micro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.06241339072585106,
+          "min_grad_norm": 0.027414144948124886,
+          "nonzero_row_frac": 1.0
+        },
+        "macro": {
+          "grad_flow_ok": true,
+          "all_finite": true,
+          "mean_grad_norm": 0.06443550437688828,
+          "min_grad_norm": 0.045630697160959244,
+          "nonzero_row_frac": 1.0
+        }
+      },
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.5166548748388358,
+        "gen_vs_gt_zgod_cos": 0.38036131858825684,
+        "val_closed_loop_sem_r1": 0.0625,
+        "entity_recall": 0.0,
+        "distinct_bigram_ratio": 0.8990535053358024,
+        "non_stutter": 0.9910783485397379,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.4375,
+        "mean_stop_beat": 8.8125,
+        "copy_prev_trap_cl": 0.752,
+        "mean_adj_beat_cos_cl": 0.16962239073589444,
+        "n_cl_transitions": 125,
+        "n_spoken_beats_audited": 141,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.3052041495734073,
+        "spoken_nn_cos_1024_p50": 0.3060000538825989,
+        "spoken_nn_cos_1024_p90": 0.3439807891845703,
+        "spoken_unique_nearest_ratio": 0.7943262411347518,
+        "spoken_top10_hub_share": 0.2198581560283688
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.5433264275391897,
+        "entity_recall": 0.0,
+        "non_stutter": 1.0,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.9176767676767676,
+        "n_spoken_beats_audited": 7,
+        "verbatim_train_copy_rate": 0.0,
+        "spoken_nn_cos_1024_mean": 0.28228455569062916,
+        "spoken_nn_cos_1024_p50": 0.28482311964035034,
+        "spoken_nn_cos_1024_p90": 0.3092630982398987,
+        "spoken_unique_nearest_ratio": 0.7142857142857143,
+        "spoken_top10_hub_share": 1.0
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "豆，什度，关是保底， | 需个人请数rumg个意。 | .s | .fo标，以及强出所意。 | =  | <1么 int么 <,",
+          "answer_text": "“这种特发应(基述：特然（这是的）",
+          "mean_rt_cos": 0.5229620635509491,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "是， Average, game, game, such:],\n |  Fricon : 1, | 注地10 | Hub\n? 从mi总 sports = by 始 ics =  | published = Digits\n水\nImport 总 8= 水?\n | print =水python\n2. Materials水* ",
+          "answer_text": "Satisfaction:",
+          "mean_rt_cos": 0.5702236294746399,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9166666666666666
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "请ny节正的:#.LaSe公的时落:def ；vega；Sum: Ra:Sum:def your状:的；ra,\nSum:",
+          "mean_rt_cos": 0.53679358959198,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8363636363636363
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "dlrow =know and equal will list yellow= and hello to earlynot relationships = spanish.",
+          "mean_rt_cos": 0.5743289987246195,
+          "non_stutter": 0.9647058823529412,
+          "distinct_bigram_ratio": 0.7777777777777778
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "1. 术 in this goals and due in 1:\n1. This day 。:，\n#ing is the 电， and 。ing the 辑:\n#guide 电， and \n2 法 1# minimize í and 这,分k。\\tontklo, the issue:\n1\n#影 by day\n\n#:\n# the issue and 术.热情送l：The type， of Type of 好effectively。ftal现你的体化。故人会中会表 职力。",
+          "mean_rt_cos": 0.5360835293928782,
+          "non_stutter": 0.9829787234042553,
+          "distinct_bigram_ratio": 0.7351351351351352
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "为了一层多语会制复，A肾动什么准r技术 of 1 + 综n公介：选出蛋胞是否，一对应来网站异美，为一开更学的，改高信息 透着医出去的是到里 的差高：电缺。\n1_ 频果频 果频果   常that  in 1916， Welcome 和红 OCTOBER，中树有意文 典 ron。学典 en。",
+          "mean_rt_cos": 0.5149423504869143,
+          "non_stutter": 0.9790209790209791,
+          "distinct_bigram_ratio": 0.9672131147540983
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "《 inta > C控、性O@不米的一个？格一个体 取不米的一下？可吃N，等。我一下需助这号弹那么？程 能姓> 。",
+          "mean_rt_cos": 0.4644751660525799,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9
+        }
+      ]
+    }
+  ],
+  "gates": {
+    "R1_GeodesicCFM": {
+      "arm": "R1_GeodesicCFM",
+      "step1b_colab_ready": false,
+      "gate1_fluency_manifold": {
+        "pass": false,
+        "zh_cl_rt": 0.7407198433171619,
+        "r0_zh_cl_rt": 0.7585189101450583,
+        "rt_lift_vs_r0": -0.017799066827896448,
+        "non_stutter": 0.9925411121079237,
+        "utf8_valid_rate": 1.0,
+        "criterion": "ZH_CL_RT >= 0.860 AND >= R0_ZH_CL_RT + 0.050 AND NonStut >= 0.95 AND UTF8 == 1.0"
+      },
+      "gate2_generativity_anti_memorization": {
+        "pass": true,
+        "val_micro_verbatim_copy_rate": 0.0,
+        "cl_spoken_verbatim_train_copy_rate": 0.0,
+        "max_verbatim_copy_rate": 0.0,
+        "criterion": "verbatim_copy_rate (nn_cos_1024 > 0.98) < 0.05 (5%)"
+      },
+      "gate3_differentiable_joint_ready": {
+        "pass": true,
+        "grad_flow_ok": true,
+        "micro_mean_grad_norm": 0.04093816876411438,
+        "macro_mean_grad_norm": 0.05117359384894371,
+        "criterion": "grad_flow_ok == True (finite non-zero ||dL / du_rough|| > 0)"
+      }
+    },
+    "R2_ProductSubspace": {
+      "arm": "R2_ProductSubspace",
+      "step1b_colab_ready": false,
+      "gate1_fluency_manifold": {
+        "pass": false,
+        "zh_cl_rt": 0.5166548748388358,
+        "r0_zh_cl_rt": 0.7585189101450583,
+        "rt_lift_vs_r0": -0.24186403530622258,
+        "non_stutter": 0.9910783485397379,
+        "utf8_valid_rate": 1.0,
+        "criterion": "ZH_CL_RT >= 0.860 AND >= R0_ZH_CL_RT + 0.050 AND NonStut >= 0.95 AND UTF8 == 1.0"
+      },
+      "gate2_generativity_anti_memorization": {
+        "pass": true,
+        "val_micro_verbatim_copy_rate": 0.0,
+        "cl_spoken_verbatim_train_copy_rate": 0.0,
+        "max_verbatim_copy_rate": 0.0,
+        "criterion": "verbatim_copy_rate (nn_cos_1024 > 0.98) < 0.05 (5%)"
+      },
+      "gate3_differentiable_joint_ready": {
+        "pass": true,
+        "grad_flow_ok": true,
+        "micro_mean_grad_norm": 0.06241339072585106,
+        "macro_mean_grad_norm": 0.06443550437688828,
+        "criterion": "grad_flow_ok == True (finite non-zero ||dL / du_rough|| > 0)"
+      }
+    }
+  }
+}
