@@ -1,0 +1,1796 @@
+{
+  "meta": {
+    "device": "mps",
+    "seed": 42,
+    "flow_steps": 8,
+    "soft_tau": 0.7,
+    "synthetic_tiny": false,
+    "cache_path": "/Users/kael/.gemini/antigravity/brain/65b02f14-c057-4f1a-b740-e0ebab41e207/scratch/s0_data/callosum_v0_states_cache.pt",
+    "total_elapsed_s": 1201.943883625092,
+    "n_total_records": 4000,
+    "n_val_turns": 400,
+    "d_z": 1024,
+    "cond_dim": 512,
+    "n_train_turns": 3600,
+    "n_train_micro": 59659,
+    "n_val_micro": 2674,
+    "n_train_macro": 8952,
+    "n_val_macro": 1011
+  },
+  "c1_oracle_ceiling": {
+    "C1a_gt_full1024": {
+      "arm": "C1a_gt_full1024",
+      "coarse_proj_k": null,
+      "elapsed_s": 167.58061541698407,
+      "val_metrics": {
+        "n_prompts": 16,
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.9346091348458739,
+        "mean_rt_cos_vs_gt_full": 0.9346091348458739,
+        "gen_vs_gt_zgod_cos": 0.9692545533180237,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.5802469135802469,
+        "distinct_bigram_ratio": 0.8357990550825241,
+        "non_stutter": 0.9094858890041515,
+        "utf8_valid_rate": 1.0
+      },
+      "showcase_metrics": {
+        "n_prompts": 6,
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.9308012765029381,
+        "mean_rt_cos_vs_gt_full": 0.9308012765029381,
+        "gen_vs_gt_zgod_cos": 0.9333696961402893,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.6111111111111112,
+        "distinct_bigram_ratio": 0.8129100977309044,
+        "non_stutter": 0.9922679689034829,
+        "utf8_valid_rate": 1.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "answer_text": "哈希函是一种通过分布函数将数据到数到放入串位置的结构。在较少于冲突的情况下，查找它的平均时间度复杂度为O(1)。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9593156576156616,
+          "mean_rt_cos_vs_gt_full": 0.9593156576156616,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "reference_text": "At standard atmospheric pressure, water boils at 100 degrees Celsius. This equals 212 degrees Fahrenheit.",
+          "answer_text": "standard atmospheric standard pressure, is 100 water to boiling pressure.These boiling pressure of 121. The ",
+          "n_gt_beats": 3,
+          "mean_rt_cos": 0.8707893490791321,
+          "mean_rt_cos_vs_gt_full": 0.8707893490791321,
+          "utf8_valid": true,
+          "non_stutter": 0.9626168224299065,
+          "distinct_bigram_ratio": 0.5978260869565217
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "answer_text": "电池每排水小时减少124吨等于8吨。48除以8等于6，因此装满需要6小时。",
+          "n_gt_beats": 4,
+          "mean_rt_cos": 0.9648136794567108,
+          "mean_rt_cos_vs_gt_full": 0.9648136794567108,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9444444444444444
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "answer_text": "点站iron向网关节连Lyra，而网关Lya在当前关级L级状态。因此ino点中最终处 于降级状态。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9448151290416718,
+          "mean_rt_cos_vs_gt_full": 0.9448151290416718,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8936170212765957
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "reference_text": "Service Atlas calls Broker Nova, which routes to Cache Helix. Because Cache Helix is throttled, the final status of Service Atlas is throttled.",
+          "answer_text": "Atl Service as Broker Nova, which cache to cache he x.He Cache is rotthled, the status of Atl service as is rot.",
+          "n_gt_beats": 5,
+          "mean_rt_cos": 0.8830150961875916,
+          "mean_rt_cos_vs_gt_full": 0.8830150961875916,
+          "utf8_valid": true,
+          "non_stutter": 0.990990990990991,
+          "distinct_bigram_ratio": 0.7
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "reference_text": "The even numbers in nums are 2 and 4, and doubling them gives res = [4, 8]. Therefore sum(res) is 12 because 4 + 8 = 12.",
+          "answer_text": "The number of the numbers in 2 in 4, and python and and given 8 is = [4, 4].There are because _ sum(1) 12 + 1 2 = 8 12.",
+          "n_gt_beats": 5,
+          "mean_rt_cos": 0.9363508105278016,
+          "mean_rt_cos_vs_gt_full": 0.9363508105278016,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.7415730337078652
+        }
+      ],
+      "val_samples": [
+        {
+          "tag": "val_00",
+          "lang": "zh",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "注意：这是最基本的保清单，具体的保养内容取录于摩托车的型和号和使用情况。建议参考该摩托车的型用业师或手会专业咨询专师。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9490922689437866,
+          "mean_rt_cos_vs_gt_full": 0.9490922689437866,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9137931034482759
+        },
+        {
+          "tag": "val_01",
+          "lang": "zh",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "在好坞化业系统中，影片导演导辑失导的现象一确遍普遍存在，但电影的艺术一致性往往通过多维度的协作\n机制得以保障。这个系统的逻辑复杂可辑可分为五个面层面分析：衡衡权力体制系这种比配的精密权利，当好是好莱好莱坞造业和持艺术平创新动态—衡的关键所在。",
+          "n_gt_beats": 13,
+          "mean_rt_cos": 0.9367391467094421,
+          "mean_rt_cos_vs_gt_full": 0.9367391467094421,
+          "utf8_valid": true,
+          "non_stutter": 0.9833333333333333,
+          "distinct_bigram_ratio": 0.9747899159663865
+        },
+        {
+          "tag": "val_02",
+          "lang": "zh",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据病患者的症状表现：肉眼血尿、尿血尿、尿急、尿尿，及常检尿的结果检查显示红细红胞满野，加上肾B超无异常，这些症状讨向下路尿的问题可； 最常见的是尿尿本急尿路尿或感染。从中医中的角度来说，这种情况下都被注视为热气起的致病。常药的清方药中用有热药的效功，如正八散。因此，应在中医师专业的指进行进行个体化治疗。",
+          "n_gt_beats": 15,
+          "mean_rt_cos": 0.9475754459698995,
+          "mean_rt_cos_vs_gt_full": 0.9475754459698995,
+          "utf8_valid": true,
+          "non_stutter": 0.9868421052631579,
+          "distinct_bigram_ratio": 0.9205298013245033
+        },
+        {
+          "tag": "val_03",
+          "lang": "zh",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "在设计含姓名、电话号码和这三个地字号段的主键表格时，需要根据具体业务需求和数特性进行进行选择。以下是三种设计适用方案及场景分析：方案一：代理主键（推荐代段）建议采用方案一先，并且在一门需要业务唯束的字段上添加（如npoi）加唯一有引，这样能既为保证数据维护性完整性。",
+          "n_gt_beats": 15,
+          "mean_rt_cos": 0.9585368911425273,
+          "mean_rt_cos_vs_gt_full": 0.9585368911425273,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9318181818181818
+        }
+      ]
+    },
+    "C1b_gt_coarse128": {
+      "arm": "C1b_gt_coarse128",
+      "coarse_proj_k": 128,
+      "elapsed_s": 198.71830483304802,
+      "val_metrics": {
+        "n_prompts": 16,
+        "coarse_proj_k": 128,
+        "mean_rt_cos": 0.8232549485914847,
+        "mean_rt_cos_vs_gt_full": 0.8568756334921893,
+        "gen_vs_gt_zgod_cos": 0.9302852153778076,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.5432098765432098,
+        "distinct_bigram_ratio": 0.7917024922687762,
+        "non_stutter": 0.9514606166166804,
+        "utf8_valid_rate": 1.0
+      },
+      "showcase_metrics": {
+        "n_prompts": 6,
+        "coarse_proj_k": 128,
+        "mean_rt_cos": 0.8418430151610539,
+        "mean_rt_cos_vs_gt_full": 0.8735442428753294,
+        "gen_vs_gt_zgod_cos": 0.8995921015739441,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.5555555555555556,
+        "distinct_bigram_ratio": 0.8171752518828765,
+        "non_stutter": 0.9925674228625048,
+        "utf8_valid_rate": 1.0
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "answer_text": "哈希分假是一种列表函数数来将输入标位置数组的传历构的结构。在至少冲突的情况下，平均时间均查找它的时期因杂度为1)复杂度（1。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.8379014531771342,
+          "mean_rt_cos_vs_gt_full": 0.874757726987203,
+          "utf8_valid": true,
+          "non_stutter": 0.9836065573770492,
+          "distinct_bigram_ratio": 0.9836065573770492
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "reference_text": "At standard atmospheric pressure, water boils at 100 degrees Celsius. This equals 212 degrees Fahrenheit.",
+          "answer_text": "Standard] and standard atmospheric,10 is pressure to be boiling pressure.The water of 212. What has ",
+          "n_gt_beats": 3,
+          "mean_rt_cos": 0.8148592114448547,
+          "mean_rt_cos_vs_gt_full": 0.8386758963267008,
+          "utf8_valid": true,
+          "non_stutter": 0.9797979797979798,
+          "distinct_bigram_ratio": 0.7261904761904762
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "answer_text": "每小时减入公水12 等于80吨。48除以6等于18，当此需要小时满60。",
+          "n_gt_beats": 4,
+          "mean_rt_cos": 0.8553046435117722,
+          "mean_rt_cos_vs_gt_full": 0.9094125330448151,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9411764705882353
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "answer_text": "网站关ioiner节点连Lylar，当前在线关Lyra通认为下的状态。除此在roine的终点符态下降级状态。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.8321333130200704,
+          "mean_rt_cos_vs_gt_full": 0.8683278560638428,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8867924528301887
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "reference_text": "Service Atlas calls Broker Nova, which routes to Cache Helix. Because Cache Helix is throttled, the final status of Service Atlas is throttled.",
+          "answer_text": "Atl broker as Broker as Service, which cache to cache he x.He status th Cacheled; The Status of Atl service of is rot.",
+          "n_gt_beats": 5,
+          "mean_rt_cos": 0.8236200451850891,
+          "mean_rt_cos_vs_gt_full": 0.8439804315567017,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.6631578947368421
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "reference_text": "The even numbers in nums are 2 and 4, and doubling them gives res = [4, 8]. Therefore sum(res) is 12 because 4 + 8 = 12.",
+          "answer_text": "The 2 in 2 nums the numbers and 4, the number and python and 4, 8 = is (4] is [ 8-4.There are three sum (14, 2* 4) + 12 = (18.",
+          "n_gt_beats": 5,
+          "mean_rt_cos": 0.8818684816360474,
+          "mean_rt_cos_vs_gt_full": 0.9001379132270813,
+          "utf8_valid": true,
+          "non_stutter": 0.992,
+          "distinct_bigram_ratio": 0.7021276595744681
+        }
+      ],
+      "val_samples": [
+        {
+          "tag": "val_00",
+          "lang": "zh",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "以下是一重要的太保养是轻车清单或具体保养材料，型于摩托车的摩造车型和使用情况。建议会号模型适用于摩造工者的协专业师准。\n",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.796714981396993,
+          "mean_rt_cos_vs_gt_full": 0.8314396639664968,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9482758620689655
+        },
+        {
+          "tag": "val_01",
+          "lang": "zh",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "在工业联体”导业，故片有视会失到正定的情景确然都是普通存在，电影通往一致的形质在 多维(协员很多方面的协作然有可控制保障机制。这种复杂性的逻辑结理可以下分为五次面理：衡权单位与公司控制体系这权利的极知权密，且是保持专业好坞好工业物运动力创新拓程 策衡的重要的所键。",
+          "n_gt_beats": 13,
+          "mean_rt_cos": 0.7726638271258428,
+          "mean_rt_cos_vs_gt_full": 0.805090959255512,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9844961240310077
+        },
+        {
+          "tag": "val_02",
+          "lang": "zh",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "按人患见的症状：肉眼血尿急，检尿频及结果检看，看明红胞满视野，B肾超无异常，尿子讨陷的下什症状：最常见的是尿急：路尿或染。 根据中医中的争服以去，很受在以下是认为人气温选引起的疾病。和脉常药的用的防兵药方法八的功效，除。因此是应在待理中的医业医行个体进决。",
+          "n_gt_beats": 15,
+          "mean_rt_cos": 0.762281862894694,
+          "mean_rt_cos_vs_gt_full": 0.8196384191513062,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9603174603174603
+        },
+        {
+          "tag": "val_03",
+          "lang": "zh",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "设计起到姓名的名容、和段3的号码，主要大键的表格表格时，需要根据具体业务数下据具体的特性选择。以下是适用三种设的计划， 场景分析：一 一个方案：主键推策代表（O)一下方案优先建议，它即使在一项保约业务，）添写单词（op 只有加索引的一号，并就能为数据库保持严护性—整的完整性。",
+          "n_gt_beats": 15,
+          "mean_rt_cos": 0.8231604695320129,
+          "mean_rt_cos_vs_gt_full": 0.865564211209615,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9626865671641791
+        }
+      ]
+    }
+  },
+  "c3_off_manifold_audit": {
+    "elapsed_s": 3.4855540830176324,
+    "micro": {
+      "n_train_bank": 59659,
+      "n_val_queries": 2674,
+      "sources": {
+        "val_gt": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.7471170711067067,
+              "p10": 0.579876971244812,
+              "p50": 0.7340092658996582,
+              "p90": 0.9426537096500398
+            },
+            "nn_cos_1024": {
+              "mean": 0.6869725054582733,
+              "p10": 0.4873642057180405,
+              "p50": 0.6758112013339996,
+              "p90": 0.9199103236198426
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 2416,
+            "unique_ratio": 0.9035153328347045,
+            "top1_hub_share": 0.004487658937920718,
+            "top10_hub_share": 0.02019446522064323,
+            "retrieval_entropy": 7.740119797887133,
+            "normalized_entropy": 0.9936136584602899,
+            "top5_hub_counts": [
+              [
+                856,
+                12
+              ],
+              [
+                809,
+                8
+              ],
+              [
+                3946,
+                5
+              ],
+              [
+                1903,
+                5
+              ],
+              [
+                5580,
+                4
+              ]
+            ]
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.7413538751110892,
+              "p10": 0.5642692565917968,
+              "p50": 0.7310146689414978,
+              "p90": 0.9419917702674867
+            },
+            "nn_cos_1024": {
+              "mean": 0.6940146099633928,
+              "p10": 0.5032635748386383,
+              "p50": 0.6787896156311035,
+              "p90": 0.9204659163951876
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 2394,
+            "unique_ratio": 0.8952879581151832,
+            "top1_hub_share": 0.004487658937920718,
+            "top10_hub_share": 0.02056843679880329,
+            "retrieval_entropy": 7.726995833550038,
+            "normalized_entropy": 0.9930951060506831,
+            "top5_hub_counts": [
+              [
+                856,
+                12
+              ],
+              [
+                809,
+                8
+              ],
+              [
+                3946,
+                5
+              ],
+              [
+                1903,
+                5
+              ],
+              [
+                23539,
+                5
+              ]
+            ]
+          }
+        },
+        "arm0_legacy_v63": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.7416117014662936,
+              "p10": 0.5867740452289582,
+              "p50": 0.7324146926403046,
+              "p90": 0.9122756719589233
+            },
+            "nn_cos_1024": {
+              "mean": 0.6857748370208041,
+              "p10": 0.5092712879180908,
+              "p50": 0.6744311451911926,
+              "p90": 0.8822635233402252
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 2094,
+            "unique_ratio": 0.7830964846671653,
+            "top1_hub_share": 0.005235602094240838,
+            "top10_hub_share": 0.02617801047120419,
+            "retrieval_entropy": 7.5339631509009735,
+            "normalized_entropy": 0.985239868024814,
+            "top5_hub_counts": [
+              [
+                856,
+                14
+              ],
+              [
+                809,
+                7
+              ],
+              [
+                7650,
+                7
+              ],
+              [
+                50468,
+                7
+              ],
+              [
+                43620,
+                6
+              ]
+            ],
+            "top1_wht_raw": 0.6678005456924438,
+            "top1_wht_snapped": 0.5076281428337097,
+            "top1_cos128_raw": 0.7176443338394165,
+            "top1_cos128_snapped": 0.5665046572685242,
+            "oracle_bo4_wht_raw": 0.7156345248222351,
+            "oracle_bo4_wht_snapped": 0.5872859358787537,
+            "raw_pair_cos": 0.8199706673622131,
+            "snap_pair_cos": 0.5170760154724121,
+            "raw_copy_prev_trap": 0.08751099556684494,
+            "snap_copy_prev_trap": 0.18029902875423431
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.7380122092560145,
+              "p10": 0.5785010457038879,
+              "p50": 0.7280010879039764,
+              "p90": 0.911821186542511
+            },
+            "nn_cos_1024": {
+              "mean": 0.6897218419530093,
+              "p10": 0.5180907845497131,
+              "p50": 0.6770638227462769,
+              "p90": 0.8826869785785675
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 2017,
+            "unique_ratio": 0.7543006731488406,
+            "top1_hub_share": 0.005235602094240838,
+            "top10_hub_share": 0.029917726252804786,
+            "retrieval_entropy": 7.4776040032379685,
+            "normalized_entropy": 0.9826841650932395,
+            "top5_hub_counts": [
+              [
+                856,
+                14
+              ],
+              [
+                49686,
+                10
+              ],
+              [
+                809,
+                8
+              ],
+              [
+                4625,
+                8
+              ],
+              [
+                7650,
+                8
+              ]
+            ],
+            "top1_wht_raw": 0.6678005456924438,
+            "top1_wht_snapped": 0.5090686678886414,
+            "top1_cos128_raw": 0.7176443338394165,
+            "top1_cos128_snapped": 0.5626548528671265,
+            "oracle_bo4_wht_raw": 0.7156345248222351,
+            "oracle_bo4_wht_snapped": 0.5902318954467773,
+            "raw_pair_cos": 0.8199706673622131,
+            "snap_pair_cos": 0.5265875458717346,
+            "raw_copy_prev_trap": 0.08751099556684494,
+            "snap_copy_prev_trap": 0.1873350888490677
+          }
+        },
+        "arm1_callosum_full_u": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.7454050827378557,
+              "p10": 0.602378886938095,
+              "p50": 0.7324049174785614,
+              "p90": 0.9087183833122253
+            },
+            "nn_cos_1024": {
+              "mean": 0.6846540919884694,
+              "p10": 0.52673459649086,
+              "p50": 0.6672861278057098,
+              "p90": 0.8747503459453583
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 1982,
+            "unique_ratio": 0.7412116679132386,
+            "top1_hub_share": 0.006731488406881077,
+            "top10_hub_share": 0.031039640987284966,
+            "retrieval_entropy": 7.457538354647512,
+            "normalized_entropy": 0.9823069274327043,
+            "top5_hub_counts": [
+              [
+                15006,
+                18
+              ],
+              [
+                856,
+                12
+              ],
+              [
+                40536,
+                9
+              ],
+              [
+                25249,
+                7
+              ],
+              [
+                56218,
+                7
+              ]
+            ],
+            "top1_wht_raw": 0.6203119158744812,
+            "top1_wht_snapped": 0.47778499126434326,
+            "top1_cos128_raw": 0.6840415596961975,
+            "top1_cos128_snapped": 0.5378976464271545,
+            "oracle_bo4_wht_raw": 0.6519228219985962,
+            "oracle_bo4_wht_snapped": 0.5309572219848633,
+            "raw_pair_cos": 0.23275142908096313,
+            "snap_pair_cos": 0.06466059386730194,
+            "raw_copy_prev_trap": 0.26649075746536255,
+            "snap_copy_prev_trap": 0.30343008041381836
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 2674,
+            "n_bank": 59659,
+            "nn_cos_128": {
+              "mean": 0.742272712719378,
+              "p10": 0.5973177313804626,
+              "p50": 0.7290085852146149,
+              "p90": 0.908630907535553
+            },
+            "nn_cos_1024": {
+              "mean": 0.6881780553617491,
+              "p10": 0.5316565752029419,
+              "p50": 0.6724141240119934,
+              "p90": 0.8760901510715484
+            },
+            "n_queries": 2674,
+            "unique_bank_ids": 1914,
+            "unique_ratio": 0.7157816005983545,
+            "top1_hub_share": 0.0048616305160807775,
+            "top10_hub_share": 0.032535527299925204,
+            "retrieval_entropy": 7.411011403729204,
+            "normalized_entropy": 0.9806880874907161,
+            "top5_hub_counts": [
+              [
+                15006,
+                13
+              ],
+              [
+                856,
+                13
+              ],
+              [
+                51855,
+                11
+              ],
+              [
+                40536,
+                9
+              ],
+              [
+                809,
+                8
+              ]
+            ],
+            "top1_wht_raw": 0.6203119158744812,
+            "top1_wht_snapped": 0.47726067900657654,
+            "top1_cos128_raw": 0.6840415596961975,
+            "top1_cos128_snapped": 0.534400463104248,
+            "oracle_bo4_wht_raw": 0.6519228219985962,
+            "oracle_bo4_wht_snapped": 0.5315954685211182,
+            "raw_pair_cos": 0.23275142908096313,
+            "snap_pair_cos": 0.06481810659170151,
+            "raw_copy_prev_trap": 0.26649075746536255,
+            "snap_copy_prev_trap": 0.301231324672699
+          }
+        }
+      }
+    },
+    "macro": {
+      "n_train_bank": 8952,
+      "n_val_queries": 1011,
+      "sources": {
+        "val_gt": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7394116288004949,
+              "p10": 0.5533444881439209,
+              "p50": 0.7262845635414124,
+              "p90": 0.9999999403953552
+            },
+            "nn_cos_1024": {
+              "mean": 0.6702140411389688,
+              "p10": 0.45152825117111206,
+              "p50": 0.6430051326751709,
+              "p90": 1.0
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 867,
+            "unique_ratio": 0.857566765578635,
+            "top1_hub_share": 0.011869436201780416,
+            "top10_hub_share": 0.050445103857566766,
+            "retrieval_entropy": 6.682947952707273,
+            "normalized_entropy": 0.9878654026451248,
+            "top5_hub_counts": [
+              [
+                99,
+                12
+              ],
+              [
+                81,
+                8
+              ],
+              [
+                239,
+                6
+              ],
+              [
+                785,
+                4
+              ],
+              [
+                1055,
+                4
+              ]
+            ]
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7339841089958489,
+              "p10": 0.5399115085601807,
+              "p50": 0.7213680744171143,
+              "p90": 0.9999999403953552
+            },
+            "nn_cos_1024": {
+              "mean": 0.6755915151800294,
+              "p10": 0.4653911590576172,
+              "p50": 0.645092248916626,
+              "p90": 1.0
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 850,
+            "unique_ratio": 0.8407517309594461,
+            "top1_hub_share": 0.011869436201780416,
+            "top10_hub_share": 0.04945598417408507,
+            "retrieval_entropy": 6.6573172224863875,
+            "normalized_entropy": 0.9869657455361521,
+            "top5_hub_counts": [
+              [
+                99,
+                12
+              ],
+              [
+                81,
+                8
+              ],
+              [
+                239,
+                5
+              ],
+              [
+                785,
+                4
+              ],
+              [
+                1055,
+                4
+              ]
+            ]
+          }
+        },
+        "arm0_legacy_v63": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7940253007836441,
+              "p10": 0.650964617729187,
+              "p50": 0.8112505078315735,
+              "p90": 0.9057115316390991
+            },
+            "nn_cos_1024": {
+              "mean": 0.7369300185690766,
+              "p10": 0.5786737203598022,
+              "p50": 0.7460483312606812,
+              "p90": 0.8732345700263977
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 550,
+            "unique_ratio": 0.5440158259149357,
+            "top1_hub_share": 0.019782393669634024,
+            "top10_hub_share": 0.11374876360039565,
+            "retrieval_entropy": 6.028708703644478,
+            "normalized_entropy": 0.9554337216137329,
+            "top5_hub_counts": [
+              [
+                3206,
+                20
+              ],
+              [
+                2613,
+                19
+              ],
+              [
+                5639,
+                12
+              ],
+              [
+                2513,
+                11
+              ],
+              [
+                5155,
+                10
+              ]
+            ],
+            "top1_wht_raw": 0.5380651354789734,
+            "top1_wht_snapped": 0.40386614203453064,
+            "top1_cos128_raw": 0.5880000591278076,
+            "top1_cos128_snapped": 0.47010940313339233,
+            "oracle_bo4_wht_raw": 0.6357434988021851,
+            "oracle_bo4_wht_snapped": 0.5114793181419373,
+            "raw_pair_cos": 0.7238804697990417,
+            "snap_pair_cos": 0.3988575339317322,
+            "raw_copy_prev_trap": 0.42553192377090454,
+            "snap_copy_prev_trap": 0.4157119393348694
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7912459659116559,
+              "p10": 0.6454111337661743,
+              "p50": 0.810135006904602,
+              "p90": 0.904397189617157
+            },
+            "nn_cos_1024": {
+              "mean": 0.7403541081736986,
+              "p10": 0.5847238302230835,
+              "p50": 0.7480348944664001,
+              "p90": 0.8742822408676147
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 547,
+            "unique_ratio": 0.5410484668644906,
+            "top1_hub_share": 0.03758654797230465,
+            "top10_hub_share": 0.12462908011869436,
+            "retrieval_entropy": 5.99664128089505,
+            "normalized_entropy": 0.9511761406629742,
+            "top5_hub_counts": [
+              [
+                2613,
+                38
+              ],
+              [
+                7136,
+                13
+              ],
+              [
+                3206,
+                12
+              ],
+              [
+                2513,
+                12
+              ],
+              [
+                4481,
+                9
+              ]
+            ],
+            "top1_wht_raw": 0.5380651354789734,
+            "top1_wht_snapped": 0.4079389274120331,
+            "top1_cos128_raw": 0.5880000591278076,
+            "top1_cos128_snapped": 0.4707278907299042,
+            "oracle_bo4_wht_raw": 0.6357434988021851,
+            "oracle_bo4_wht_snapped": 0.5154276490211487,
+            "raw_pair_cos": 0.7238804697990417,
+            "snap_pair_cos": 0.4029793441295624,
+            "raw_copy_prev_trap": 0.42553192377090454,
+            "snap_copy_prev_trap": 0.4075286388397217
+          }
+        },
+        "arm1_callosum_full_u": {
+          "principal_128": {
+            "query_space": "principal_128",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7473102296554253,
+              "p10": 0.5784182548522949,
+              "p50": 0.7599002122879028,
+              "p90": 0.9043272733688354
+            },
+            "nn_cos_1024": {
+              "mean": 0.687516181039763,
+              "p10": 0.49856576323509216,
+              "p50": 0.694047212600708,
+              "p90": 0.8669971227645874
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 759,
+            "unique_ratio": 0.7507418397626113,
+            "top1_hub_share": 0.008902077151335312,
+            "top10_hub_share": 0.06132542037586548,
+            "retrieval_entropy": 6.50825742354779,
+            "normalized_entropy": 0.9813413267967437,
+            "top5_hub_counts": [
+              [
+                99,
+                9
+              ],
+              [
+                1055,
+                8
+              ],
+              [
+                8137,
+                7
+              ],
+              [
+                2766,
+                6
+              ],
+              [
+                81,
+                6
+              ]
+            ],
+            "top1_wht_raw": 0.4316568970680237,
+            "top1_wht_snapped": 0.36198318004608154,
+            "top1_cos128_raw": 0.4814482629299164,
+            "top1_cos128_snapped": 0.4214877784252167,
+            "oracle_bo4_wht_raw": 0.5226506590843201,
+            "oracle_bo4_wht_snapped": 0.466740220785141,
+            "raw_pair_cos": 0.1767321079969406,
+            "snap_pair_cos": 0.05913304537534714,
+            "raw_copy_prev_trap": 0.399345338344574,
+            "snap_copy_prev_trap": 0.39116203784942627
+          },
+          "full_1024": {
+            "query_space": "full_1024",
+            "n_val": 1011,
+            "n_bank": 8952,
+            "nn_cos_128": {
+              "mean": 0.7445158437557673,
+              "p10": 0.5710322260856628,
+              "p50": 0.7556923031806946,
+              "p90": 0.9030895829200745
+            },
+            "nn_cos_1024": {
+              "mean": 0.6908818190340708,
+              "p10": 0.5021203756332397,
+              "p50": 0.6962975263595581,
+              "p90": 0.8683737516403198
+            },
+            "n_queries": 1011,
+            "unique_bank_ids": 742,
+            "unique_ratio": 0.7339268051434223,
+            "top1_hub_share": 0.010880316518298714,
+            "top10_hub_share": 0.06923837784371908,
+            "retrieval_entropy": 6.469127655531176,
+            "normalized_entropy": 0.9787843579636585,
+            "top5_hub_counts": [
+              [
+                99,
+                11
+              ],
+              [
+                2766,
+                9
+              ],
+              [
+                1055,
+                9
+              ],
+              [
+                8137,
+                8
+              ],
+              [
+                440,
+                7
+              ]
+            ],
+            "top1_wht_raw": 0.4316568970680237,
+            "top1_wht_snapped": 0.3645156919956207,
+            "top1_cos128_raw": 0.4814482629299164,
+            "top1_cos128_snapped": 0.4215041399002075,
+            "oracle_bo4_wht_raw": 0.5226506590843201,
+            "oracle_bo4_wht_snapped": 0.4702565371990204,
+            "raw_pair_cos": 0.1767321079969406,
+            "snap_pair_cos": 0.06057818606495857,
+            "raw_copy_prev_trap": 0.399345338344574,
+            "snap_copy_prev_trap": 0.3895253539085388
+          }
+        }
+      }
+    }
+  },
+  "c2_closed_loop_snap": [
+    {
+      "arm": "C2_NoTrunc",
+      "snap_enabled": false,
+      "tau": 0.0,
+      "per_turn_prompt_aug": false,
+      "elapsed_s": 226.1219556670403,
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.7937075715997944,
+        "gen_vs_gt_zgod_cos": 0.6239935159683228,
+        "val_closed_loop_sem_r1": 0.625,
+        "entity_recall": 0.35802469135802467,
+        "distinct_bigram_ratio": 0.7209823276051599,
+        "non_stutter": 0.9922595798179503,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.3125,
+        "mean_stop_beat": 8.25,
+        "copy_prev_trap_cl": 0.7931034482758621,
+        "mean_adj_beat_cos_cl": 0.3842820823995461,
+        "n_cl_transitions": 116,
+        "mean_nn_cos_128": null,
+        "mean_nn_cos_1024": null,
+        "unique_snap_ids": 0,
+        "unique_snap_ratio": null,
+        "prompt_bank_hit_rate": null,
+        "n_micro_snaps": 0,
+        "macro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        }
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问问用户是指。历 | 题的的含度， | 因此需要先所以确述所 | 因此，需要可能确述所 | 因此，需要可能证述 | 情形等，",
+          "answer_text": "它什么中的单的原理是以它的能的原理：以便它具体的原义体的单度：",
+          "mean_rt_cos": 0.7042288184165955,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "To point of the standard boiling point and boiling to the of boiling and pressure.",
+          "mean_rt_cos": 0.8740908673831395,
+          "utf8_valid": true,
+          "non_stutter": 0.9876543209876543
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 每路是要中的污气 | 1为240， | 12是40。 | 40即15+30=",
+          "answer_text": "时间为1120吨，所间为150个。约5 数。因此每处的息时间为：每除时间的温交因为：每度为25小时，即15小时为25秒，",
+          "mean_rt_cos": 0.7380798288754055,
+          "utf8_valid": true,
+          "non_stutter": 0.9830508474576272
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "需要在输入条置，需要确定正的位置来输入正在输入的条置，以便将其正处受到的",
+          "mean_rt_cos": 0.7587417875017438,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Atl Cache Service Cache Mira.",
+          "mean_rt_cos": 0.8298638207571847,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The Solve for  | publicing | int = x= [2) =  | x =2) <(x = 4] | x = x = int(2= 3). | if = x= int(2= 2].",
+          "answer_text": "\\ =2) {5(4, 2^2) int3.",
+          "mean_rt_cos": 0.9161430512155805,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ],
+      "val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title title 保 Solutions: Title are Numerous托车 Individuals车\n",
+          "mean_rt_cos": 0.6371771742900213,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影在科学的犯杂不可和同的角度，当然可能通少和电影的角力相不以和致性，当然可以人机和技术都克越相控不致性，同时可以本身与技术中越可的致性。以下是个步述：特点分析：单制基本设计、设体原构和控制",
+          "mean_rt_cos": 0.7207967241605123,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据症状、患者表现，状见尿频、舌血特急，状见异血急及舌B频、尿母频及舌本肾急、舌象又L性有肾尿，状药是L发性血频”红性细症。如此需要确定，如需要确出诊断，否是明确选的诊断，就以准确的诊断。要准确的选断。",
+          "mean_rt_cos": 0.7764420310656229,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "使用这键文本结构的设计式根据结构需要素，设计编件文本设计和工构据标构和方向、方骤：第一角色框案的基 的规则）使用户通过特定程位、用户分布其具体标名、以标述的具体，并按照具体的和标式。进行应用和标签。",
+          "mean_rt_cos": 0.7451736678679785,
+          "non_stutter": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "C2a_HardTrain1NN",
+      "snap_enabled": true,
+      "tau": 1.0,
+      "per_turn_prompt_aug": false,
+      "elapsed_s": 204.71595391700976,
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9230996894960602,
+        "gen_vs_gt_zgod_cos": 0.5678116679191589,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.24691358024691357,
+        "distinct_bigram_ratio": 0.737922352907994,
+        "non_stutter": 0.9862820503126947,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.0625,
+        "copy_prev_trap_cl": 0.7319587628865979,
+        "mean_adj_beat_cos_cl": 0.4465926917000991,
+        "n_cl_transitions": 97,
+        "mean_nn_cos_128": 0.8283123439177871,
+        "mean_nn_cos_1024": 0.774200911866501,
+        "unique_snap_ids": 193,
+        "unique_snap_ratio": 0.75390625,
+        "prompt_bank_hit_rate": 0.0,
+        "n_micro_snaps": 256,
+        "macro_telemetry": {
+          "n_snaps": 82,
+          "mean_nn_cos_128": 0.7256059533939129,
+          "mean_nn_cos_1024": 0.6607625041066146,
+          "unique_snap_ids": 65,
+          "unique_snap_ratio": 0.7926829268292683,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              5715,
+              5
+            ],
+            [
+              1993,
+              4
+            ],
+            [
+              8218,
+              4
+            ],
+            [
+              1507,
+              4
+            ],
+            [
+              7291,
+              3
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 84,
+          "mean_nn_cos_128": 0.8154874805893216,
+          "mean_nn_cos_1024": 0.7623280879287493,
+          "unique_snap_ids": 57,
+          "unique_snap_ratio": 0.6785714285714286,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              18819,
+              5
+            ],
+            [
+              38832,
+              3
+            ],
+            [
+              56257,
+              3
+            ],
+            [
+              46620,
+              3
+            ],
+            [
+              11187,
+              3
+            ]
+          ]
+        }
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。",
+          "answer_text": "可以更深入地探索数学中的通过理解和自然数分度，抽象概与实际应用。",
+          "mean_rt_cos": 0.9847349524497986,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "the water of the point point de to for and pressure and pressure.",
+          "mean_rt_cos": 0.7886238619685173,
+          "utf8_valid": true,
+          "non_stutter": 0.96875
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 为了给家中花给植水， | 所以350×120= | 35+127=14。 | 480 = 3608 99 / km 0mi0。 | 所以1250+500=",
+          "answer_text": "12^3 = 18平方，体积：216平方厘米 体积：261平方 米 1408 = 28公方。水池的底面积为12吨 = 18 3^2 方平，吨池的底部积为12 1408 = 18公方。",
+          "mean_rt_cos": 0.8637883067131042,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{。or <or存vega{确保所有安装正确零件和择正确的处理方式。",
+          "mean_rt_cos": 0.9066905826330185,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Cache SERVICE ATL BROKER and C.Service calls STATUS CACHE TITAN BROKER.",
+          "mean_rt_cos": 0.871515080332756,
+          "utf8_valid": true,
+          "non_stutter": 0.9857142857142858
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "To find of the  | personalized include\n | x = = =) ^x+  | x= x=({(1)/1/1] | x_ = x(x(1/0) =1, | x = x_(int(0=1)/1]",
+          "answer_text": "if(2= <=1) < = < =5]",
+          "mean_rt_cos": 0.9340000301599503,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ],
+      "val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "To table be language name:",
+          "mean_rt_cos": 0.9190964301427206,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影《黑豹”所以获得 电影《黑豹”得所以得 《黑豹影”之所以获得 《黑豹电影”以此获得 各个方面，并且逻辑清晰，电影《黑豹》所以此获得到也是一值得探讨的方向。以下是具体的析和建议：1、主体导术技像专性相比<、一性主体影像技特质比这些技巧可以帮助您更好地并且还有助于减重和改善心",
+          "mean_rt_cos": 0.9457307557264963,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者所表现的症状，失频、平急、舌虑等症状，失频、心急、记虑等症状，热尿频、耳频、心痛、这些症状提示肾尿的上症状。建议患者关进一步进行详细确定诊断，措施进行诊断以确定和适当频并进行适当的治疗方案。",
+          "mean_rt_cos": 0.9027472833792368,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "以下是您设计的软件之前进技术论文架概述及文作内容视觉设计、内容结构、技术文本概述架构以及内容详细解析：一、基础结构框架 采用格式规式：采用格式规式：采用标规化的格式，采用格式规式：采用标规化的格式，所使用的标准。",
+          "mean_rt_cos": 0.9546168694893519,
+          "non_stutter": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "C2b_TurnAugTabu1NN",
+      "snap_enabled": true,
+      "tau": 1.0,
+      "per_turn_prompt_aug": true,
+      "elapsed_s": 218.37264816602692,
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9250836296081543,
+        "gen_vs_gt_zgod_cos": 0.5983091592788696,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.2839506172839506,
+        "distinct_bigram_ratio": 0.7843557230087956,
+        "non_stutter": 0.9917742808259088,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.8125,
+        "copy_prev_trap_cl": 0.7889908256880734,
+        "mean_adj_beat_cos_cl": 0.3473619317823867,
+        "n_cl_transitions": 109,
+        "mean_nn_cos_128": 0.798378590742747,
+        "mean_nn_cos_1024": 0.7412102919636351,
+        "unique_snap_ids": 156,
+        "unique_snap_ratio": 0.9454545454545454,
+        "prompt_bank_hit_rate": 0.05454545454545454,
+        "n_micro_snaps": 165,
+        "macro_telemetry": {
+          "n_snaps": 44,
+          "mean_nn_cos_128": 0.7012336321852424,
+          "mean_nn_cos_1024": 0.6327459893443368,
+          "unique_snap_ids": 44,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.045454545454545456,
+          "top5_hub_counts": [
+            [
+              3644,
+              1
+            ],
+            [
+              8952,
+              1
+            ],
+            [
+              5100,
+              1
+            ],
+            [
+              6857,
+              1
+            ],
+            [
+              1461,
+              1
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 36,
+          "mean_nn_cos_128": 0.8102069993813833,
+          "mean_nn_cos_1024": 0.7566940370533202,
+          "unique_snap_ids": 36,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.027777777777777776,
+          "top5_hub_counts": [
+            [
+              28738,
+              1
+            ],
+            [
+              58134,
+              1
+            ],
+            [
+              14222,
+              1
+            ],
+            [
+              46620,
+              1
+            ],
+            [
+              691,
+              1
+            ]
+          ]
+        }
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 化，所以需要明确所能的指 | 因此，在回答时需要明确其",
+          "answer_text": "通过理解自然和数学度，可以更深入地探索数学中的抽象念与实际应用。",
+          "mean_rt_cos": 0.9747170805931091,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "and city of the boiling of point and pressure and pressure.and released.",
+          "mean_rt_cos": 0.8808772563934326,
+          "utf8_valid": true,
+          "non_stutter": 0.971830985915493
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 气象是大气层中悬杂动物、 | 每小50分0 米， | 是0.52020。 | 所以4+>1=5， | 所以15万50/3，",
+          "answer_text": "一个水池来每小时水12吨为12小时，计算每种物品的总数量：25 sum = sum 25 (8 (8 = 10)\n38 0 = if 50 2 = 2, 3 5, 800 = 5 = 8 4080 . list\n",
+          "mean_rt_cos": 0.9590669174989065,
+          "utf8_valid": true,
+          "non_stutter": 0.9904761904761905
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{的{< or存存 正确配置。择正确的处理方式。",
+          "mean_rt_cos": 0.853304386138916,
+          "utf8_valid": true,
+          "non_stutter": 0.9565217391304348
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Cache Broker C and ATL C and Service LED.",
+          "mean_rt_cos": 0.6987075209617615,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The first and the  | personalized include\n | x= = \\) ^x =  | x=x=(1/1)/(0}( | 2) x = 2 = ]\n | sum = sum {2} 2 = {\n",
+          "answer_text": "^ 2/ 3^ 3 + 3 + = / 2 ^ 8  3",
+          "mean_rt_cos": 0.9615479111671448,
+          "utf8_valid": true,
+          "non_stutter": 0.962962962962963
+        }
+      ],
+      "val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "To table be language name:",
+          "mean_rt_cos": 0.8869832158088684,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "如果导演不备影片的剪辑经何如何保障电影的创作机制机。建议观众特别关注预期与实不同的注点。这些可往是改进-突的关键突破。以下是分段建设标和参考模板：合结象的方式，提供是模式的猫室朋友”，而狗更为“合作伙伴”，",
+          "mean_rt_cos": 0.9514756749073664,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者所表现的症状，心急、失频、失虑等症状，症时耳频、肉眼疼痛、盛频、舌碍痛、白肾误、这些症状提示肾尿上的 症状。建议专患者进一步进行相关确定评估，以采取诊断和进行确认适当并进行以适当的治疗方案。",
+          "mean_rt_cos": 0.9104438662528992,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "选择哪种编程语言取决于项选择合适的编程语言、类型性和条件。性质、运算和应用。程编程概念和技巧。以下是分步骤的解决方案：1、基础框架框架构采用格式规式：采用化规范的格式，标准距和标体差等，可以在表格中使用字和颜别同时，确保准确性和简洁性",
+          "mean_rt_cos": 0.9666005273660024,
+          "non_stutter": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "C2c_SoftPull070",
+      "snap_enabled": true,
+      "tau": 0.7,
+      "per_turn_prompt_aug": false,
+      "elapsed_s": 179.754998333985,
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9090879627813896,
+        "gen_vs_gt_zgod_cos": 0.6040658950805664,
+        "val_closed_loop_sem_r1": 0.5,
+        "entity_recall": 0.3950617283950617,
+        "distinct_bigram_ratio": 0.7048472670061025,
+        "non_stutter": 0.9864956475325974,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.125,
+        "mean_stop_beat": 8.1875,
+        "copy_prev_trap_cl": 0.8,
+        "mean_adj_beat_cos_cl": 0.42005872744257033,
+        "n_cl_transitions": 115,
+        "mean_nn_cos_128": 0.8140206392854452,
+        "mean_nn_cos_1024": 0.7579521761508659,
+        "unique_snap_ids": 197,
+        "unique_snap_ratio": 0.76953125,
+        "prompt_bank_hit_rate": 0.0,
+        "n_micro_snaps": 256,
+        "macro_telemetry": {
+          "n_snaps": 80,
+          "mean_nn_cos_128": 0.7100986577570438,
+          "mean_nn_cos_1024": 0.6422842271625996,
+          "unique_snap_ids": 62,
+          "unique_snap_ratio": 0.775,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              1993,
+              6
+            ],
+            [
+              5715,
+              4
+            ],
+            [
+              8218,
+              4
+            ],
+            [
+              8447,
+              2
+            ],
+            [
+              4623,
+              2
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 72,
+          "mean_nn_cos_128": 0.8090555527144008,
+          "mean_nn_cos_1024": 0.7568561178114679,
+          "unique_snap_ids": 55,
+          "unique_snap_ratio": 0.7638888888888888,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              46620,
+              4
+            ],
+            [
+              56257,
+              3
+            ],
+            [
+              49045,
+              3
+            ],
+            [
+              10,
+              2
+            ],
+            [
+              38832,
+              2
+            ]
+          ]
+        }
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，问题用户是“什么问 | 主题，问题目的本题是否 | 所以需要确认这一点。 | 所以需要确认这一点。 | 所以需要确认这一点。 | 所以需要确认这一点。",
+          "answer_text": "通过理解数学和自然度，通过理解和自然分数，可以更深入地探索数学中的抽象际应用。以下是详细的典型和描述详的说明：",
+          "mean_rt_cos": 0.9320094386736552,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "consider standard  boiling is point by and pressure and and released.",
+          "mean_rt_cos": 0.8847966293493906,
+          "utf8_valid": true,
+          "non_stutter": 0.9705882352941176
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我正在的问题 | 我要解这个问题。 | 因为氧气和碳的空中化物两 | 就是20/150， | 是0.5120。 | 所以150+250=",
+          "answer_text": "所以水的面积是144 + 12 = 14平方米，约14 = 140公方。 14 = 10方厘米。",
+          "mean_rt_cos": 0.8872999250888824,
+          "utf8_valid": true,
+          "non_stutter": 0.9787234042553191
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "确保使用户设置找到准确的优块re优先处理 正确配置。选正的一。",
+          "mean_rt_cos": 0.9308529297510783,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Atl Cache C led Broker C.Cache Service ATL BROKER C.",
+          "mean_rt_cos": 0.8870330850283304,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The first and The  | function and if of  | x = x=) ^2 +  | x(x = {2^2) int =  | x) = 2} = x =  | x =2) < = [\n]",
+          "answer_text": "if = {2) <(5 < = 15]",
+          "mean_rt_cos": 0.9453214605649313,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ],
+      "val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "To Title Some Possible:",
+          "mean_rt_cos": 0.902105043331782,
+          "non_stutter": 0.9545454545454546
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影《黑战电”以此获得的电影，以《黑战豹”获得的电影《黑豹”，因此获得的方面，并且清晰性，以及《黑战电影”所获得到。需要清晰的逻辑，以而《黑子电影》以获得的也是探讨的方向。以下是分步骤的建议：一、摄影专技术主体特征比1、主频技术专体相对比为关键性在保持方优性重点",
+          "mean_rt_cos": 0.8599763760964075,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者所表现的症状，状频、痛及尿痛等症状、耳频、尿频、心结痛、交频、舌检尿、尿急、症状提示心肾尿的症 症状的表现。以便进行诊断措施和确定适确定诊断，措施以进行诊断和确认 并进行的治疗方案。",
+          "mean_rt_cos": 0.8812300860881805,
+          "non_stutter": 1.0
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "选择哪种语言的程序取决于选择合适的编程语言、选择合适的编程语言、类型性和条件。编程语言的适用性，以下是分步设计要例方案：以下是分步计设骤：1、基本框架结构请先优先排查器服务SCO要审查核心问题，请优先服务器查选SOCR储自动文件。",
+          "mean_rt_cos": 0.9342420647541682,
+          "non_stutter": 1.0
+        }
+      ]
+    }
+  ],
+  "ref_arm1_135": {
+    "n_prompts": 16,
+    "mean_rt_cos": 0.7788625484251458,
+    "gen_vs_gt_zgod_cos": 0.6323244571685791,
+    "val_closed_loop_sem_r1": 0.5625,
+    "entity_recall": 0.32098765432098764,
+    "distinct_bigram_ratio": 0.7131929832089787,
+    "non_stutter": 0.9909070649616056,
+    "utf8_valid_rate": 1.0,
+    "runaway_rate": 0.25,
+    "mean_stop_beat": 8.0,
+    "copy_prev_trap_cl": 0.7767857142857143,
+    "mean_adj_beat_cos_cl": 0.4003110884472595,
+    "n_cl_transitions": 112
+  },
+  "verdict": {
+    "primary_case": "Case 2: Right-Brain Conditioning State / Hubness Bottleneck",
+    "recommendation": "Oracle C1a is clean, but snapping Arm 1 predictions remains off-topic or hub-collapsed (Arm1 top10_hub_share=3.1%, best snap SemR@1=50.0%). The frozen v6.3 Right-Brain state / readout points to the wrong manifold neighborhood.",
+    "best_snap_arm": "C2c_SoftPull070",
+    "signals": {
+      "c1a_clean": true,
+      "c1a_val_rt": 0.9346091348458739,
+      "c1a_val_sem_r1": 1.0,
+      "c1_trunc_drop_rt_vs_full": 0.07773350135368462,
+      "c1_trunc_drop_sem_r1": 0.0,
+      "notrunc_vs_ref135_rt_delta": 0.014845023174648642,
+      "notrunc_vs_ref135_sem_r1_delta": 0.0625,
+      "trunc_confounder_strong": false,
+      "best_snap_rt_lift_vs_notrunc": 0.11538039118159515,
+      "best_snap_sem_r1_lift_vs_notrunc": -0.125,
+      "best_snap_ent_lift_vs_notrunc": 0.037037037037037035,
+      "snap_fluent_and_ontopic": false,
+      "c3_arm1_micro_top10_hub_share": 0.031039640987284966,
+      "c3_arm1_micro_unique_ratio": 0.7412116679132386,
+      "hub_collapse_detected": false
+    }
+  }
+}
