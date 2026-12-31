@@ -1,0 +1,2431 @@
+{
+  "meta": {
+    "task_id": 140,
+    "device": "mps",
+    "seed": 42,
+    "flow_steps": 8,
+    "extract_batch_size": 32,
+    "cl_batch_size": 8,
+    "top_k_scaffold": 3,
+    "max_scaffold_tokens": 48,
+    "synthetic_tiny": false,
+    "n_train_turns": 3600,
+    "n_val_turns": 400,
+    "n_zh_val_cl_prompts": 16,
+    "n_zh_showcase_prompts": 3,
+    "total_elapsed_s": 3061.867111959029,
+    "n_total_records": 4000,
+    "d_z": 1024,
+    "cond_dim": 512,
+    "n_train_micro": 59659,
+    "n_val_micro": 2674,
+    "n_train_macro": 8952,
+    "n_val_macro": 1011
+  },
+  "train_bank_alignment": {
+    "n_bank": 59659,
+    "n_checked": 8,
+    "check_indices": [
+      0,
+      8523,
+      17045,
+      25568,
+      34090,
+      42613,
+      51135,
+      59658
+    ],
+    "per_index_cos": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9999999403953552,
+      1.0,
+      0.9999999403953552
+    ],
+    "mean_cos_wht": 1.0,
+    "min_cos_wht": 0.9999999403953552,
+    "aligned": true
+  },
+  "ref_136": {
+    "C1a_gt_full1024": {
+      "val_bilingual_metrics": {
+        "n_prompts": 16,
+        "coarse_proj_k": null,
+        "mean_rt_cos": 0.9346091348458739,
+        "mean_rt_cos_vs_gt_full": 0.9346091348458739,
+        "gen_vs_gt_zgod_cos": 0.9692545533180237,
+        "val_closed_loop_sem_r1": 1.0,
+        "entity_recall": 0.5802469135802469,
+        "distinct_bigram_ratio": 0.8357990550825241,
+        "non_stutter": 0.9094858890041515,
+        "utf8_valid_rate": 1.0
+      },
+      "zh_showcase_mean_rt_cos": 0.9563148220380148,
+      "zh_showcase_non_stutter": 1.0,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "answer_text": "哈希函是一种通过分布函数将数据到数到放入串位置的结构。在较少于冲突的情况下，查找它的平均时间度复杂度为O(1)。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9593156576156616,
+          "mean_rt_cos_vs_gt_full": 0.9593156576156616,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "answer_text": "电池每排水小时减少124吨等于8吨。48除以8等于6，因此装满需要6小时。",
+          "n_gt_beats": 4,
+          "mean_rt_cos": 0.9648136794567108,
+          "mean_rt_cos_vs_gt_full": 0.9648136794567108,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9444444444444444
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "answer_text": "点站iron向网关节连Lyra，而网关Lya在当前关级L级状态。因此ino点中最终处 于降级状态。",
+          "n_gt_beats": 6,
+          "mean_rt_cos": 0.9448151290416718,
+          "mean_rt_cos_vs_gt_full": 0.9448151290416718,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8936170212765957
+        }
+      }
+    },
+    "C2_NoTrunc": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.7937075715997944,
+        "gen_vs_gt_zgod_cos": 0.6239935159683228,
+        "val_closed_loop_sem_r1": 0.625,
+        "entity_recall": 0.35802469135802467,
+        "distinct_bigram_ratio": 0.7209823276051599,
+        "non_stutter": 0.9922595798179503,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.3125,
+        "mean_stop_beat": 8.25,
+        "copy_prev_trap_cl": 0.7931034482758621,
+        "mean_adj_beat_cos_cl": 0.3842820823995461,
+        "n_cl_transitions": 116,
+        "mean_nn_cos_128": null,
+        "mean_nn_cos_1024": null,
+        "unique_snap_ids": 0,
+        "unique_snap_ratio": null,
+        "prompt_bank_hit_rate": null,
+        "n_micro_snaps": 0,
+        "macro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 0,
+          "mean_nn_cos_128": null,
+          "mean_nn_cos_1024": null,
+          "unique_snap_ids": 0,
+          "unique_snap_ratio": null,
+          "prompt_bank_hit_rate": null,
+          "top5_hub_counts": []
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.7336834782645815,
+      "zh_showcase_non_stutter": 0.9943502824858758,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问问用户是指。历 | 题的的含度， | 因此需要先所以确述所 | 因此，需要可能确述所 | 因此，需要可能证述 | 情形等，",
+          "answer_text": "它什么中的单的原理是以它的能的原理：以便它具体的原义体的单度：",
+          "mean_rt_cos": 0.7042288184165955,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 每路是要中的污气 | 1为240， | 12是40。 | 40即15+30=",
+          "answer_text": "时间为1120吨，所间为150个。约5 数。因此每处的息时间为：每除时间的温交因为：每度为25小时，即15小时为25秒，",
+          "mean_rt_cos": 0.7380798288754055,
+          "utf8_valid": true,
+          "non_stutter": 0.9830508474576272
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "需要在输入条置，需要确定正的位置来输入正在输入的条置，以便将其正处受到的",
+          "mean_rt_cos": 0.7587417875017438,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      }
+    },
+    "C2a_HardTrain1NN": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9230996894960602,
+        "gen_vs_gt_zgod_cos": 0.5678116679191589,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.24691358024691357,
+        "distinct_bigram_ratio": 0.737922352907994,
+        "non_stutter": 0.9862820503126947,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.0625,
+        "copy_prev_trap_cl": 0.7319587628865979,
+        "mean_adj_beat_cos_cl": 0.4465926917000991,
+        "n_cl_transitions": 97,
+        "mean_nn_cos_128": 0.8283123439177871,
+        "mean_nn_cos_1024": 0.774200911866501,
+        "unique_snap_ids": 193,
+        "unique_snap_ratio": 0.75390625,
+        "prompt_bank_hit_rate": 0.0,
+        "n_micro_snaps": 256,
+        "macro_telemetry": {
+          "n_snaps": 82,
+          "mean_nn_cos_128": 0.7256059533939129,
+          "mean_nn_cos_1024": 0.6607625041066146,
+          "unique_snap_ids": 65,
+          "unique_snap_ratio": 0.7926829268292683,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              5715,
+              5
+            ],
+            [
+              1993,
+              4
+            ],
+            [
+              8218,
+              4
+            ],
+            [
+              1507,
+              4
+            ],
+            [
+              7291,
+              3
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 84,
+          "mean_nn_cos_128": 0.8154874805893216,
+          "mean_nn_cos_1024": 0.7623280879287493,
+          "unique_snap_ids": 57,
+          "unique_snap_ratio": 0.6785714285714286,
+          "prompt_bank_hit_rate": 0.0,
+          "top5_hub_counts": [
+            [
+              18819,
+              5
+            ],
+            [
+              38832,
+              3
+            ],
+            [
+              56257,
+              3
+            ],
+            [
+              46620,
+              3
+            ],
+            [
+              11187,
+              3
+            ]
+          ]
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.9184046139319738,
+      "zh_showcase_non_stutter": 1.0,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。 | 所以需要确认这一关点。",
+          "answer_text": "可以更深入地探索数学中的通过理解和自然数分度，抽象概与实际应用。",
+          "mean_rt_cos": 0.9847349524497986,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 为了给家中花给植水， | 所以350×120= | 35+127=14。 | 480 = 3608 99 / km 0mi0。 | 所以1250+500=",
+          "answer_text": "12^3 = 18平方，体积：216平方厘米 体积：261平方 米 1408 = 28公方。水池的底面积为12吨 = 18 3^2 方平，吨池的底部积为12 1408 = 18公方。",
+          "mean_rt_cos": 0.8637883067131042,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{。or <or存vega{确保所有安装正确零件和择正确的处理方式。",
+          "mean_rt_cos": 0.9066905826330185,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      }
+    },
+    "C2b_TurnAugTabu1NN": {
+      "val_bilingual_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.9250836296081543,
+        "gen_vs_gt_zgod_cos": 0.5983091592788696,
+        "val_closed_loop_sem_r1": 0.375,
+        "entity_recall": 0.2839506172839506,
+        "distinct_bigram_ratio": 0.7843557230087956,
+        "non_stutter": 0.9917742808259088,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.8125,
+        "copy_prev_trap_cl": 0.7889908256880734,
+        "mean_adj_beat_cos_cl": 0.3473619317823867,
+        "n_cl_transitions": 109,
+        "mean_nn_cos_128": 0.798378590742747,
+        "mean_nn_cos_1024": 0.7412102919636351,
+        "unique_snap_ids": 156,
+        "unique_snap_ratio": 0.9454545454545454,
+        "prompt_bank_hit_rate": 0.05454545454545454,
+        "n_micro_snaps": 165,
+        "macro_telemetry": {
+          "n_snaps": 44,
+          "mean_nn_cos_128": 0.7012336321852424,
+          "mean_nn_cos_1024": 0.6327459893443368,
+          "unique_snap_ids": 44,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.045454545454545456,
+          "top5_hub_counts": [
+            [
+              3644,
+              1
+            ],
+            [
+              8952,
+              1
+            ],
+            [
+              5100,
+              1
+            ],
+            [
+              6857,
+              1
+            ],
+            [
+              1461,
+              1
+            ]
+          ]
+        },
+        "showcase_micro_telemetry": {
+          "n_snaps": 36,
+          "mean_nn_cos_128": 0.8102069993813833,
+          "mean_nn_cos_1024": 0.7566940370533202,
+          "unique_snap_ids": 36,
+          "unique_snap_ratio": 1.0,
+          "prompt_bank_hit_rate": 0.027777777777777776,
+          "top5_hub_counts": [
+            [
+              28738,
+              1
+            ],
+            [
+              58134,
+              1
+            ],
+            [
+              14222,
+              1
+            ],
+            [
+              46620,
+              1
+            ],
+            [
+              691,
+              1
+            ]
+          ]
+        }
+      },
+      "zh_showcase_mean_rt_cos": 0.9290294614103106,
+      "zh_showcase_non_stutter": 0.9823326432022084,
+      "zh_showcase_by_tag": {
+        "zh_direct_qa": {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，用户问么“是什么问 | 题的根源。 | 因此需要确认这先一点。 | 所以需要确认这一关点。 | 化，所以需要明确所能的指 | 因此，在回答时需要明确其",
+          "answer_text": "通过理解自然和数学度，可以更深入地探索数学中的抽象念与实际应用。",
+          "mean_rt_cos": 0.9747170805931091,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        "zh_logic_math": {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我现在解决的问题 | 气象是大气层中悬杂动物、 | 每小50分0 米， | 是0.52020。 | 所以4+>1=5， | 所以15万50/3，",
+          "answer_text": "一个水池来每小时水12吨为12小时，计算每种物品的总数量：25 sum = sum 25 (8 (8 = 10)\n38 0 = if 50 2 = 2, 3 5, 800 = 5 = 8 4080 . list\n",
+          "mean_rt_cos": 0.9590669174989065,
+          "utf8_valid": true,
+          "non_stutter": 0.9904761904761905
+        },
+        "zh_multihop_entity": {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "{的{< or存存 正确配置。择正确的处理方式。",
+          "mean_rt_cos": 0.853304386138916,
+          "utf8_valid": true,
+          "non_stutter": 0.9565217391304348
+        }
+      }
+    }
+  },
+  "arms": [
+    {
+      "arm": "S0_Baseline_R4_K4",
+      "num_rounds": 4,
+      "k_simplex_candidates": 4,
+      "use_scaffold": false,
+      "elapsed_s": 110.84123445895966,
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "num_rounds": 4,
+        "k_simplex_candidates": 4,
+        "use_scaffold": false,
+        "mean_rt_cos": 0.7558641107819921,
+        "gen_vs_gt_zgod_cos": 0.6056481599807739,
+        "val_closed_loop_sem_r1": 0.8125,
+        "entity_recall": 0.10204081632653061,
+        "distinct_bigram_ratio": 0.8881334751505394,
+        "non_stutter": 0.9974809519705661,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.4375,
+        "mean_stop_beat": 8.6875,
+        "copy_prev_trap_cl": 0.7479674796747967,
+        "mean_adj_beat_cos_cl": 0.39692856310828917,
+        "n_cl_transitions": 123,
+        "elapsed_s": 110.84123445895966,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 139,
+        "train_bank_vcr": 0.014388489536941051,
+        "spoken_nn_cos_1024_mean": 0.6654633034905084,
+        "spoken_nn_cos_1024_p50": 0.6490527987480164,
+        "spoken_nn_cos_1024_p90": 0.8207082509994507,
+        "spoken_unique_nearest_ratio": 0.8776978417266187,
+        "spoken_top10_hub_share": 0.17266187050359713
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7360150686332158,
+        "entity_recall": 0.1,
+        "non_stutter": 1.0,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.9206177141136491,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 17,
+        "train_bank_vcr": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6556632764199201,
+        "spoken_nn_cos_1024_p50": 0.6756039261817932,
+        "spoken_nn_cos_1024_p90": 0.7682070970535279,
+        "spoken_unique_nearest_ratio": 0.9411764705882353,
+        "spoken_top10_hub_share": 0.6470588235294118
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问问用户是要的希 | 义问题的主题， | 因此需要明确个目的 | 因此，可能需要确述 | 因此，需要可能明述 | 因此，需要说明在",
+          "answer_text": "它常明量的基本理是么所能的概述，可以按述的原理：的描述：结构定义形式：通命式化的结构",
+          "spoken_beats": [
+            "它常明量的基本理是么",
+            "所能的概述，",
+            "可以按述的原理：",
+            "的描述：",
+            "结构定义形式：",
+            "通命式化的结构"
+          ],
+          "mean_rt_cos": 0.725773423910141,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.975609756097561
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我要这个 | 这个问题。 | 故路是空池的有气 | 2为140， | 10是240。 | 40即15=30，",
+          "answer_text": "每时有12水，时间为150。约15小。按计器中的时间为，计水每处的时间为：时间总为25小时，所以时度为25秒，",
+          "spoken_beats": [
+            "每时有12水，",
+            "时间为150。",
+            "约15小。",
+            "按计器中的时间为，",
+            "计水每处的时间为：",
+            "时间总为25小时，",
+            "所以时度为25秒，"
+          ],
+          "mean_rt_cos": 0.7259370003427777,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8148148148148148
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "需要在随进置下，需以将接在网景基本进入会缓存到正置输入环置：将输入条件，",
+          "spoken_beats": [
+            "需要在随进置下，",
+            "需以将接在网景基本进入",
+            "会缓存到正置输入环置：",
+            "将输入条件，"
+          ],
+          "mean_rt_cos": 0.7563347816467285,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9714285714285714
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title student车 Someone, and Can 托 托 车 Relationships车.",
+          "spoken_beats": [
+            "Title student车 Someone,",
+            " and Can 托 托 车 ",
+            "Relationships车."
+          ],
+          "mean_rt_cos": 0.651856005191803,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9545454545454546
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "视术电影的可不同和重的角度，虽然能与电影外力+制，和语场，尽可能与到艺术和人本更能坚自当线和电影的潜力不致性的影响。以下是细的：一性设计基础、分律性设制系制定性均构。尤要考虑之处，",
+          "spoken_beats": [
+            "视术电影的可",
+            "不同和重的角度，",
+            "虽然能与电影外力+",
+            "制，和语场，",
+            "尽可能与到艺术和人本更",
+            "能坚自当线和电影的潜力不",
+            "致性的影响。",
+            "以下是细的：",
+            "一性设计基础、",
+            "分律性设制系",
+            "制定性均构。",
+            "尤要考虑之处，"
+          ],
+          "mean_rt_cos": 0.7162093073129654,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9438202247191011
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者出现症状，状无频、尿象和肾急，：肉眼血频及尿B急、清血频、舌及尿、连红质和脉N痛，尿检表现红脉L性联药 尿现蛋性疾病。如此需要确定，需要准确进行诊断，并是要准确的诊断，以准确的选断。适确的诊断。",
+          "spoken_beats": [
+            "根据患者出现症状，",
+            "状无频、尿象和肾急，",
+            "：肉眼血频及尿B急、",
+            "清血频、舌及尿、",
+            "连红质和脉N痛，",
+            "尿检表现红脉L性联药 ",
+            "尿现蛋性疾病。",
+            "如此需要确定，",
+            "需要准确进行诊断，",
+            "并是要准确的诊断，",
+            "以准确的选断。",
+            "适确的诊断。"
+          ],
+          "mean_rt_cos": 0.7856723119815191,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8585858585858586
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "需要根据以下设计键构，设计所用字体基本控构具体结构和要求，要根据具体方骤：方骤：：一个标构的基本列 与标号的基本使用每户规定字列进行分位使用公司分位的程序、指定性和目标，并通择的具体和表段，进行对和的标式。",
+          "spoken_beats": [
+            "需要根据以下设计键构，",
+            "设计所用字体基本控构",
+            "具体结构和要求，",
+            "要根据具体方骤：",
+            "方骤：：",
+            "一个标构的基本列 ",
+            "与标号的基本",
+            "使用每户规定字列进行分位",
+            "使用公司分位的程序、",
+            "指定性和目标，",
+            "并通择的具体和表段，",
+            "进行对和的标式。"
+          ],
+          "mean_rt_cos": 0.7470729500055313,
+          "non_stutter": 0.9901960784313726,
+          "distinct_bigram_ratio": 0.8712871287128713
+        }
+      ],
+      "scaffold_showcase_samples": null,
+      "scaffold_val_samples": null
+    },
+    {
+      "arm": "S1a_Commit_R8_K16",
+      "num_rounds": 8,
+      "k_simplex_candidates": 16,
+      "use_scaffold": false,
+      "elapsed_s": 964.6606262091082,
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "num_rounds": 8,
+        "k_simplex_candidates": 16,
+        "use_scaffold": false,
+        "mean_rt_cos": 0.76858951151371,
+        "gen_vs_gt_zgod_cos": 0.627470076084137,
+        "val_closed_loop_sem_r1": 0.8125,
+        "entity_recall": 0.04081632653061224,
+        "distinct_bigram_ratio": 0.8890702467345318,
+        "non_stutter": 0.9976609200381183,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.5,
+        "mean_stop_beat": 8.75,
+        "copy_prev_trap_cl": 0.7661290322580645,
+        "mean_adj_beat_cos_cl": 0.42436387368868433,
+        "n_cl_transitions": 124,
+        "elapsed_s": 964.6606262091082,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 140,
+        "train_bank_vcr": 0.02142857201397419,
+        "spoken_nn_cos_1024_mean": 0.6820090928247997,
+        "spoken_nn_cos_1024_p50": 0.6671206057071686,
+        "spoken_nn_cos_1024_p90": 0.8492937207221986,
+        "spoken_unique_nearest_ratio": 0.8785714285714286,
+        "spoken_top10_hub_share": 0.17142857142857143
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7534797123027226,
+        "entity_recall": 0.0,
+        "non_stutter": 1.0,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.8076898326898326,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 17,
+        "train_bank_vcr": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6455479159074671,
+        "spoken_nn_cos_1024_p50": 0.5832616686820984,
+        "spoken_nn_cos_1024_p90": 0.8099928617477417,
+        "spoken_unique_nearest_ratio": 0.9411764705882353,
+        "spoken_top10_hub_share": 0.6470588235294118
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问用户是要的解答 | 题问题的含度： | 因此，需要确述它的 | 因此，需要所能确述 | 因此，需要所能确述 | 因此，需要确述所",
+          "answer_text": "它常能的基本的理是指具体的概念，以便其具体的概述的单述：逻构归程式：通变定义的结构",
+          "spoken_beats": [
+            "它常能的基本的理是指",
+            "具体的概念，",
+            "以便其具体的概述",
+            "的单述：",
+            "逻构归程式：",
+            "通变定义的结构"
+          ],
+          "mean_rt_cos": 0.74290203054746,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.925
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 空程是有进的水里 | 2为40， | 所以4+1=20= | 4=250，",
+          "answer_text": "每池间为140时，所间为150。15 数。因此，所减的时间为：分除吨的水时间为；所间10为5小时，所以时间为5小时，",
+          "spoken_beats": [
+            "每池间为140时，",
+            "所间为150。",
+            "15 数。",
+            "因此，所减的时间为：",
+            "分除吨的水时间为；",
+            "所间10为5小时，",
+            "所以时间为5小时，"
+          ],
+          "mean_rt_cos": 0.7465365273611886,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.7142857142857143
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "如果需要输入条置，需要确定正的条置来输入并对输入的条置，从而将输入正在条件。",
+          "spoken_beats": [
+            "如果需要输入条置，",
+            "需要确定正的条置来输入",
+            "并对输入的条置，",
+            "从而将输入正在条件。"
+          ],
+          "mean_rt_cos": 0.7710005789995193,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.7837837837837838
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title/托The Building and Development 托 Individuals]\n",
+          "spoken_beats": [
+            "Title/托",
+            "The Building and Development 托 ",
+            "Individuals]\n"
+          ],
+          "mean_rt_cos": 0.7083757122357687,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9545454545454546
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "当电影角造的不虑不同的角度，尽可能多种电影和除法有系命度和相错性，尽可能使人相和技术都有多能保转化与电影造力：保持魅力和电影直制化力不错性。以下是步述：一码形式及控制基础技术单质和控制系类机构与控制",
+          "spoken_beats": [
+            "当电影角造的不",
+            "虑不同的角度，",
+            "尽可能多种电影和除法有系",
+            "命度和相错性，",
+            "尽可能使人相和技术都有多",
+            "能保转化与电影造力：",
+            "保持魅力和电影直制化力不",
+            "错性。",
+            "以下是步述：",
+            "一码形式及控制基础",
+            "技术单质和控制系",
+            "类机构与控制"
+          ],
+          "mean_rt_cos": 0.712430015206337,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8979591836734694
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据出现的患者症状，患者表现以及血肾急，状见及频、血尿异急、胞见频、舌血尿、舌血频及尿维频、见尿和单性血症 患性肾症。如此需要确测，需要准确进行诊断，否是准确选出诊断，以准确是要选断。要确的诊选。",
+          "spoken_beats": [
+            "根据出现的患者症状，",
+            "患者表现以及血肾急，",
+            "状见及频、血尿异急、",
+            "胞见频、舌血尿、",
+            "舌血频及尿维频、",
+            "见尿和单性血症 ",
+            "患性肾症。",
+            "如此需要确测，",
+            "需要准确进行诊断，",
+            "否是准确选出诊断，",
+            "以准确是要选断。",
+            "要确的诊选。"
+          ],
+          "mean_rt_cos": 0.8116690864165624,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.875
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "根据编个表格设计的语言制需要以下基础设构、设计按个字文本结构、具体设计和代码字构题如下：一、角色的基定)框架的基性选择按项具体的程序，使用户B位特定行序/指定性及表格，并应用的准则和标记，并适用的方标。",
+          "spoken_beats": [
+            "根据编个表格设计的语言制",
+            "需要以下基础设构、",
+            "设计按个字文本结构、",
+            "具体设计和代码字构",
+            "题如下：",
+            "一、角色的基定)",
+            "框架的基性",
+            "选择按项具体的程序，",
+            "使用户B位特定行序/",
+            "指定性及表格，",
+            "并应用的准则和标记，",
+            "并适用的方标。"
+          ],
+          "mean_rt_cos": 0.7578382144371668,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.92
+        }
+      ],
+      "scaffold_showcase_samples": null,
+      "scaffold_val_samples": null
+    },
+    {
+      "arm": "S1b_Commit_R12_K16",
+      "num_rounds": 12,
+      "k_simplex_candidates": 16,
+      "use_scaffold": false,
+      "elapsed_s": 1765.362483875011,
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "num_rounds": 12,
+        "k_simplex_candidates": 16,
+        "use_scaffold": false,
+        "mean_rt_cos": 0.7680204142915442,
+        "gen_vs_gt_zgod_cos": 0.6143525242805481,
+        "val_closed_loop_sem_r1": 0.8125,
+        "entity_recall": 0.04081632653061224,
+        "distinct_bigram_ratio": 0.8616181849908263,
+        "non_stutter": 0.9994703389830508,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.5,
+        "mean_stop_beat": 8.8125,
+        "copy_prev_trap_cl": 0.72,
+        "mean_adj_beat_cos_cl": 0.4159121270366013,
+        "n_cl_transitions": 125,
+        "elapsed_s": 1765.362483875011,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 141,
+        "train_bank_vcr": 0.014184396713972092,
+        "spoken_nn_cos_1024_mean": 0.6801053782304128,
+        "spoken_nn_cos_1024_p50": 0.6705238819122314,
+        "spoken_nn_cos_1024_p90": 0.8618106245994568,
+        "spoken_unique_nearest_ratio": 0.8936170212765957,
+        "spoken_top10_hub_share": 0.1773049645390071
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7618802587191263,
+        "entity_recall": 0.1,
+        "non_stutter": 0.9922480620155039,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.8155697225464668,
+        "scaffold_copy_metrics": null,
+        "n_spoken_beats_audited": 18,
+        "train_bank_vcr": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6572727560997009,
+        "spoken_nn_cos_1024_p50": 0.6150617897510529,
+        "spoken_nn_cos_1024_p90": 0.8236127376556397,
+        "spoken_unique_nearest_ratio": 1.0,
+        "spoken_top10_hub_share": 0.5555555555555556
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问用户是什么说平 | 问题的含度， | 因此需要明确应它的 | ，因此可能需要确述所 | 因此，需要可能纠述 | 因此，需要说明因",
+          "answer_text": "它的量的基本分述是其概能的原程：具体的原程：具体的原义以以下是详描述：具体和描述：描述：",
+          "spoken_beats": [
+            "它的量的基本分述是",
+            "其概能的原程：",
+            "具体的原程：",
+            "具体的原义以",
+            "以下是详描述：",
+            "具体和描述：",
+            "描述："
+          ],
+          "mean_rt_cos": 0.7382782612528119,
+          "utf8_valid": true,
+          "non_stutter": 0.9767441860465116,
+          "distinct_bigram_ratio": 0.6976744186046512
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 故程是空池的有气 | 2为140， | 所以4+1020= | 4=250，",
+          "answer_text": "时间为120吨，总间为150时。15 数。每处的，因水时间，每除驶的积水时间：每小时为25分钟，所以时度为50小时，",
+          "spoken_beats": [
+            "时间为120吨，",
+            "总间为150时。",
+            "15 数。",
+            "每处的，因水时间，",
+            "每除驶的积水时间：",
+            "每小时为25分钟，",
+            "所以时度为50小时，"
+          ],
+          "mean_rt_cos": 0.7619583691869464,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8571428571428571
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "在需要接下段置，需要确保对接个条置进入将输入没有网站中的缓置接会输入的条置，",
+          "spoken_beats": [
+            "在需要接下段置，",
+            "需要确保对接个条置进入",
+            "将输入没有网站中的缓置接",
+            "会输入的条置，"
+          ],
+          "mean_rt_cos": 0.7854041457176208,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8918918918918919
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "Title title Several solutions, Relationships/Relationships\n",
+          "spoken_beats": [
+            "Title title Several solutions,",
+            " Relationships/",
+            "Relationships\n"
+          ],
+          "mean_rt_cos": 0.6747998197873434,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.6226415094339622
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影在犯力的非相一，要的角度，非少可能与电影机的传性一，以控致性，尽可能够电影和技术在有不控制技术和进行电影因力：无法推动和人系电影力尽可的致性。以下是个步骤：品质设计和制码分品形式和控制科要尽此角色相对，",
+          "spoken_beats": [
+            "电影在犯力的非",
+            "相一，要的角度，",
+            "非少可能与电影机的传性",
+            "一，以控致性，",
+            "尽可能够电影和技术在有不",
+            "控制技术和进行电影因力：",
+            "无法推动和人系电影力尽可",
+            "的致性。",
+            "以下是个步骤：",
+            "品质设计和制码分",
+            "品形式和控制科",
+            "要尽此角色相对，"
+          ],
+          "mean_rt_cos": 0.7183529337247213,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9019607843137255
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者出现症状，无频、眼血象及尿状，黄血频、尿点肾频、红脉频及舌血尿、状及列血肾异野，那种发现血肾性症 的血检症状。如此需要确定，需要确定准备诊断，以需要准确的诊断，以准确进行诊断。适确的诊断。",
+          "spoken_beats": [
+            "根据患者出现症状，",
+            "无频、眼血象及尿状，",
+            "黄血频、尿点肾频、",
+            "红脉频及舌血尿、",
+            "状及列血肾异野，",
+            "那种发现血肾性症 ",
+            "的血检症状。",
+            "如此需要确定，",
+            "需要确定准备诊断，",
+            "以需要准确的诊断，",
+            "以准确进行诊断。",
+            "适确的诊断。"
+          ],
+          "mean_rt_cos": 0.8123195568720499,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8125
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "需要使用编码表构的设置需要具体基础方构，需要以下具体定段、具体设计和字符段求：标题架构的基本 标号的基本使用户点列每个字式/分户使用并进行标位、具体分性和标签，并使行方性和标签。使用程别和标格。",
+          "spoken_beats": [
+            "需要使用编码表构的设置",
+            "需要具体基础方构，",
+            "需要以下具体定段、",
+            "具体设计和字符段",
+            "求：",
+            "标题架构的基本 ",
+            "标号的基本",
+            "使用户点列每个字式/",
+            "分户使用并进行标位、",
+            "具体分性和标签，",
+            "并使行方性和标签。",
+            "使用程别和标格。"
+          ],
+          "mean_rt_cos": 0.752575139204661,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8315789473684211
+        }
+      ],
+      "scaffold_showcase_samples": null,
+      "scaffold_val_samples": null
+    },
+    {
+      "arm": "S2_Scaffold_Top3_R4_K4",
+      "num_rounds": 4,
+      "k_simplex_candidates": 4,
+      "use_scaffold": true,
+      "elapsed_s": 215.54483416699804,
+      "val_zh_closed_loop": {
+        "n_prompts": 16,
+        "lang_split": "pure_zh",
+        "coarse_proj_k": null,
+        "num_rounds": 4,
+        "k_simplex_candidates": 4,
+        "use_scaffold": true,
+        "mean_rt_cos": 0.7594021845908061,
+        "gen_vs_gt_zgod_cos": 0.6085283756256104,
+        "val_closed_loop_sem_r1": 0.8125,
+        "entity_recall": 0.061224489795918366,
+        "distinct_bigram_ratio": 0.8668791495489379,
+        "non_stutter": 0.9948573480574546,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.5,
+        "mean_stop_beat": 8.5625,
+        "copy_prev_trap_cl": 0.7355371900826446,
+        "mean_adj_beat_cos_cl": 0.38483565025924404,
+        "n_cl_transitions": 121,
+        "elapsed_s": 215.54483416699804,
+        "scaffold_copy_metrics": {
+          "n_beats": 137,
+          "scaffold_exact_copy_rate": 0.0,
+          "scaffold_high_overlap_rate": 0.014598540145985401,
+          "mean_lcs_ratio_max": 0.40303293624461506,
+          "mean_char_jaccard_max": 0.376361971688066,
+          "scaffold_token_reuse_rate": 0.6688727736172991
+        },
+        "n_spoken_beats_audited": 137,
+        "train_bank_vcr": 0.014598540030419827,
+        "spoken_nn_cos_1024_mean": 0.7026703599160605,
+        "spoken_nn_cos_1024_p50": 0.684399425983429,
+        "spoken_nn_cos_1024_p90": 0.8977068662643433,
+        "spoken_unique_nearest_ratio": 0.8759124087591241,
+        "spoken_top10_hub_share": 0.1897810218978102
+      },
+      "zh_showcase_metrics": {
+        "n_prompts": 3,
+        "mean_rt_cos": 0.7545504475396777,
+        "entity_recall": 0.1,
+        "non_stutter": 0.9940476190476191,
+        "utf8_valid_rate": 1.0,
+        "distinct_bigram_ratio": 0.84922170028553,
+        "scaffold_copy_metrics": {
+          "n_beats": 17,
+          "scaffold_exact_copy_rate": 0.0,
+          "scaffold_high_overlap_rate": 0.0,
+          "mean_lcs_ratio_max": 0.36844070961718023,
+          "mean_char_jaccard_max": 0.3229671085708237,
+          "scaffold_token_reuse_rate": 0.6041167982344453
+        },
+        "n_spoken_beats_audited": 17,
+        "train_bank_vcr": 0.0,
+        "spoken_nn_cos_1024_mean": 0.6551896088263568,
+        "spoken_nn_cos_1024_p50": 0.6431037187576294,
+        "spoken_nn_cos_1024_p90": 0.7424548387527465,
+        "spoken_unique_nearest_ratio": 0.7647058823529411,
+        "spoken_top10_hub_share": 0.8235294117647058
+      },
+      "zh_showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "reference_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "actual_think_beats": 6,
+          "decoded_think": "是的，我好问用户要问解“ | 查问题的主题： | 所以所以需要确述 | 所以，所以需要确述的 | 所以，需要确述因此 | 所以所需要指确。",
+          "answer_text": "它质数中的基本定义：其基本的定义：具体的原义：它具体的分子是组成结构的过程形式：形成演形的结述：",
+          "spoken_beats": [
+            "它质数中的基本定义：",
+            "其基本的定义：",
+            "具体的原义：",
+            "它具体的分子是",
+            "组成结构的过程形式：",
+            "形成演形的结述："
+          ],
+          "mean_rt_cos": 0.7555154959360758,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8723404255319149
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "reference_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我在这个 | 这个问题。 | 每从空气里的水是 | 1为240， | 2=140。 | 所以350=12+",
+          "answer_text": "容间为1120时，总间为180时。18 容。因此分耗的时间为：每处值为5小时，所间5点为25分，即时5少为25分，",
+          "spoken_beats": [
+            "容间为1120时，",
+            "总间为180时。",
+            "18 容。",
+            "因此分耗的时间为：",
+            "每处值为5小时，",
+            "所间5点为25分，",
+            "即时5少为25分，"
+          ],
+          "mean_rt_cos": 0.762513450213841,
+          "utf8_valid": true,
+          "non_stutter": 0.9821428571428571,
+          "distinct_bigram_ratio": 0.8181818181818182
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "reference_text": "节点Orion连向网关Lyra，而网关Lyra当前处于降级状态。 因此节点Orion最终处于降级状态。",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "当需要输入此条件，需要确保正在步骤输入节要输入到的条置，如果在输入正态为",
+          "spoken_beats": [
+            "当需要输入此条件，",
+            "需要确保正在步骤输入节",
+            "要输入到的条置，",
+            "如果在输入正态为"
+          ],
+          "mean_rt_cos": 0.7456223964691162,
+          "utf8_valid": true,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8571428571428571
+        }
+      ],
+      "zh_val_samples": [
+        {
+          "idx": 0,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "提供一个摩托车的保养清单。",
+          "reference_text": "注意：这只是最基本的保养清单，具体的保养内容取决于摩托车的型号和使用情况。 建议参考该型号摩托车的用户手册或咨询专业技师。",
+          "answer_text": "能： 装To The solve finding problem Ry ly Onic consider Stem Locationscor\n",
+          "spoken_beats": [
+            "能： 装",
+            "To The solve finding problem ",
+            "Ry ly Onic consider Stem ",
+            "Locationscor\n"
+          ],
+          "mean_rt_cos": 0.6790010929107666,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9137931034482759
+        },
+        {
+          "idx": 1,
+          "lang": "zh",
+          "domain": "logic",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "reference_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "answer_text": "电影在科学的角力+具和不同的角度，虽然能够电影和领系有法性，否不同角度，当尽可以自法和电影技色越of ats，却可能坚致不同可以得到更相决性。以下是个步骤：优势：具分析：特景：",
+          "spoken_beats": [
+            "电影在科学的角力+",
+            "具和不同的角度，",
+            "虽然能够电影和领系有法",
+            "性，否不同角度，",
+            "当尽可以自法和电影技色越",
+            "of ats，",
+            "却可能坚致不同可以得到更",
+            "相决性。",
+            "以下是个步骤：",
+            "优势：",
+            "具分析：",
+            "特景："
+          ],
+          "mean_rt_cos": 0.7230972051620483,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9069767441860465
+        },
+        {
+          "idx": 2,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "reference_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "answer_text": "根据患者症状表现，状频出汗、疸症状，肾频、血胞和黄疸、肾细低及血黄疸、连B低及血质化，药是血红的现常特症 急性症状。因此需要准断，需要准确出诊断，要确为进行诊断，确出适当的方案。要适当的诊断。",
+          "spoken_beats": [
+            "根据患者症状表现，",
+            "状频出汗、疸症状，",
+            "肾频、血胞和黄疸、",
+            "肾细低及血黄疸、",
+            "连B低及血质化，",
+            "药是血红的现常特症 ",
+            "急性症状。",
+            "因此需要准断，",
+            "需要准确出诊断，",
+            "要确为进行诊断，",
+            "确出适当的方案。",
+            "要适当的诊断。"
+          ],
+          "mean_rt_cos": 0.7968845516443253,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8404255319148937
+        },
+        {
+          "idx": 3,
+          "lang": "zh",
+          "domain": "qa",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "reference_text": "在设计包含姓名、电话号码和地址这三个字段的表格主键时，需要根据具体业务需求和数据特性进行选择。 以下是三种设计方案及适用场景分析： 方案一：代理主键（推荐方案） 建议优先采用方案一，并在需要业务唯一性约束的字段（如phone）上添加唯一索引，这样既保证性能又维护数据完整性。",
+          "answer_text": "制定三表编码结构的设计需要根据结构特点、需要以下特色结构、具体设计和代码\n基面：第一原则的基本定列 和标式的基本使用程序指定按户进行职位并使用账户进行标位、以指定和格性，并按标确性和表例，进行标和方式。",
+          "spoken_beats": [
+            "制定三表编码结构的设计",
+            "需要根据结构特点、",
+            "需要以下特色结构、",
+            "具体设计和代码\n",
+            "基面：",
+            "第一原则的基本定列 ",
+            "和标式的基本",
+            "使用程序指定按户进行职位",
+            "并使用账户进行标位、",
+            "以指定和格性，",
+            "并按标确性和表例，",
+            "进行标和方式。"
+          ],
+          "mean_rt_cos": 0.741957406202952,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8775510204081632
+        }
+      ],
+      "scaffold_showcase_samples": [
+        {
+          "label": "zh_direct_qa",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "它质数中的基本定义：",
+              "scaffolds": [
+                "其基本原理是将数据记录于",
+                "质数的定义：",
+                "函数的定义和调用"
+              ],
+              "cos128": [
+                0.5875648260116577,
+                0.5846289396286011,
+                0.5666388273239136
+              ],
+              "lcs_ratio_max": 0.6,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "其基本的定义：",
+              "scaffolds": [
+                "其原理可分为以",
+                "其基本原理是将数据记录于",
+                "函数的定义和调用"
+              ],
+              "cos128": [
+                0.6370065212249756,
+                0.6239603757858276,
+                0.6233185529708862
+              ],
+              "lcs_ratio_max": 0.375,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8571428571428571
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "具体的原义：",
+              "scaffolds": [
+                "其原理可分为以",
+                "根据因数的定义，",
+                "其基本原理是将数据记录于"
+              ],
+              "cos128": [
+                0.6607787609100342,
+                0.6248066425323486,
+                0.6241683959960938
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "它具体的分子是",
+              "scaffolds": [
+                "其原理可分为以",
+                "具体来说，",
+                "每个部分给出例子和原理，"
+              ],
+              "cos128": [
+                0.6526115536689758,
+                0.6267837285995483,
+                0.626379132270813
+              ],
+              "lcs_ratio_max": 0.2857142857142857,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5714285714285714
+            },
+            {
+              "beat_num": 5,
+              "gen_beat": "组成结构的过程形式：",
+              "scaffolds": [
+                "形成过程",
+                "相结合的过程。",
+                "作用的过程。"
+              ],
+              "cos128": [
+                0.6744130849838257,
+                0.6251016855239868,
+                0.6131677031517029
+              ],
+              "lcs_ratio_max": 0.4,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6
+            },
+            {
+              "beat_num": 6,
+              "gen_beat": "形成演形的结述：",
+              "scaffolds": [
+                "形成过程",
+                "相结合的过程。",
+                "作用的过程。"
+              ],
+              "cos128": [
+                0.7059649229049683,
+                0.703291118144989,
+                0.6926331520080566
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.625
+            }
+          ]
+        },
+        {
+          "label": "zh_logic_math",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "容间为1120时，",
+              "scaffolds": [
+                "12分钟。",
+                "为12小时，",
+                "12分钟，"
+              ],
+              "cos128": [
+                0.6722573041915894,
+                0.666846752166748,
+                0.647769570350647
+              ],
+              "lcs_ratio_max": 0.5555555555555556,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "总间为180时。",
+              "scaffolds": [
+                "× 12 = 1800 辆。",
+                "10是12。",
+                "数为12。"
+              ],
+              "cos128": [
+                0.7318513989448547,
+                0.7114333510398865,
+                0.7001890540122986
+              ],
+              "lcs_ratio_max": 0.375,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.625
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "18 容。",
+              "scaffolds": [
+                "150 度。",
+                "× 12 = 1800 辆。",
+                "18 = 14 辆。"
+              ],
+              "cos128": [
+                0.7572336792945862,
+                0.753765344619751,
+                0.741814911365509
+              ],
+              "lcs_ratio_max": 0.5,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "因此分耗的时间为：",
+              "scaffolds": [
+                "因此，每分钟约吸入和呼出",
+                "8小时内观察排便情况。",
+                "因此25分钟"
+              ],
+              "cos128": [
+                0.6111267805099487,
+                0.6003890037536621,
+                0.5907452702522278
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.4444444444444444
+            },
+            {
+              "beat_num": 5,
+              "gen_beat": "每处值为5小时，",
+              "scaffolds": [
+                "是25分钟，",
+                "5小时，",
+                "25分钟，"
+              ],
+              "cos128": [
+                0.8109467625617981,
+                0.7911068201065063,
+                0.7897621393203735
+              ],
+              "lcs_ratio_max": 0.5,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5
+            },
+            {
+              "beat_num": 6,
+              "gen_beat": "所间5点为25分，",
+              "scaffolds": [
+                "所以25分钟是5×100",
+                "是25分钟，",
+                "因此25分钟"
+              ],
+              "cos128": [
+                0.8207162022590637,
+                0.7984018325805664,
+                0.7915872931480408
+              ],
+              "lcs_ratio_max": 0.4444444444444444,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 7,
+              "gen_beat": "即时5少为25分，",
+              "scaffolds": [
+                "所以25分钟是5×100",
+                "是25分钟，",
+                "因此25分钟"
+              ],
+              "cos128": [
+                0.8427783250808716,
+                0.7917373776435852,
+                0.7851670384407043
+              ],
+              "lcs_ratio_max": 0.4444444444444444,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5555555555555556
+            }
+          ]
+        },
+        {
+          "label": "zh_multihop_entity",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "当需要输入此条件，",
+              "scaffolds": [
+                "因此，在提供链接时，",
+                "里面，如果某个序列发生了",
+                "实现，您可能需要对其进行"
+              ],
+              "cos128": [
+                0.6002122163772583,
+                0.5800954103469849,
+                0.579081118106842
+              ],
+              "lcs_ratio_max": 0.2,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.4444444444444444
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "需要确保正在步骤输入节",
+              "scaffolds": [
+                "确保用户能准确找到设置的",
+                "确保用户理解转换后的形式",
+                "确保他们能够根据步骤操作"
+              ],
+              "cos128": [
+                0.6221372485160828,
+                0.609320342540741,
+                0.600307285785675
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.36363636363636365
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "要输入到的条置，",
+              "scaffolds": [
+                "里面，如果某个序列发生了",
+                "若某个序列的点突变将碱基",
+                "因为在输入列表中没有重复"
+              ],
+              "cos128": [
+                0.6423144936561584,
+                0.6117959022521973,
+                0.6010977029800415
+              ],
+              "lcs_ratio_max": 0.16666666666666666,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "如果在输入正态为",
+              "scaffolds": [
+                "因为在输入列表中没有重复",
+                "将修改后的文本输出。",
+                "里面，如果某个序列发生了"
+              ],
+              "cos128": [
+                0.6139123439788818,
+                0.6093727946281433,
+                0.6001771092414856
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.75
+            }
+          ]
+        }
+      ],
+      "scaffold_val_samples": [
+        {
+          "label": "zh_val_0",
+          "prompt": "提供一个摩托车的保养清单。",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "能： 装",
+              "scaffolds": [
+                "移动设备：",
+                "安装照明设备：",
+                "电动汽车在环保、节能、"
+              ],
+              "cos128": [
+                0.4814402163028717,
+                0.48140373826026917,
+                0.47250548005104065
+              ],
+              "lcs_ratio_max": 0.2,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.75
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "To The solve finding problem ",
+              "scaffolds": [
+                "To solve the problem of finding all ",
+                "To solve the problem of finding the ",
+                "To solve for all triples of "
+              ],
+              "cos128": [
+                0.7992662787437439,
+                0.7880517840385437,
+                0.7844375967979431
+              ],
+              "lcs_ratio_max": 0.5428571428571428,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 1.0
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "Ry ly Onic consider Stem ",
+              "scaffolds": [
+                "We consider",
+                "Embryonic Stem Cell,",
+                "We distribut"
+              ],
+              "cos128": [
+                0.6546563506126404,
+                0.6143653392791748,
+                0.6078724265098572
+              ],
+              "lcs_ratio_max": 0.375,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.9166666666666666
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "Locationscor\n",
+              "scaffolds": [
+                "broccoli",
+                "locations",
+                "correspondi"
+              ],
+              "cos128": [
+                0.6117808818817139,
+                0.5855241417884827,
+                0.5509523749351501
+              ],
+              "lcs_ratio_max": 0.6666666666666666,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.9166666666666666
+            }
+          ]
+        },
+        {
+          "label": "zh_val_1",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "电影在科学的角力+",
+              "scaffolds": [
+                "但在现代影视作品中常被赋",
+                "象力和创造力的科幻电影，",
+                "尽管我们无法消除科技的负"
+              ],
+              "cos128": [
+                0.5510464906692505,
+                0.5214623212814331,
+                0.5202488303184509
+              ],
+              "lcs_ratio_max": 0.16666666666666666,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "具和不同的角度，",
+              "scaffolds": [
+                "力和挑战是多方面的，",
+                "的方面，",
+                "可能涉及多种因素，"
+              ],
+              "cos128": [
+                0.6091406941413879,
+                0.6067839860916138,
+                0.5842560529708862
+              ],
+              "lcs_ratio_max": 0.3,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.375
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "虽然能够电影和领系有法",
+              "scaffolds": [
+                "这样的问题既能结合电影内",
+                "超过了传统技术能够处理和",
+                "通过结合影像学特点和相关"
+              ],
+              "cos128": [
+                0.497885137796402,
+                0.4935401976108551,
+                0.4889652729034424
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.45454545454545453
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "性，否不同角度，",
+              "scaffolds": [
+                "具体而言，",
+                "在本质区别，",
+                "可能不同，"
+              ],
+              "cos128": [
+                0.6230456829071045,
+                0.6092670559883118,
+                0.5943160653114319
+              ],
+              "lcs_ratio_max": 0.375,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5
+            },
+            {
+              "beat_num": 5,
+              "gen_beat": "当尽可以自法和电影技色越",
+              "scaffolds": [
+                "超过了传统技术能够处理和",
+                "但在现代影视作品中常被赋",
+                "技能，可以通过许多不同的"
+              ],
+              "cos128": [
+                0.5130177140235901,
+                0.5004227161407471,
+                0.48161038756370544
+              ],
+              "lcs_ratio_max": 0.16666666666666666,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.4166666666666667
+            },
+            {
+              "beat_num": 6,
+              "gen_beat": "of ats，",
+              "scaffolds": [
+                "conditions, we ",
+                "for some integer n,",
+                "y for x,"
+              ],
+              "cos128": [
+                0.7766171097755432,
+                0.7380092144012451,
+                0.7363492846488953
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.7142857142857143
+            },
+            {
+              "beat_num": 7,
+              "gen_beat": "却可能坚致不同可以得到更",
+              "scaffolds": [
+                "和自我约束而无法取得更好",
+                "让他们不确定自己的关系能",
+                "因为不同的人可能有不同的"
+              ],
+              "cos128": [
+                0.6530645489692688,
+                0.5916073322296143,
+                0.5876104235649109
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5833333333333334
+            },
+            {
+              "beat_num": 8,
+              "gen_beat": "相决性。",
+              "scaffolds": [
+                "性的问题。",
+                "并互相影响。",
+                "人而异的问题。"
+              ],
+              "cos128": [
+                0.7315602898597717,
+                0.6835225820541382,
+                0.6794266700744629
+              ],
+              "lcs_ratio_max": 0.4,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.75
+            },
+            {
+              "beat_num": 9,
+              "gen_beat": "以下是个步骤：",
+              "scaffolds": [
+                "以下是分步骤的应对建议：",
+                "以下是分步骤的详细策略框",
+                "以下是详细分析及建议："
+              ],
+              "cos128": [
+                0.7282469868659973,
+                0.7199159264564514,
+                0.7194314002990723
+              ],
+              "lcs_ratio_max": 0.5,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8571428571428571
+            },
+            {
+              "beat_num": 10,
+              "gen_beat": "优势：",
+              "scaffolds": [
+                "应策略：",
+                "虑以下因素：",
+                "策略："
+              ],
+              "cos128": [
+                0.5464345216751099,
+                0.5432820320129395,
+                0.5414276123046875
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.3333333333333333
+            },
+            {
+              "beat_num": 11,
+              "gen_beat": "具分析：",
+              "scaffolds": [
+                "细分析：",
+                "同点详细分析：",
+                "方面深入分析："
+              ],
+              "cos128": [
+                0.8019066452980042,
+                0.7892266511917114,
+                0.7838459014892578
+              ],
+              "lcs_ratio_max": 0.75,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.75
+            },
+            {
+              "beat_num": 12,
+              "gen_beat": "特景：",
+              "scaffolds": [
+                "策略：",
+                "技术驱动：",
+                "优点："
+              ],
+              "cos128": [
+                0.5156218409538269,
+                0.5128689408302307,
+                0.5001006126403809
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.3333333333333333
+            }
+          ]
+        },
+        {
+          "label": "zh_val_2",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "根据患者症状表现，",
+              "scaffolds": [
+                "根据患者所表现的症状，",
+                "根据患者的症状，",
+                "根据患者的症状表现，"
+              ],
+              "cos128": [
+                0.903776228427887,
+                0.902907133102417,
+                0.9028341174125671
+              ],
+              "lcs_ratio_max": 0.9,
+              "exact_copy": false,
+              "high_overlap_copy": true,
+              "scaffold_token_reuse_rate": 1.0
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "状频出汗、疸症状，",
+              "scaffolds": [
+                "尿频等症状，",
+                "和黄疸症状，",
+                "症状：出汗、乏力、"
+              ],
+              "cos128": [
+                0.8017821907997131,
+                0.7901337742805481,
+                0.779504120349884
+              ],
+              "lcs_ratio_max": 0.4444444444444444,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 1.0
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "肾频、血胞和黄疸、",
+              "scaffolds": [
+                "结膜出血、毛囊角化、",
+                "低、白细胞偏低及血小板显",
+                "和黄疸，"
+              ],
+              "cos128": [
+                0.7884566783905029,
+                0.7834545969963074,
+                0.7796679735183716
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.7777777777777778
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "肾细低及血黄疸、",
+              "scaffolds": [
+                "低、白细胞偏低及血小板显",
+                "结膜出血、毛囊角化、",
+                "和黄疸，"
+              ],
+              "cos128": [
+                0.7953420877456665,
+                0.7820532917976379,
+                0.7709605693817139
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.875
+            },
+            {
+              "beat_num": 5,
+              "gen_beat": "连B低及血质化，",
+              "scaffolds": [
+                "低、白细胞偏低及血小板显",
+                "这些症状提示有肝阳上亢的",
+                "结膜出血、毛囊角化、"
+              ],
+              "cos128": [
+                0.779496431350708,
+                0.7405474781990051,
+                0.7293935418128967
+              ],
+              "lcs_ratio_max": 0.25,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5
+            },
+            {
+              "beat_num": 6,
+              "gen_beat": "药是血红的现常特症 ",
+              "scaffolds": [
+                "这些症状提示有肝阳上亢的",
+                "这些症状常见于肝气郁结所",
+                "血红蛋白尿症的可能性。"
+              ],
+              "cos128": [
+                0.7614575028419495,
+                0.7500879764556885,
+                0.749585747718811
+              ],
+              "lcs_ratio_max": 0.2727272727272727,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5555555555555556
+            },
+            {
+              "beat_num": 7,
+              "gen_beat": "急性症状。",
+              "scaffolds": [
+                "现症感染。",
+                "急性胆囊炎的表现。",
+                "显的出血症状。"
+              ],
+              "cos128": [
+                0.7787018418312073,
+                0.7579167485237122,
+                0.7538970708847046
+              ],
+              "lcs_ratio_max": 0.42857142857142855,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 1.0
+            },
+            {
+              "beat_num": 8,
+              "gen_beat": "因此需要准断，",
+              "scaffolds": [
+                "因此，如果要明确诊断，",
+                "所以需要先确认这一点。",
+                "所以需要确认这一点。"
+              ],
+              "cos128": [
+                0.8148294687271118,
+                0.750729501247406,
+                0.7474940419197083
+              ],
+              "lcs_ratio_max": 0.45454545454545453,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8571428571428571
+            },
+            {
+              "beat_num": 9,
+              "gen_beat": "需要准确出诊断，",
+              "scaffolds": [
+                "措施以确认诊断和进行适当",
+                "，需要综合考虑可能的诊断",
+                "如果需要更加准确的诊断或"
+              ],
+              "cos128": [
+                0.7845654487609863,
+                0.7744624614715576,
+                0.773674488067627
+              ],
+              "lcs_ratio_max": 0.5,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.875
+            },
+            {
+              "beat_num": 10,
+              "gen_beat": "要确为进行诊断，",
+              "scaffolds": [
+                "措施以确认诊断和进行适当",
+                "，需要综合考虑可能的诊断",
+                "评估以确诊，"
+              ],
+              "cos128": [
+                0.8136293888092041,
+                0.7567538619041443,
+                0.7557056546211243
+              ],
+              "lcs_ratio_max": 0.375,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.875
+            },
+            {
+              "beat_num": 11,
+              "gen_beat": "确出适当的方案。",
+              "scaffolds": [
+                "措施以确认诊断和进行适当",
+                "需要确认是否合适。",
+                "并进行适当的治疗方案。"
+              ],
+              "cos128": [
+                0.7843612432479858,
+                0.7359074354171753,
+                0.7296268343925476
+              ],
+              "lcs_ratio_max": 0.5454545454545454,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.875
+            },
+            {
+              "beat_num": 12,
+              "gen_beat": "要适当的诊断。",
+              "scaffolds": [
+                "并进行适当的治疗方案。",
+                "并制定适当的治疗方案。",
+                "措施以确认诊断和进行适当"
+              ],
+              "cos128": [
+                0.7710669040679932,
+                0.7594996094703674,
+                0.7586400508880615
+              ],
+              "lcs_ratio_max": 0.36363636363636365,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.8571428571428571
+            }
+          ]
+        },
+        {
+          "label": "zh_val_3",
+          "prompt": "我需要为一个表格设置主键，该表格包含姓名、电话号码和地址这三个字段，请问应该如何设计？",
+          "beats": [
+            {
+              "beat_num": 1,
+              "gen_beat": "制定三表编码结构的设计",
+              "scaffolds": [
+                "结构设计",
+                "设计目的与定制化",
+                "车辆设计及控制系统进行综"
+              ],
+              "cos128": [
+                0.6442357301712036,
+                0.6060043573379517,
+                0.5829306244850159
+              ],
+              "lcs_ratio_max": 0.36363636363636365,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6363636363636364
+            },
+            {
+              "beat_num": 2,
+              "gen_beat": "需要根据结构特点、",
+              "scaffolds": [
+                "分为结构和设计要点：",
+                "所以需要具体的方法和结构",
+                "详细步骤和结构建议，"
+              ],
+              "cos128": [
+                0.6600483655929565,
+                0.6521340608596802,
+                0.6471388339996338
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5555555555555556
+            },
+            {
+              "beat_num": 3,
+              "gen_beat": "需要以下特色结构、",
+              "scaffolds": [
+                "分为结构和设计要点：",
+                "需要根据具体情境、",
+                "所以需要具体的方法和结构"
+              ],
+              "cos128": [
+                0.6732125282287598,
+                0.6581583023071289,
+                0.6387117505073547
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 4,
+              "gen_beat": "具体设计和代码\n",
+              "scaffolds": [
+                "车辆设计及控制系统进行综",
+                "结构设计",
+                "一、基础结构框架"
+              ],
+              "cos128": [
+                0.6154510378837585,
+                0.608047366142273,
+                0.5834184885025024
+              ],
+              "lcs_ratio_max": 0.2857142857142857,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.2857142857142857
+            },
+            {
+              "beat_num": 5,
+              "gen_beat": "基面：",
+              "scaffolds": [
+                "骤如下：",
+                "流程方面：",
+                "如下："
+              ],
+              "cos128": [
+                0.6441110372543335,
+                0.6284568309783936,
+                0.6122332811355591
+              ],
+              "lcs_ratio_max": 0.4,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 6,
+              "gen_beat": "第一原则的基本定列 ",
+              "scaffolds": [
+                "一、基础结构框架",
+                "一、基本原则",
+                "一、报告基础框架"
+              ],
+              "cos128": [
+                0.5896775722503662,
+                0.5454038977622986,
+                0.5420363545417786
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.5555555555555556
+            },
+            {
+              "beat_num": 7,
+              "gen_beat": "和标式的基本",
+              "scaffolds": [
+                "选格式的结构。",
+                "一、基础结构框架",
+                "连字符和点的格式。"
+              ],
+              "cos128": [
+                0.5624362826347351,
+                0.553536593914032,
+                0.5391242504119873
+              ],
+              "lcs_ratio_max": 0.2857142857142857,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 8,
+              "gen_beat": "使用程序指定按户进行职位",
+              "scaffolds": [
+                "用户能够按照指引操作。",
+                "可能用户需要步骤式的说明",
+                "该游戏会要求用户输入手势"
+              ],
+              "cos128": [
+                0.5979093909263611,
+                0.5589082837104797,
+                0.5578958988189697
+              ],
+              "lcs_ratio_max": 0.16666666666666666,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.3333333333333333
+            },
+            {
+              "beat_num": 9,
+              "gen_beat": "并使用账户进行标位、",
+              "scaffolds": [
+                "用户能够按照指引操作。",
+                "针对用户 #3，",
+                "包含用户名、"
+              ],
+              "cos128": [
+                0.580020546913147,
+                0.5601855516433716,
+                0.5501298904418945
+              ],
+              "lcs_ratio_max": 0.3,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.3
+            },
+            {
+              "beat_num": 10,
+              "gen_beat": "以指定和格性，",
+              "scaffolds": [
+                "品介绍和规格参数，",
+                "标语方案，",
+                "标准、流程、责任分工、"
+              ],
+              "cos128": [
+                0.6281166076660156,
+                0.6122238039970398,
+                0.60228431224823
+              ],
+              "lcs_ratio_max": 0.3333333333333333,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.42857142857142855
+            },
+            {
+              "beat_num": 11,
+              "gen_beat": "并按标确性和表例，",
+              "scaffolds": [
+                "程序的准确性和易用性。",
+                "”的具体值或表达式。",
+                "具体条例的实施细则，"
+              ],
+              "cos128": [
+                0.6517901420593262,
+                0.6193169355392456,
+                0.5969007611274719
+              ],
+              "lcs_ratio_max": 0.2727272727272727,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.6666666666666666
+            },
+            {
+              "beat_num": 12,
+              "gen_beat": "进行标和方式。",
+              "scaffolds": [
+                "程序的准确性和易用性。",
+                "和准确性。",
+                "和行为准则。"
+              ],
+              "cos128": [
+                0.6983780264854431,
+                0.6968361139297485,
+                0.6898190975189209
+              ],
+              "lcs_ratio_max": 0.2857142857142857,
+              "exact_copy": false,
+              "high_overlap_copy": false,
+              "scaffold_token_reuse_rate": 0.42857142857142855
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gates": {
+    "decision": "STOP_NAT_LIMIT_ASK_USER_FOR_AR_DECISION",
+    "winning_arms": [],
+    "rationale": "Neither iterative NAT commitment scaling (S1a/S1b) nor top-3 Train phrasing scaffold (S2) achieved >= +0.050 RT lift with <30% copy and clean Chinese fluency.",
+    "per_arm": {
+      "S1a_Commit_R8_K16": {
+        "arm": "S1a_Commit_R8_K16",
+        "gate_fluency": {
+          "pass": false,
+          "zh_val_cl_rt": 0.76858951151371,
+          "s0_zh_val_cl_rt": 0.7558641107819921,
+          "rt_lift_vs_s0": 0.012725400731717906,
+          "non_stutter": 0.9976609200381183,
+          "utf8_valid_rate": 1.0,
+          "criterion": "ZH_Val_CL_RT >= 0.860 AND >= S0 + 0.050 AND NonStut >= 0.95 AND UTF8 == 1.0"
+        },
+        "gate_non_copy": {
+          "pass": true,
+          "train_bank_vcr": 0.02142857201397419,
+          "scaffold_high_overlap_rate": null,
+          "scaffold_exact_copy_rate": null,
+          "criterion": "TrainBank_VCR < 0.30 AND (for S2) Scaffold_HighOverlap_Rate < 0.30"
+        },
+        "substantial_lift_pass": false,
+        "full_pass": false
+      },
+      "S1b_Commit_R12_K16": {
+        "arm": "S1b_Commit_R12_K16",
+        "gate_fluency": {
+          "pass": false,
+          "zh_val_cl_rt": 0.7680204142915442,
+          "s0_zh_val_cl_rt": 0.7558641107819921,
+          "rt_lift_vs_s0": 0.012156303509552102,
+          "non_stutter": 0.9994703389830508,
+          "utf8_valid_rate": 1.0,
+          "criterion": "ZH_Val_CL_RT >= 0.860 AND >= S0 + 0.050 AND NonStut >= 0.95 AND UTF8 == 1.0"
+        },
+        "gate_non_copy": {
+          "pass": true,
+          "train_bank_vcr": 0.014184396713972092,
+          "scaffold_high_overlap_rate": null,
+          "scaffold_exact_copy_rate": null,
+          "criterion": "TrainBank_VCR < 0.30 AND (for S2) Scaffold_HighOverlap_Rate < 0.30"
+        },
+        "substantial_lift_pass": false,
+        "full_pass": false
+      },
+      "S2_Scaffold_Top3_R4_K4": {
+        "arm": "S2_Scaffold_Top3_R4_K4",
+        "gate_fluency": {
+          "pass": false,
+          "zh_val_cl_rt": 0.7594021845908061,
+          "s0_zh_val_cl_rt": 0.7558641107819921,
+          "rt_lift_vs_s0": 0.0035380738088139907,
+          "non_stutter": 0.9948573480574546,
+          "utf8_valid_rate": 1.0,
+          "criterion": "ZH_Val_CL_RT >= 0.860 AND >= S0 + 0.050 AND NonStut >= 0.95 AND UTF8 == 1.0"
+        },
+        "gate_non_copy": {
+          "pass": true,
+          "train_bank_vcr": 0.014598540030419827,
+          "scaffold_high_overlap_rate": 0.014598540145985401,
+          "scaffold_exact_copy_rate": 0.0,
+          "criterion": "TrainBank_VCR < 0.30 AND (for S2) Scaffold_HighOverlap_Rate < 0.30"
+        },
+        "substantial_lift_pass": false,
+        "full_pass": false
+      }
+    }
+  }
+}
