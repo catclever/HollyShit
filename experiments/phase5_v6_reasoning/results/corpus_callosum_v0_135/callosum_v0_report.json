@@ -1,0 +1,690 @@
+{
+  "meta": {
+    "device": "mps",
+    "seed": 42,
+    "steps": 1500,
+    "batch_size": 256,
+    "lr": 0.0008,
+    "synthetic_tiny": false,
+    "cache_path": "/Users/kael/.gemini/antigravity/brain/65b02f14-c057-4f1a-b740-e0ebab41e207/scratch/s0_data/callosum_v0_states_cache.pt",
+    "total_elapsed_s": 1815.2809482079465,
+    "n_total_records": 4000,
+    "n_val_turns": 400,
+    "d_z": 1024,
+    "cond_dim": 512,
+    "n_train_turns": 3600,
+    "n_train_micro": 59659,
+    "n_val_micro": 2674,
+    "n_train_macro": 8952,
+    "n_val_macro": 1011
+  },
+  "arms": [
+    {
+      "arm": "legacy_v63_no_ptr",
+      "mode": "legacy_v63",
+      "elapsed_s": 223.0302592079388,
+      "train_info": null,
+      "val_micro": {
+        "n_items": 2674,
+        "n_with_prev": 2274,
+        "param_count": 13922146,
+        "top1_wht_cos": 0.6678005456924438,
+        "oracle_best4_wht_cos": 0.7156345248222351,
+        "oracle_gap": 0.04783397912979126,
+        "copy_prev_trap": 0.08751099556684494,
+        "mean_branch_trap": 0.11367633938789368,
+        "any_of_k_escape_rate": 0.9780123233795166,
+        "pair_cos_mean": 0.8199705717185658,
+        "pair_cos_p10": 0.6972750961780548,
+        "pair_cos_p50": 0.8363883197307587,
+        "pair_cos_p90": 0.9233932733535766,
+        "gt_par_E": 0.14896319806575775,
+        "pred_par_E": 0.22270701825618744,
+        "par_E_ratio": 1.4950472408485518,
+        "orth_dir_cos_top1": 0.6167349815368652,
+        "orth_dir_cos_oracle": 0.6679837107658386,
+        "parallel_contrib_top1": 0.16079148650169373,
+        "orthogonal_contrib_top1": 0.5070091485977173,
+        "oracle_acc": 0.45213162899017334,
+        "branch_load_ema": [
+          0.23239873349666595,
+          0.24413597583770752,
+          0.26880499720573425,
+          0.25466012954711914
+        ],
+        "branch_load_entropy": 1.3848570585250854,
+        "selected_branch_hist": [
+          0.14734479784965515,
+          0.3107703924179077,
+          0.2584143579006195,
+          0.2834704518318176
+        ],
+        "mean_alpha": 0.0,
+        "mean_beta": 0.0,
+        "mean_rho": 1.0,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_macro": {
+        "n_items": 1011,
+        "n_with_prev": 611,
+        "param_count": 13922146,
+        "top1_wht_cos": 0.5379989743232727,
+        "oracle_best4_wht_cos": 0.6357446312904358,
+        "oracle_gap": 0.09774565696716309,
+        "copy_prev_trap": 0.4157119393348694,
+        "mean_branch_trap": 0.42103108763694763,
+        "any_of_k_escape_rate": 0.8805237412452698,
+        "pair_cos_mean": 0.723948468317731,
+        "pair_cos_p10": 0.46990063786506653,
+        "pair_cos_p50": 0.7771629989147186,
+        "pair_cos_p90": 0.8915956318378448,
+        "gt_par_E": 0.23864489793777466,
+        "pred_par_E": 0.4010120928287506,
+        "par_E_ratio": 1.6803715323229425,
+        "orth_dir_cos_top1": 0.3933762013912201,
+        "orth_dir_cos_oracle": 0.502060055732727,
+        "parallel_contrib_top1": 0.2689329981803894,
+        "orthogonal_contrib_top1": 0.26906609535217285,
+        "oracle_acc": 0.4411473870277405,
+        "branch_load_ema": [
+          0.2582833170890808,
+          0.24703705310821533,
+          0.26136863231658936,
+          0.23331080377101898
+        ],
+        "branch_load_entropy": 1.3853164911270142,
+        "selected_branch_hist": [
+          0.2898120582103729,
+          0.14243324100971222,
+          0.3155291676521301,
+          0.25222551822662354
+        ],
+        "mean_alpha": 0.0,
+        "mean_beta": 0.0,
+        "mean_rho": 1.0,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.8118924594794711,
+        "gen_vs_gt_zgod_cos": 0.6581904292106628,
+        "val_closed_loop_sem_r1": 0.625,
+        "entity_recall": 0.3333333333333333,
+        "distinct_bigram_ratio": 0.7236416935182748,
+        "non_stutter": 0.9927598847423801,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.1875,
+        "mean_stop_beat": 7.875,
+        "copy_prev_trap_cl": 0.6454545454545455,
+        "mean_adj_beat_cos_cl": 0.3301128329243511,
+        "n_cl_transitions": 110
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，问是问题是“用户道 | 所现的概念， | 因此是在相和的 | 因此即相值是有 | 差为 30， | 即3.50，",
+          "answer_text": "哈复杂度是指列子数中的定据和具体的问题的定度，以便应用于原件之间的分能度和时间的定率。",
+          "mean_rt_cos": 0.7535264566540718,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "The point of the boiling standard is point standard  atmospheric and water pressure of the boiling pressure in and atmospheric in pressure and atmospheric, including, and there like techniques, the face to take, the have pressure and the boiling, and their is classified of nature. ",
+          "mean_rt_cos": 0.9088559076189995,
+          "utf8_valid": true,
+          "non_stutter": 0.9786476868327402
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好吧，我正看这个问题 | ，主题是想是题目一 | 140里， | 即104=20， | 即140+25= | 150时。",
+          "answer_text": "每时从空池节出水吨队：1吨时进水池含多，总容约20吨水。计算所需时的数量为：节计总数量间表：",
+          "mean_rt_cos": 0.7559978887438774,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "它会处于向缓态连接流程的处于连接/应的文本程序，即处被处于期缓文本的流存节点的区域。",
+          "mean_rt_cos": 0.7212056592106819,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "The is a broker rot broker th led healthy routes t is a service is th service calls titan is service to service and healthy in the broker.Atl, Broker, Cache as nova, and cache, the titan rot is li and, and Service the Calls, Mira as. Broker, and rot is a li cache broker of ",
+          "mean_rt_cos": 0.8838834092020988,
+          "utf8_valid": true,
+          "non_stutter": 0.9926739926739927
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The title is python  | for nums of  | x = 2 = int(1] | 3, 4) in 2 | 2] ^2 = [is (1, 4] | x = 2x(3 (1) ^ 2.",
+          "answer_text": "x = [2(int(3, 2, 1)]",
+          "mean_rt_cos": 0.89764304459095,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "callosum_full_u_indep4",
+      "mode": "full_u_indep4",
+      "elapsed_s": 660.9951389170019,
+      "ckpts": {
+        "micro": "checkpoints/corpus_callosum_v0_135/callosum_full_u_indep4_micro.pt",
+        "macro": "checkpoints/corpus_callosum_v0_135/callosum_full_u_indep4_macro.pt"
+      },
+      "train_info": {
+        "micro": {
+          "mode": "full_u_indep4",
+          "level": "micro",
+          "steps": 1500,
+          "batch_size": 256,
+          "lr": 0.0008,
+          "param_count": 12220577,
+          "elapsed_s": 208.93108220899012,
+          "final_loss": 3.3107409477233887,
+          "last_metrics": {
+            "loss_total": 3.3107409477233887,
+            "loss_prior": 0.24940773844718933,
+            "loss_vel": 4.882250785827637,
+            "loss_geo_win": 1.2668952941894531,
+            "loss_rho": 0.0,
+            "loss_bg": 0.0,
+            "loss_synth": 0.0,
+            "loss_repel": 0.07489575445652008,
+            "loss_scorer": 0.6330389380455017,
+            "mode_entropy": 1.3832300901412964,
+            "mean_alpha": 0.0,
+            "mean_beta": 0.0,
+            "mean_rho": 1.0
+          }
+        },
+        "macro": {
+          "mode": "full_u_indep4",
+          "level": "macro",
+          "steps": 1500,
+          "batch_size": 256,
+          "lr": 0.0008,
+          "param_count": 12220577,
+          "elapsed_s": 260.72148808301426,
+          "final_loss": 1.1974647045135498,
+          "last_metrics": {
+            "loss_total": 1.1974647045135498,
+            "loss_prior": -0.07817664742469788,
+            "loss_vel": 1.8766733407974243,
+            "loss_geo_win": 0.7035257816314697,
+            "loss_rho": 0.0,
+            "loss_bg": 0.0,
+            "loss_synth": 0.0,
+            "loss_repel": 0.03963187336921692,
+            "loss_scorer": 0.022297905758023262,
+            "mode_entropy": 1.385143518447876,
+            "mean_alpha": 0.0,
+            "mean_beta": 0.0,
+            "mean_rho": 1.0
+          }
+        }
+      },
+      "val_micro": {
+        "n_items": 2674,
+        "n_with_prev": 2274,
+        "param_count": 12220577,
+        "top1_wht_cos": 0.6212376356124878,
+        "oracle_best4_wht_cos": 0.6520722508430481,
+        "oracle_gap": 0.030834615230560303,
+        "copy_prev_trap": 0.2686895430088043,
+        "mean_branch_trap": 0.3491644561290741,
+        "any_of_k_escape_rate": 0.9692172408103943,
+        "pair_cos_mean": 0.23275725925673066,
+        "pair_cos_p10": -0.08601791709661483,
+        "pair_cos_p50": 0.18206144869327545,
+        "pair_cos_p90": 0.7212921619415286,
+        "gt_par_E": 0.14896319806575775,
+        "pred_par_E": 0.27712249755859375,
+        "par_E_ratio": 1.8603420251239629,
+        "orth_dir_cos_top1": 0.5627855658531189,
+        "orth_dir_cos_oracle": 0.5941864252090454,
+        "parallel_contrib_top1": 0.17258767783641815,
+        "orthogonal_contrib_top1": 0.4486500322818756,
+        "oracle_acc": 0.7131637930870056,
+        "branch_load_ema": [
+          0.2227286547422409,
+          0.27718648314476013,
+          0.24524056911468506,
+          0.2548440098762512
+        ],
+        "branch_load_entropy": 1.3832300901412964,
+        "selected_branch_hist": [
+          0.12902019917964935,
+          0.3848167657852173,
+          0.21989528834819794,
+          0.2662677764892578
+        ],
+        "mean_alpha": 0.0,
+        "mean_beta": 0.0,
+        "mean_rho": 1.0,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_macro": {
+        "n_items": 1011,
+        "n_with_prev": 611,
+        "param_count": 12220577,
+        "top1_wht_cos": 0.4321475028991699,
+        "oracle_best4_wht_cos": 0.5225825309753418,
+        "oracle_gap": 0.09043502807617188,
+        "copy_prev_trap": 0.3944353461265564,
+        "mean_branch_trap": 0.4447626769542694,
+        "any_of_k_escape_rate": 0.950900137424469,
+        "pair_cos_mean": 0.17673763336558196,
+        "pair_cos_p10": -0.09619490802288055,
+        "pair_cos_p50": 0.16548708826303482,
+        "pair_cos_p90": 0.4718147963285446,
+        "gt_par_E": 0.23864489793777466,
+        "pred_par_E": 0.2519192695617676,
+        "par_E_ratio": 1.0556239489664436,
+        "orth_dir_cos_top1": 0.2954731285572052,
+        "orth_dir_cos_oracle": 0.3823850750923157,
+        "parallel_contrib_top1": 0.20808839797973633,
+        "orthogonal_contrib_top1": 0.2240591198205948,
+        "oracle_acc": 0.6043521165847778,
+        "branch_load_ema": [
+          0.24795180559158325,
+          0.23497125506401062,
+          0.24845997989177704,
+          0.2686167359352112
+        ],
+        "branch_load_entropy": 1.3851436376571655,
+        "selected_branch_hist": [
+          0.22650840878486633,
+          0.19782394170761108,
+          0.24431255459785461,
+          0.33135509490966797
+        ],
+        "mean_alpha": 0.0,
+        "mean_beta": 0.0,
+        "mean_rho": 1.0,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.7788625484251458,
+        "gen_vs_gt_zgod_cos": 0.6323244571685791,
+        "val_closed_loop_sem_r1": 0.5625,
+        "entity_recall": 0.32098765432098764,
+        "distinct_bigram_ratio": 0.7131929832089787,
+        "non_stutter": 0.9909070649616056,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.25,
+        "mean_stop_beat": 8.0,
+        "copy_prev_trap_cl": 0.7767857142857143,
+        "mean_adj_beat_cos_cl": 0.4003110884472595,
+        "n_cl_transitions": 112
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我问题用户是要解平 | 题问题的含度： | 因此，需要确能的其 | 所以因此需要说明度。 | 因此，所能需要说述 | 因此，需要说明相",
+          "answer_text": "我所单子的定程度是描述的某种变度的具式的过程，以下是其具体的概述和分成具体的描述：算法定义组成的理：A化式本共系构成的流程",
+          "mean_rt_cos": 0.7140086690584818,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "The boiling of a point standard point and  are atmospheric pressure and boiling.",
+          "mean_rt_cos": 0.8719548881053925,
+          "utf8_valid": true,
+          "non_stutter": 0.9746835443037974
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好的，我这个 | 决这个问题。 | 要的是空池的水里 | 2为140， | 所以4+1025= | 4=250，",
+          "answer_text": "排间1120时，整量11为20时。12 量。",
+          "mean_rt_cos": 0.735522985458374,
+          "utf8_valid": true,
+          "non_stutter": 0.9047619047619048
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "当需要正在输入条件下，需要正置在输入条件下骤来即将处到随置输入随态条存。将现进到输入的条置：",
+          "mean_rt_cos": 0.7674499948819479,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Atl Broker is Cache SERVICE.Atl cache The Broker.",
+          "mean_rt_cos": 0.8294395605723063,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The Solve for  | publicing | int = x= [2) =  | 1 is (2, 4, 25] | x = int = [2, 4) ^  | x =2) ^(x = 4.",
+          "answer_text": "x=3) int = 4(42,2) ^5.",
+          "mean_rt_cos": 0.9077726503213247,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "callosum_delta_v0",
+      "mode": "delta_innovation",
+      "elapsed_s": 697.8882450839737,
+      "ckpts": {
+        "micro": "checkpoints/corpus_callosum_v0_135/callosum_delta_v0_micro.pt",
+        "macro": "checkpoints/corpus_callosum_v0_135/callosum_delta_v0_macro.pt"
+      },
+      "train_info": {
+        "micro": {
+          "mode": "delta_innovation",
+          "level": "micro",
+          "steps": 1500,
+          "batch_size": 256,
+          "lr": 0.0008,
+          "param_count": 12552743,
+          "elapsed_s": 217.29970350000076,
+          "final_loss": 3.863727331161499,
+          "last_metrics": {
+            "loss_total": 3.863727331161499,
+            "loss_prior": 0.3195434808731079,
+            "loss_vel": 5.612641334533691,
+            "loss_geo_win": 1.3888030052185059,
+            "loss_rho": 0.008898559957742691,
+            "loss_bg": 0.08056213706731796,
+            "loss_synth": 0.5348535180091858,
+            "loss_repel": 0.10707150399684906,
+            "loss_scorer": 0.7075845003128052,
+            "mode_entropy": 1.3807597160339355,
+            "mean_alpha": 0.3507062792778015,
+            "mean_beta": 0.6496648788452148,
+            "mean_rho": 1.0017932653427124
+          }
+        },
+        "macro": {
+          "mode": "delta_innovation",
+          "level": "macro",
+          "steps": 1500,
+          "batch_size": 256,
+          "lr": 0.0008,
+          "param_count": 12552743,
+          "elapsed_s": 240.03086100006476,
+          "final_loss": 1.7243794202804565,
+          "last_metrics": {
+            "loss_total": 1.7243794202804565,
+            "loss_prior": -0.05591496825218201,
+            "loss_vel": 2.743896007537842,
+            "loss_geo_win": 0.8907920718193054,
+            "loss_rho": 0.002566726878285408,
+            "loss_bg": 0.035197943449020386,
+            "loss_synth": 0.23386713862419128,
+            "loss_repel": 0.04745396599173546,
+            "loss_scorer": 0.03074142523109913,
+            "mode_entropy": 1.3769712448120117,
+            "mean_alpha": 0.1703963279724121,
+            "mean_beta": 0.649895191192627,
+            "mean_rho": 0.9820170402526855
+          }
+        }
+      },
+      "val_micro": {
+        "n_items": 2674,
+        "n_with_prev": 2274,
+        "param_count": 12552743,
+        "top1_wht_cos": 0.4657934606075287,
+        "oracle_best4_wht_cos": 0.5173380970954895,
+        "oracle_gap": 0.051544636487960815,
+        "copy_prev_trap": 0.5932278037071228,
+        "mean_branch_trap": 0.7060246467590332,
+        "any_of_k_escape_rate": 0.5162708759307861,
+        "pair_cos_mean": 0.2671647844892803,
+        "pair_cos_p10": 0.010461231321096458,
+        "pair_cos_p50": 0.2586517632007599,
+        "pair_cos_p90": 0.528402990102768,
+        "gt_par_E": 0.14896319806575775,
+        "pred_par_E": 0.26476699113845825,
+        "par_E_ratio": 1.777398676830102,
+        "orth_dir_cos_top1": 0.3839835226535797,
+        "orth_dir_cos_oracle": 0.4423809349536896,
+        "parallel_contrib_top1": 0.15372280776500702,
+        "orthogonal_contrib_top1": 0.31207069754600525,
+        "oracle_acc": 0.6260284185409546,
+        "branch_load_ema": [
+          0.24239929020404816,
+          0.213494211435318,
+          0.2580430209636688,
+          0.2860632836818695
+        ],
+        "branch_load_entropy": 1.3807597160339355,
+        "selected_branch_hist": [
+          0.21839940547943115,
+          0.13687360286712646,
+          0.30777859687805176,
+          0.3369483947753906
+        ],
+        "mean_alpha": 0.2871163487434387,
+        "mean_beta": 0.6493276357650757,
+        "mean_rho": 0.9456384181976318,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_macro": {
+        "n_items": 1011,
+        "n_with_prev": 611,
+        "param_count": 12552743,
+        "top1_wht_cos": 0.3998414874076843,
+        "oracle_best4_wht_cos": 0.5037305355072021,
+        "oracle_gap": 0.10388904809951782,
+        "copy_prev_trap": 0.6628478169441223,
+        "mean_branch_trap": 0.7868248820304871,
+        "any_of_k_escape_rate": 0.5351881980895996,
+        "pair_cos_mean": 0.24939383186047276,
+        "pair_cos_p10": -0.00813745940104127,
+        "pair_cos_p50": 0.2542050629854202,
+        "pair_cos_p90": 0.495900496840477,
+        "gt_par_E": 0.23864489793777466,
+        "pred_par_E": 0.26977014541625977,
+        "par_E_ratio": 1.1304249441217924,
+        "orth_dir_cos_top1": 0.25284990668296814,
+        "orth_dir_cos_oracle": 0.35137447714805603,
+        "parallel_contrib_top1": 0.20909935235977173,
+        "orthogonal_contrib_top1": 0.1907421499490738,
+        "oracle_acc": 0.5479723215103149,
+        "branch_load_ema": [
+          0.19900837540626526,
+          0.2519228458404541,
+          0.25502079725265503,
+          0.2940477728843689
+        ],
+        "branch_load_entropy": 1.3769712448120117,
+        "selected_branch_hist": [
+          0.1790306568145752,
+          0.21364985406398773,
+          0.27893173694610596,
+          0.3283877372741699
+        ],
+        "mean_alpha": 0.3099723756313324,
+        "mean_beta": 0.6498599648475647,
+        "mean_rho": 0.9815713167190552,
+        "pre_proj_wht_rms": 1.0
+      },
+      "val_closed_loop": {
+        "n_prompts": 16,
+        "mean_rt_cos": 0.7583994230565926,
+        "gen_vs_gt_zgod_cos": 0.5348801612854004,
+        "val_closed_loop_sem_r1": 0.3125,
+        "entity_recall": 0.38271604938271603,
+        "distinct_bigram_ratio": 0.6356206354633227,
+        "non_stutter": 0.9909954043493149,
+        "utf8_valid_rate": 1.0,
+        "runaway_rate": 0.4375,
+        "mean_stop_beat": 10.1875,
+        "copy_prev_trap_cl": 0.8231292517006803,
+        "mean_adj_beat_cos_cl": 0.3594063765743152,
+        "n_cl_transitions": 147
+      },
+      "showcase": [
+        {
+          "tag": "zh_direct_qa",
+          "lang": "zh",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "actual_think_beats": 6,
+          "decoded_think": "嗯，问用户是指用何足 | 量更称， | if = 1 = 5 num度复sum= 18. | 于是，就能被复应的情度： | def = reverse(nums= 1* |  而是有所f的进件提醒，",
+          "answer_text": "数学是希的常年的希字很多是一例如4，这里一下是ser查的代表h的一刻：这是rex4,列表的题的确思是： A学\"现系的结义[",
+          "mean_rt_cos": 0.6528388783335686,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_direct_qa",
+          "lang": "en",
+          "prompt": "What is the boiling point of water at standard atmospheric pressure?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "The boiling of the atmospheric that is boiling standard atmospheric point boiling, str, and the boiling point of the ",
+          "mean_rt_cos": 0.8420403823256493,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "zh_logic_math",
+          "lang": "zh",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "actual_think_beats": 6,
+          "decoded_think": "好我，我现在解决这个问题 | ，是精空营成清a小 | 为30, result= 124时5时0*4, |  result_result = string = 13时 =310*0. |  result_3_string_string =1 = 120 =3. | string_=_string_string(1 =1 = 5\n3.",
+          "answer_text": "时程室需在140吨，方间为 140ct25分. 15 xt50分。t50 mes。20 + 2Co3室 is 2 38 c a 38) c. the following and the steps:sample",
+          "mean_rt_cos": 0.7057170048356056,
+          "utf8_valid": true,
+          "non_stutter": 0.9903846153846154
+        },
+        {
+          "tag": "zh_multihop_entity",
+          "lang": "zh",
+          "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "利于无网*c=利存A无维地网a区无\\不错v= 网aiva区平处分无传7",
+          "mean_rt_cos": 0.6604631617665291,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        },
+        {
+          "tag": "en_multihop_entity",
+          "lang": "en",
+          "prompt": "Service Atlas calls Broker Nova; Broker Nova routes to Cache Helix; Cache Helix status is throttled; Service Titan calls Cache Mira; Cache Mira status is healthy. What is the final status of Service Atlas?",
+          "actual_think_beats": 0,
+          "decoded_think": "",
+          "answer_text": "Atl service Broker cache As of calls, Service, Broker, th callled in the service to atl broker Service calls of ",
+          "mean_rt_cos": 0.7639466002583504,
+          "utf8_valid": true,
+          "non_stutter": 0.963963963963964
+        },
+        {
+          "tag": "en_code_debug",
+          "lang": "en",
+          "prompt": "In Python, nums = [1, 2, 3, 4]; res = [x * 2 for x in nums if x % 2 == 0]. What is sum(res) and why?",
+          "actual_think_beats": 6,
+          "decoded_think": "The given the following  | including\n | x == n)+(x = |  x=+))^x(== | =x)+)^(== | =[x)^积)^===",
+          "answer_text": "24 for = 283.30]",
+          "mean_rt_cos": 0.8730734065175056,
+          "utf8_valid": true,
+          "non_stutter": 1.0
+        }
+      ]
+    }
+  ],
+  "acceptance_gates": {
+    "callosum_full_u_indep4": {
+      "gate1_trap_collapse": {
+        "pass": false,
+        "rule": "micro CopyPrevTrap < 15.0% AND <= Arm0 - 10.0pp",
+        "observed": "26.9% (Arm0=8.8%)"
+      },
+      "gate2_orth_progression": {
+        "pass": false,
+        "rule": "micro orth_dir_cos >= Arm0 + 0.030 AND pred_par_E/gt_par_E < 1.80x",
+        "observed": "orth=0.563 (Arm0=0.617), par_ratio=1.86x (Arm0=1.50x)"
+      },
+      "gate3_multimodal_diversity": {
+        "pass": true,
+        "rule": "micro pair_cos < 0.65 AND branch_ent > 1.10 AND oracle_acc > 35.0%",
+        "observed": "pair_cos=0.233, ent=1.38, oracle_acc=71.3%"
+      },
+      "gate4_fidelity_and_closed_loop": {
+        "pass": false,
+        "rule": "micro top1_wht >= Arm0 - 0.010 AND CL_Trap <= Arm0 AND CL_RT >= 0.80 AND NonStut >= 90%",
+        "observed": "wht=0.621 (Arm0=0.668), CL_Trap=77.7% (Arm0=64.5%), CL_RT=0.779, NonStut=99.1%"
+      },
+      "all_passed": false,
+      "passed_count": 1
+    },
+    "callosum_delta_v0": {
+      "gate1_trap_collapse": {
+        "pass": false,
+        "rule": "micro CopyPrevTrap < 15.0% AND <= Arm0 - 10.0pp",
+        "observed": "59.3% (Arm0=8.8%)"
+      },
+      "gate2_orth_progression": {
+        "pass": false,
+        "rule": "micro orth_dir_cos >= Arm0 + 0.030 AND pred_par_E/gt_par_E < 1.80x",
+        "observed": "orth=0.384 (Arm0=0.617), par_ratio=1.78x (Arm0=1.50x)"
+      },
+      "gate3_multimodal_diversity": {
+        "pass": true,
+        "rule": "micro pair_cos < 0.65 AND branch_ent > 1.10 AND oracle_acc > 35.0%",
+        "observed": "pair_cos=0.267, ent=1.38, oracle_acc=62.6%"
+      },
+      "gate4_fidelity_and_closed_loop": {
+        "pass": false,
+        "rule": "micro top1_wht >= Arm0 - 0.010 AND CL_Trap <= Arm0 AND CL_RT >= 0.80 AND NonStut >= 90%",
+        "observed": "wht=0.466 (Arm0=0.668), CL_Trap=82.3% (Arm0=64.5%), CL_RT=0.758, NonStut=99.1%"
+      },
+      "all_passed": false,
+      "passed_count": 1
+    }
+  }
+}
