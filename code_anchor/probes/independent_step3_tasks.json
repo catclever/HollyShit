@@ -1,0 +1,1655 @@
+[
+  {
+    "task_id": "IND_01",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "备货缺口按目标库存 y 减去现有数量 x 再乘以 2 计算；如果手里货已经够用或超出目标，缺口直接记为 0，不能出负数。",
+    "en_spec": "Compute how many spare units to pack as double the gap between target stock y and on-hand count x. Should stock already meet or exceed the target, report 0 rather than a negative shortfall.",
+    "lines": [
+      [
+        0,
+        "t0 = y - x"
+      ],
+      [
+        0,
+        "t0 = t0 * 2"
+      ],
+      [
+        0,
+        "t0 = max(t0, 0)"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        3,
+        7
+      ],
+      [
+        5,
+        11
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "grade_inputs": [
+      [
+        10,
+        4
+      ],
+      [
+        7,
+        7
+      ],
+      [
+        15,
+        2
+      ],
+      [
+        4,
+        9
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        12,
+        1
+      ],
+      [
+        6,
+        6
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_02",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "总配额由基础额度 x、附加额度 y 以及固定的 4 个缓冲单位相加得出，但单次最多只能批到 64，超过部分会被截断。",
+    "en_spec": "Combine base allowance x, bonus quota y, and a flat overhead of 4 units. The allocated total is capped strictly at 64, discarding anything above that ceiling.",
+    "lines": [
+      [
+        0,
+        "t0 = x + y"
+      ],
+      [
+        0,
+        "t0 = t0 + 4"
+      ],
+      [
+        0,
+        "t0 = min(t0, 64)"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        10,
+        12
+      ],
+      [
+        5,
+        8
+      ],
+      [
+        20,
+        15
+      ]
+    ],
+    "grade_inputs": [
+      [
+        40,
+        30
+      ],
+      [
+        60,
+        0
+      ],
+      [
+        55,
+        10
+      ],
+      [
+        18,
+        22
+      ],
+      [
+        35,
+        35
+      ],
+      [
+        0,
+        61
+      ],
+      [
+        50,
+        20
+      ],
+      [
+        12,
+        18
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_03",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "先把两笔数值 x 和 y 合计起来；一旦第一笔 x 严格大于 10，就从总和里扣掉 5 作为抵扣（刚好等于 10 不扣）。",
+    "en_spec": "Start from the sum of x and y, then deduct 5 whenever x rises strictly above 10; an x of exactly 10 qualifies for no deduction.",
+    "lines": [
+      [
+        0,
+        "t0 = x + y"
+      ],
+      [
+        0,
+        "if x > 10:"
+      ],
+      [
+        1,
+        "t0 = t0 - 5"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        4,
+        7
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        6,
+        9
+      ]
+    ],
+    "grade_inputs": [
+      [
+        10,
+        3
+      ],
+      [
+        11,
+        2
+      ],
+      [
+        15,
+        5
+      ],
+      [
+        20,
+        4
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        12,
+        0
+      ],
+      [
+        3,
+        9
+      ],
+      [
+        18,
+        6
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_04",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "算一下 x 和 y 之间相差多少（不管谁大谁小，取绝对值），不过差值最多只算到 16，再大也按 16 算。",
+    "en_spec": "Measure the unsigned distance between x and y regardless of order, truncating any gap wider than 16 down to 16.",
+    "lines": [
+      [
+        0,
+        "t0 = abs(x - y)"
+      ],
+      [
+        0,
+        "t0 = min(t0, 16)"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        10,
+        4
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        15,
+        9
+      ]
+    ],
+    "grade_inputs": [
+      [
+        30,
+        5
+      ],
+      [
+        4,
+        25
+      ],
+      [
+        16,
+        0
+      ],
+      [
+        0,
+        20
+      ],
+      [
+        10,
+        15
+      ],
+      [
+        50,
+        10
+      ],
+      [
+        8,
+        12
+      ],
+      [
+        22,
+        6
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_05",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "先对 x 做整除除以 2（向下取整）；如果 x 本身是奇数，就在结果里额外加上 y，偶数则保持不变。",
+    "en_spec": "Floor-divide x by 2. When x happens to be odd, add y to that quotient; even values of x are left untouched.",
+    "lines": [
+      [
+        0,
+        "t0 = x // 2"
+      ],
+      [
+        0,
+        "if x % 2 != 0:"
+      ],
+      [
+        1,
+        "t0 = t0 + y"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        8,
+        5
+      ],
+      [
+        12,
+        3
+      ],
+      [
+        6,
+        9
+      ]
+    ],
+    "grade_inputs": [
+      [
+        7,
+        5
+      ],
+      [
+        9,
+        2
+      ],
+      [
+        4,
+        10
+      ],
+      [
+        11,
+        3
+      ],
+      [
+        5,
+        0
+      ],
+      [
+        3,
+        6
+      ],
+      [
+        10,
+        7
+      ],
+      [
+        13,
+        1
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_06",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "把 x 翻倍后再叠加 y，最后结果必须落在 0 到 100 的闭区间里：低于 0 一律抬到 0，高于 100 一律压到 100。",
+    "en_spec": "Double x and add y, then clamp the outcome to the closed interval [0, 100] so anything below 0 becomes 0 and anything above 100 becomes 100.",
+    "lines": [
+      [
+        0,
+        "t0 = x * 2"
+      ],
+      [
+        0,
+        "t0 = t0 + y"
+      ],
+      [
+        0,
+        "t0 = max(t0, 0)"
+      ],
+      [
+        0,
+        "t0 = min(t0, 100)"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        10,
+        5
+      ],
+      [
+        25,
+        10
+      ],
+      [
+        15,
+        20
+      ]
+    ],
+    "grade_inputs": [
+      [
+        -10,
+        5
+      ],
+      [
+        40,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        50,
+        0
+      ],
+      [
+        60,
+        10
+      ],
+      [
+        -5,
+        10
+      ],
+      [
+        20,
+        90
+      ],
+      [
+        30,
+        -80
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_07",
+    "family": "ambig_numeric_branch",
+    "param_types": [
+      "int",
+      "int"
+    ],
+    "zh_spec": "通常用 x 整除 y（向下取整）来分批；但如果每批大小 y 不是正数（0 或负数），就不拆分，直接把 x 原样返回。",
+    "en_spec": "Split x into batches using floor division by y, except when batch size y is zero or negative—in that case skip splitting and hand back x as is.",
+    "lines": [
+      [
+        0,
+        "if y <= 0:"
+      ],
+      [
+        1,
+        "return x"
+      ],
+      [
+        0,
+        "t0 = x // y"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        12,
+        3
+      ],
+      [
+        20,
+        4
+      ],
+      [
+        15,
+        5
+      ]
+    ],
+    "grade_inputs": [
+      [
+        10,
+        0
+      ],
+      [
+        18,
+        -2
+      ],
+      [
+        9,
+        3
+      ],
+      [
+        7,
+        -1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        25,
+        4
+      ],
+      [
+        14,
+        2
+      ],
+      [
+        6,
+        -3
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_08",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "str"
+    ],
+    "zh_spec": "把路径标题 x 去掉首尾空白、全部转成小写，并把里面的空格都换成短横线，再拼接在目录前缀 y 和斜杠 '/' 的后面。",
+    "en_spec": "Trim surrounding whitespace from title x, fold it to lowercase, swap every space for a hyphen, and attach it after prefix y followed by '/'.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip().lower()"
+      ],
+      [
+        0,
+        "t0 = t0.replace(' ', '-')"
+      ],
+      [
+        0,
+        "t0 = y + '/' + t0"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        "  Hello World  ",
+        "docs"
+      ],
+      [
+        "API Guide",
+        "v2"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "",
+        "root"
+      ],
+      [
+        "   ",
+        "base"
+      ],
+      [
+        "Get Started Now",
+        "blog"
+      ],
+      [
+        "already-slugged",
+        "app"
+      ],
+      [
+        "  TWO  SPACES ",
+        "en"
+      ],
+      [
+        "\tTab Title\n",
+        "kb"
+      ],
+      [
+        "Home Page",
+        ""
+      ],
+      [
+        "MixCase Item 1",
+        "v1"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_09",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "int"
+    ],
+    "zh_spec": "清理编号 x 时，先剥离前后空白并删掉所有短横线，再统一改为大写，最后只截取开头的 y 个字符。",
+    "en_spec": "Clean up identifier x by removing outer whitespace and every hyphen, uppercasing the remainder, and keeping only the first y characters.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip().replace('-', '')"
+      ],
+      [
+        0,
+        "t0 = t0.upper()"
+      ],
+      [
+        0,
+        "return t0[:y]"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        " ab-cd-ef ",
+        4
+      ],
+      [
+        "x-yz-12",
+        3
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "  a-b-c  ",
+        0
+      ],
+      [
+        "nohyphen",
+        4
+      ],
+      [
+        "--k9-m2--",
+        10
+      ],
+      [
+        "   ",
+        2
+      ],
+      [
+        "zz-10-yy",
+        5
+      ],
+      [
+        "q-r-s-t",
+        2
+      ],
+      [
+        "\tref-42\n",
+        5
+      ],
+      [
+        "abc-def",
+        6
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_10",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "str"
+    ],
+    "zh_spec": "忽略大小写来查词：先把 x 转成小写并删掉其中所有空格，把 y 去掉首尾空白并转成小写，再看后者是不是前者的子串（返回布尔值）。",
+    "en_spec": "Perform a loose containment check: lowercase x with all spaces stripped out, lowercase y with outer whitespace trimmed, and report True if the cleaned y appears inside the cleaned x.",
+    "lines": [
+      [
+        0,
+        "t0 = x.lower().replace(' ', '')"
+      ],
+      [
+        0,
+        "t1 = y.strip().lower()"
+      ],
+      [
+        0,
+        "return t1 in t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        "Hello World",
+        " lowor "
+      ],
+      [
+        "Py Test",
+        "XYZ"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "A B C D",
+        "bc"
+      ],
+      [
+        "Data Hub",
+        "  HUB"
+      ],
+      [
+        "Open Source",
+        "close"
+      ],
+      [
+        "",
+        "a"
+      ],
+      [
+        "   ",
+        ""
+      ],
+      [
+        "One Two",
+        "one two"
+      ],
+      [
+        "AlphaBeta",
+        "phab"
+      ],
+      [
+        "Track 09",
+        "k0"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_11",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "str"
+    ],
+    "zh_spec": "把标签前缀 y 变成大写，后面接一个冒号 ':'；正文 x 则去掉前后空白、把逗号换成冒号，并且清除里面所有空格，最后拼成一体。",
+    "en_spec": "Uppercase label y and follow it with a colon ':'. For body text x, strip outer whitespace, turn every comma into a colon, delete all spaces, and append it to that prefix.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip().replace(',', ':')"
+      ],
+      [
+        0,
+        "t0 = t0.replace(' ', '')"
+      ],
+      [
+        0,
+        "return y.upper() + ':' + t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        "a, b, c ",
+        "tag"
+      ],
+      [
+        "1, 2",
+        "id"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "",
+        "k"
+      ],
+      [
+        "  x,  y  ",
+        "grp"
+      ],
+      [
+        "nocomma here",
+        "lbl"
+      ],
+      [
+        "a,,b",
+        "Mix"
+      ],
+      [
+        "   ",
+        "empty"
+      ],
+      [
+        "10,20,30",
+        "nums"
+      ],
+      [
+        "\tred, blue\n",
+        "c"
+      ],
+      [
+        "solo",
+        ""
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_12",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "int"
+    ],
+    "zh_spec": "先剔除 x 两端的多余空白，再跳过开头的 y 个字符留下后缀，最后把后缀里的句点 '.' 替换成下划线 '_' 并转为小写。",
+    "en_spec": "Strip outer whitespace from x first, drop the leading y characters, then lowercase the remaining suffix while converting every period '.' into an underscore '_'.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip()"
+      ],
+      [
+        0,
+        "t0 = t0[y:]"
+      ],
+      [
+        0,
+        "return t0.replace('.', '_').lower()"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        "  PRE.File.TXT",
+        4
+      ],
+      [
+        "v1.Data.CSV  ",
+        3
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "  A.B.C  ",
+        0
+      ],
+      [
+        "short",
+        10
+      ],
+      [
+        "   ",
+        1
+      ],
+      [
+        "PKG.Mod.Py",
+        4
+      ],
+      [
+        "  NO_DOTS",
+        2
+      ],
+      [
+        "X..Y.Z",
+        1
+      ],
+      [
+        "\t00.Log.Old\n",
+        3
+      ],
+      [
+        "Keep.All",
+        0
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_13",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "str"
+    ],
+    "zh_spec": "先把 x 去掉两端空白并转小写，再把下划线 '_' 改成短横线 '-'。如果结果里已经含有字母 'a' 就直接返回；否则在前面补上 y。",
+    "en_spec": "Trim x, convert it to lowercase, and replace underscores '_' with hyphens '-'. Leave that result untouched if it contains 'a'; otherwise prepend y.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip().lower()"
+      ],
+      [
+        0,
+        "t1 = t0.replace('_', '-')"
+      ],
+      [
+        0,
+        "if 'a' in t1:"
+      ],
+      [
+        1,
+        "return t1"
+      ],
+      [
+        0,
+        "return y + t1"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        " Alpha_One ",
+        "pre-"
+      ],
+      [
+        "Beta_2",
+        "k:"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "  Old_Item ",
+        "new-"
+      ],
+      [
+        "NO_HIT",
+        "x_"
+      ],
+      [
+        "  A_B  ",
+        "zz"
+      ],
+      [
+        "",
+        "0-"
+      ],
+      [
+        "only_u",
+        "pre:"
+      ],
+      [
+        "has_a_here",
+        "drop-"
+      ],
+      [
+        "\tC_D\n",
+        "m/"
+      ],
+      [
+        "   ",
+        "fb"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_14",
+    "family": "multi_edit_string",
+    "param_types": [
+      "str",
+      "str"
+    ],
+    "zh_spec": "规范化资源键 x：去掉首尾空白，斜杠 '/' 改下划线 '_'，冒号 ':' 改短横线 '-'。若处理完变成空串就返回 '0'；否则在末尾接上下划线 '_' 和小写的 y。",
+    "en_spec": "Normalize key x by trimming outer whitespace, swapping '/' for '_', and swapping ':' for '-'. Return '0' if nothing remains; otherwise append '_' followed by lowercased y.",
+    "lines": [
+      [
+        0,
+        "t0 = x.strip().replace('/', '_')"
+      ],
+      [
+        0,
+        "t0 = t0.replace(':', '-')"
+      ],
+      [
+        0,
+        "if t0 == '':"
+      ],
+      [
+        1,
+        "return '0'"
+      ],
+      [
+        0,
+        "return t0 + '_' + y.lower()"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        "  a/b:1  ",
+        "DEV"
+      ],
+      [
+        "src/main",
+        "Prod"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        "   ",
+        "QA"
+      ],
+      [
+        "",
+        "STAGE"
+      ],
+      [
+        "only",
+        "X"
+      ],
+      [
+        "a:b:c",
+        "ENV"
+      ],
+      [
+        "x/y/z",
+        "TEST"
+      ],
+      [
+        " / : ",
+        "UP"
+      ],
+      [
+        "Mix/Key:9",
+        "Beta"
+      ],
+      [
+        "\t \n",
+        "DEV"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_15",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "list[int]",
+      "int"
+    ],
+    "zh_spec": "遍历整数列表 x，统计里面严格小于阈值 y 的元素一共有多少个（等于 y 不算在内）。",
+    "en_spec": "Scan through integer list x and tally how many entries fall strictly below threshold y, excluding values equal to y.",
+    "lines": [
+      [
+        0,
+        "t0 = 0"
+      ],
+      [
+        0,
+        "for t1 in x:"
+      ],
+      [
+        1,
+        "if t1 < y:"
+      ],
+      [
+        2,
+        "t0 += 1"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        [
+          1,
+          5,
+          3,
+          8
+        ],
+        4
+      ],
+      [
+        [
+          10,
+          2,
+          7
+        ],
+        5
+      ]
+    ],
+    "grade_inputs": [
+      [
+        [],
+        3
+      ],
+      [
+        [
+          4,
+          4,
+          4
+        ],
+        4
+      ],
+      [
+        [
+          -5,
+          -1,
+          0,
+          2
+        ],
+        0
+      ],
+      [
+        [
+          9,
+          10,
+          11
+        ],
+        5
+      ],
+      [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        10
+      ],
+      [
+        [
+          7
+        ],
+        7
+      ],
+      [
+        [
+          -3,
+          -2,
+          -1
+        ],
+        -1
+      ],
+      [
+        [
+          0,
+          0,
+          1,
+          -1,
+          2
+        ],
+        1
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_16",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "list[int]",
+      "int"
+    ],
+    "zh_spec": "把列表 x 里所有不低于 y（大于或等于 y）的整数挑出来求和；如果没有满足条件的项，总和就是 0。",
+    "en_spec": "Total up every number in list x that meets or exceeds y; if nothing qualifies, the sum is 0.",
+    "lines": [
+      [
+        0,
+        "t0 = 0"
+      ],
+      [
+        0,
+        "for t1 in x:"
+      ],
+      [
+        1,
+        "if t1 >= y:"
+      ],
+      [
+        2,
+        "t0 += t1"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        [
+          2,
+          6,
+          4,
+          9
+        ],
+        4
+      ],
+      [
+        [
+          1,
+          3,
+          5
+        ],
+        6
+      ]
+    ],
+    "grade_inputs": [
+      [
+        [],
+        0
+      ],
+      [
+        [
+          5,
+          5,
+          2
+        ],
+        5
+      ],
+      [
+        [
+          -4,
+          -2,
+          0,
+          3
+        ],
+        -2
+      ],
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        10
+      ],
+      [
+        [
+          8,
+          9,
+          10
+        ],
+        8
+      ],
+      [
+        [
+          -1,
+          -5,
+          -3
+        ],
+        -1
+      ],
+      [
+        [
+          4
+        ],
+        4
+      ],
+      [
+        [
+          0,
+          6,
+          -2,
+          6
+        ],
+        1
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_17",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "list[int]",
+      "int"
+    ],
+    "zh_spec": "将整数列表 x 中所有值不等于 y 的元素累加起来，遇到等于 y 的项直接跳过。",
+    "en_spec": "Add together all elements of integer list x except those equal to y, skipping every occurrence of y.",
+    "lines": [
+      [
+        0,
+        "t0 = 0"
+      ],
+      [
+        0,
+        "for t1 in x:"
+      ],
+      [
+        1,
+        "if t1 != y:"
+      ],
+      [
+        2,
+        "t0 += t1"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        [
+          3,
+          5,
+          3,
+          2
+        ],
+        3
+      ],
+      [
+        [
+          1,
+          4,
+          6
+        ],
+        2
+      ]
+    ],
+    "grade_inputs": [
+      [
+        [],
+        1
+      ],
+      [
+        [
+          7,
+          7,
+          7
+        ],
+        7
+      ],
+      [
+        [
+          0,
+          4,
+          0,
+          -2
+        ],
+        0
+      ],
+      [
+        [
+          -3,
+          5,
+          -3,
+          1
+        ],
+        -3
+      ],
+      [
+        [
+          9
+        ],
+        9
+      ],
+      [
+        [
+          9
+        ],
+        4
+      ],
+      [
+        [
+          2,
+          2,
+          8,
+          -1,
+          2
+        ],
+        2
+      ],
+      [
+        [
+          10,
+          -10,
+          5
+        ],
+        5
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_18",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "dict",
+      "str"
+    ],
+    "zh_spec": "查字典 x 里键 y 对应的整数值：如果键不存在直接返回 0；只要键存在，就在它的值上额外加上字典当前的键总数 len(x)（即使原来的值是 0 也要加）。",
+    "en_spec": "Look up key y in mapping x. Whenever the key is absent, return 0; if it exists (even with a stored value of 0), add the mapping's key count len(x) to that value.",
+    "lines": [
+      [
+        0,
+        "t0 = x.get(y, 0)"
+      ],
+      [
+        0,
+        "if y in x:"
+      ],
+      [
+        1,
+        "t0 = t0 + len(x)"
+      ],
+      [
+        0,
+        "return t0"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        {
+          "a": 3,
+          "b": 5
+        },
+        "a"
+      ],
+      [
+        {
+          "k": 2
+        },
+        "m"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        {},
+        "a"
+      ],
+      [
+        {
+          "a": 0,
+          "b": 4
+        },
+        "a"
+      ],
+      [
+        {
+          "x": 7,
+          "y": 8,
+          "z": 9
+        },
+        "w"
+      ],
+      [
+        {
+          "p": -2,
+          "q": 1
+        },
+        "p"
+      ],
+      [
+        {
+          "only": 5
+        },
+        "only"
+      ],
+      [
+        {
+          "only": 5
+        },
+        "other"
+      ],
+      [
+        {
+          "m": 0
+        },
+        "m"
+      ],
+      [
+        {
+          "c": 1,
+          "d": 2,
+          "e": 3,
+          "f": 4
+        },
+        "e"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_19",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "dict",
+      "str"
+    ],
+    "zh_spec": "从字符串字典 x 中取出键 y 对应的文本，键不存在时当作空串 '' 处理；随后去掉首尾空白并转成大写返回。",
+    "en_spec": "Fetch string entry y from dictionary x, defaulting to '' when the key is missing, then trim outer whitespace and convert the text to uppercase.",
+    "lines": [
+      [
+        0,
+        "t0 = x.get(y, '')"
+      ],
+      [
+        0,
+        "t0 = t0.strip()"
+      ],
+      [
+        0,
+        "return t0.upper()"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        {
+          "host": "  api "
+        },
+        "host"
+      ],
+      [
+        {
+          "host": "web"
+        },
+        "port"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        {},
+        "name"
+      ],
+      [
+        {
+          "name": "   "
+        },
+        "name"
+      ],
+      [
+        {
+          "env": "prod",
+          "mode": "dev"
+        },
+        "missing"
+      ],
+      [
+        {
+          "code": "OK"
+        },
+        "code"
+      ],
+      [
+        {
+          "path": " /a/b \n"
+        },
+        "path"
+      ],
+      [
+        {
+          "msg": ""
+        },
+        "msg"
+      ],
+      [
+        {
+          "tag": "v1-rc",
+          "owner": "qa"
+        },
+        "owner"
+      ],
+      [
+        {
+          "k": "\tMixCase "
+        },
+        "k"
+      ]
+    ]
+  },
+  {
+    "task_id": "IND_20",
+    "family": "list_loop_and_dict",
+    "param_types": [
+      "dict",
+      "str"
+    ],
+    "zh_spec": "先拷贝一份字典 x 以免改动原对象；如果键 y 确实存在于拷贝中，就直接返回它对应的值（哪怕值本身是 None 或 0）；如果键不存在，就返回字典当前的条目数。",
+    "en_spec": "Work on a shallow copy of mapping x. Should key y be present, return its mapped value verbatim (even if that value is None or 0); otherwise return how many entries the mapping holds.",
+    "lines": [
+      [
+        0,
+        "t0 = x.copy()"
+      ],
+      [
+        0,
+        "if y in t0:"
+      ],
+      [
+        1,
+        "return t0[y]"
+      ],
+      [
+        0,
+        "return len(t0)"
+      ]
+    ],
+    "prompt_inputs": [
+      [
+        {
+          "a": 10,
+          "b": 20
+        },
+        "a"
+      ],
+      [
+        {
+          "a": 10,
+          "b": 20
+        },
+        "c"
+      ]
+    ],
+    "grade_inputs": [
+      [
+        {},
+        "x"
+      ],
+      [
+        {
+          "k": null,
+          "m": 1
+        },
+        "k"
+      ],
+      [
+        {
+          "k": 0,
+          "m": 1
+        },
+        "k"
+      ],
+      [
+        {
+          "k": "",
+          "m": 1
+        },
+        "k"
+      ],
+      [
+        {
+          "a": 1,
+          "b": 2,
+          "c": 3
+        },
+        "z"
+      ],
+      [
+        {
+          "tag": "ok"
+        },
+        "tag"
+      ],
+      [
+        {
+          "neg": -7,
+          "pos": 7
+        },
+        "neg"
+      ],
+      [
+        {
+          "solo": 42
+        },
+        "other"
+      ]
+    ]
+  }
+]
