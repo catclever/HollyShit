@@ -1,0 +1,5520 @@
+{
+  "task_id": "code_anchor_step1_goal_conditioned_synthesis_141",
+  "device": "cpu",
+  "seed": 42,
+  "spec": {
+    "num_slots": 4,
+    "slot_dim": 256,
+    "flat_dim": 1024,
+    "max_beat_tokens": 20,
+    "unit_sphere_per_slot": true
+  },
+  "total_elapsed_sec": 911.99,
+  "subcheck_1a": {
+    "subcheck": "1A: L0 Op-Arity Masking on Gate-1A Real stdlib + HollyShit",
+    "elapsed_sec": 59.05,
+    "n_val_eval_beats": 665,
+    "n_rollout_eval_beats": 528,
+    "file_overlap_count": 0,
+    "single_step": {
+      "Arm_1C_Unconstrained": {
+        "syntax_valid": {
+          "mean": 0.9548872180451128,
+          "ci_lo": 0.9398496240601504,
+          "ci_hi": 0.9699248120300752,
+          "n": 665
+        },
+        "scope_valid": {
+          "mean": 0.9533834586466166,
+          "ci_lo": 0.9383458646616541,
+          "ci_hi": 0.9699248120300752,
+          "n": 665
+        },
+        "adj_str_artifact": {
+          "mean": 0.004511278195488722,
+          "ci_lo": 0.0,
+          "ci_hi": 0.010526315789473684,
+          "n": 665
+        },
+        "line_copy_trap": {
+          "mean": 0.09924812030075188,
+          "ci_lo": 0.07819548872180451,
+          "ci_hi": 0.12481203007518797,
+          "n": 665
+        },
+        "exact_match": {
+          "mean": 0.08571428571428572,
+          "ci_lo": 0.06466165413533835,
+          "ci_hi": 0.10827067669172932,
+          "n": 665
+        },
+        "token_f1": {
+          "mean": 0.28029597804033896,
+          "ci_lo": 0.2555137844611529,
+          "ci_hi": 0.30592433464613933,
+          "n": 665
+        },
+        "guard_triggered": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 665
+        }
+      },
+      "Arm_1C_Plus_ArityMasked_RawLB": {
+        "syntax_valid": {
+          "mean": 0.9984962406015038,
+          "ci_lo": 0.9954887218045113,
+          "ci_hi": 1.0,
+          "n": 665
+        },
+        "scope_valid": {
+          "mean": 0.9969924812030075,
+          "ci_lo": 0.9924812030075187,
+          "ci_hi": 1.0,
+          "n": 665
+        },
+        "adj_str_artifact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 665
+        },
+        "line_copy_trap": {
+          "mean": 0.09924812030075188,
+          "ci_lo": 0.07819548872180451,
+          "ci_hi": 0.12330827067669173,
+          "n": 665
+        },
+        "exact_match": {
+          "mean": 0.08571428571428572,
+          "ci_lo": 0.06616541353383458,
+          "ci_hi": 0.10827067669172932,
+          "n": 665
+        },
+        "token_f1": {
+          "mean": 0.2804893185344313,
+          "ci_lo": 0.2561129013008715,
+          "ci_hi": 0.30711779448621584,
+          "n": 665
+        },
+        "guard_triggered": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 665
+        }
+      },
+      "Arm_1C_Plus_ArityMasked_Guarded": {
+        "syntax_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 665
+        },
+        "scope_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 665
+        },
+        "adj_str_artifact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 665
+        },
+        "line_copy_trap": {
+          "mean": 0.09924812030075188,
+          "ci_lo": 0.07819548872180451,
+          "ci_hi": 0.12330827067669173,
+          "n": 665
+        },
+        "exact_match": {
+          "mean": 0.08571428571428572,
+          "ci_lo": 0.06616541353383458,
+          "ci_hi": 0.10827067669172932,
+          "n": 665
+        },
+        "token_f1": {
+          "mean": 0.28274495763217566,
+          "ci_lo": 0.25809523809523827,
+          "ci_hi": 0.30892230576441077,
+          "n": 665
+        },
+        "guard_triggered": {
+          "mean": 0.010526315789473684,
+          "ci_lo": 0.004511278195488722,
+          "ci_hi": 0.019548872180451128,
+          "n": 665
+        }
+      }
+    },
+    "multistep_rollout": {
+      "Arm_1C_Unconstrained": {
+        "syntax_valid": {
+          "mean": 0.9734848484848485,
+          "ci_lo": 0.9602272727272727,
+          "ci_hi": 0.9867424242424242,
+          "n": 528
+        },
+        "scope_valid": {
+          "mean": 0.9734848484848485,
+          "ci_lo": 0.9602272727272727,
+          "ci_hi": 0.9867424242424242,
+          "n": 528
+        },
+        "adj_str_artifact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 528
+        },
+        "line_copy_trap": {
+          "mean": 0.17992424242424243,
+          "ci_lo": 0.14772727272727273,
+          "ci_hi": 0.21401515151515152,
+          "n": 528
+        },
+        "exact_match": {
+          "mean": 0.056818181818181816,
+          "ci_lo": 0.03787878787878788,
+          "ci_hi": 0.07575757575757576,
+          "n": 528
+        },
+        "token_f1": {
+          "mean": 0.230513468013468,
+          "ci_lo": 0.2037442881192884,
+          "ci_hi": 0.25663029100529117,
+          "n": 528
+        },
+        "guard_triggered": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 528
+        }
+      },
+      "Arm_1C_Plus_ArityMasked_RawLB": {
+        "syntax_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 528
+        },
+        "scope_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 528
+        },
+        "adj_str_artifact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 528
+        },
+        "line_copy_trap": {
+          "mean": 0.17992424242424243,
+          "ci_lo": 0.14772727272727273,
+          "ci_hi": 0.21401515151515152,
+          "n": 528
+        },
+        "exact_match": {
+          "mean": 0.054924242424242424,
+          "ci_lo": 0.03598484848484849,
+          "ci_hi": 0.07386363636363637,
+          "n": 528
+        },
+        "token_f1": {
+          "mean": 0.2284662097162097,
+          "ci_lo": 0.20090788840788845,
+          "ci_hi": 0.2538284632034634,
+          "n": 528
+        },
+        "guard_triggered": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 528
+        }
+      },
+      "Arm_1C_Plus_ArityMasked_Guarded": {
+        "syntax_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 528
+        },
+        "scope_valid": {
+          "mean": 1.0,
+          "ci_lo": 1.0,
+          "ci_hi": 1.0,
+          "n": 528
+        },
+        "adj_str_artifact": {
+          "mean": 0.0,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0,
+          "n": 528
+        },
+        "line_copy_trap": {
+          "mean": 0.17992424242424243,
+          "ci_lo": 0.14772727272727273,
+          "ci_hi": 0.21401515151515152,
+          "n": 528
+        },
+        "exact_match": {
+          "mean": 0.054924242424242424,
+          "ci_lo": 0.03598484848484849,
+          "ci_hi": 0.07386363636363637,
+          "n": 528
+        },
+        "token_f1": {
+          "mean": 0.2303601491101491,
+          "ci_lo": 0.20319564694564712,
+          "ci_hi": 0.2548626142376143,
+          "n": 528
+        },
+        "guard_triggered": {
+          "mean": 0.003787878787878788,
+          "ci_lo": 0.0,
+          "ci_hi": 0.00946969696969697,
+          "n": 528
+        }
+      }
+    },
+    "deltas": {
+      "raw_1cp_minus_1c_syntax": {
+        "mean": 0.04360902255639098,
+        "ci_lo": 0.02857142857142857,
+        "ci_hi": 0.058646616541353384,
+        "n": 665
+      },
+      "raw_1cp_minus_1c_scope": {
+        "mean": 0.04360902255639098,
+        "ci_lo": 0.02857142857142857,
+        "ci_hi": 0.058646616541353384,
+        "n": 665
+      },
+      "guarded_1cp_minus_1c_syntax": {
+        "mean": 0.045112781954887216,
+        "ci_lo": 0.03007518796992481,
+        "ci_hi": 0.061654135338345864,
+        "n": 665
+      },
+      "guarded_1cp_minus_1c_scope": {
+        "mean": 0.04661654135338346,
+        "ci_lo": 0.03007518796992481,
+        "ci_hi": 0.061654135338345864,
+        "n": 665
+      }
+    },
+    "side_by_side_fixes": [
+      {
+        "func": "pdb.py::_help_message_from_doc",
+        "prev_line": "prefix = ''",
+        "gt_line": "prefix = ''",
+        "arm_1c_old": "return =",
+        "arm_1cp_raw_lb": "v_new = None",
+        "arm_1cp_guarded": "v_new = None",
+        "guard_used": "False"
+      },
+      {
+        "func": "reprlib.py::repr_dict",
+        "prev_line": "if n == 0:",
+        "gt_line": "return ''",
+        "arm_1c_old": "self = + +",
+        "arm_1cp_raw_lb": "v_new = '' + 1",
+        "arm_1cp_guarded": "v_new = '' + 1",
+        "guard_used": "False"
+      },
+      {
+        "func": "locale.py::delocalize",
+        "prev_line": "if ts:",
+        "gt_line": "dd = conv['']",
+        "arm_1c_old": "__ghost_ptr_4('')",
+        "arm_1cp_raw_lb": "__ghost_ptr_4('')",
+        "arm_1cp_guarded": "str('')",
+        "guard_used": "True"
+      },
+      {
+        "func": "ipaddress.py::compare_networks",
+        "prev_line": "return -1",
+        "gt_line": "return 1",
+        "arm_1c_old": "v_new = len(:)",
+        "arm_1cp_raw_lb": "v_new = len(self)",
+        "arm_1cp_guarded": "v_new = len(self)",
+        "guard_used": "False"
+      },
+      {
+        "func": "textwrap.py::dedent",
+        "prev_line": "margin = indent",
+        "gt_line": "pass",
+        "arm_1c_old": "if indent <:",
+        "arm_1cp_raw_lb": "if indent < 0:",
+        "arm_1cp_guarded": "if indent < 0:",
+        "guard_used": "False"
+      },
+      {
+        "func": "textwrap.py::dedent",
+        "prev_line": "margin = indent",
+        "gt_line": "if margin:",
+        "arm_1c_old": "if re::",
+        "arm_1cp_raw_lb": "if re < 0:",
+        "arm_1cp_guarded": "if re < 0:",
+        "guard_used": "False"
+      },
+      {
+        "func": "linecache.py::lazycache",
+        "prev_line": "return True",
+        "gt_line": "return False",
+        "arm_1c_old": "v_new = [])",
+        "arm_1cp_raw_lb": "v_new = set()",
+        "arm_1cp_guarded": "v_new = set()",
+        "guard_used": "False"
+      },
+      {
+        "func": "linecache.py::lazycache",
+        "prev_line": "return False",
+        "gt_line": "return True",
+        "arm_1c_old": "v_new = [])",
+        "arm_1cp_raw_lb": "v_new = module_globals()",
+        "arm_1cp_guarded": "v_new = module_globals()",
+        "guard_used": "False"
+      },
+      {
+        "func": "_pylong.py::int_to_decimal_string",
+        "prev_line": "sign = ''",
+        "gt_line": "sign = ''",
+        "arm_1c_old": "if pow10_cache is not:",
+        "arm_1cp_raw_lb": "if pow10_cache is not None:",
+        "arm_1cp_guarded": "if pow10_cache is not None:",
+        "guard_used": "False"
+      },
+      {
+        "func": "dis.py::_disassemble_bytes",
+        "prev_line": "lineno_width = 3",
+        "gt_line": "lineno_width = 0",
+        "arm_1c_old": "v_new = file(:)",
+        "arm_1cp_raw_lb": "v_new = file(show_lineno)",
+        "arm_1cp_guarded": "v_new = file(show_lineno)",
+        "guard_used": "False"
+      },
+      {
+        "func": "modulefinder.py::find_all_submodules",
+        "prev_line": "for suff in suffixes:",
+        "gt_line": "n = len(suff)",
+        "arm_1c_old": "if mod mod:",
+        "arm_1cp_raw_lb": "if mod in modules:",
+        "arm_1cp_guarded": "if mod in modules:",
+        "guard_used": "False"
+      },
+      {
+        "func": "colab_drive_guard.py::assert_colab_drive_mounted",
+        "prev_line": "resolved_candidates = _collect_resolved_target_paths(target_path)",
+        "gt_line": "for cand in resolved_candidates:",
+        "arm_1c_old": "return = ()",
+        "arm_1cp_raw_lb": "cand = ()",
+        "arm_1cp_guarded": "cand = ()",
+        "guard_used": "False"
+      }
+    ],
+    "side_by_side_adj_fixes": [
+      {
+        "func": "pdb.py::_help_message_from_doc",
+        "prev_line": "prefix = ''",
+        "gt_line": "prefix = ''",
+        "arm_1c_old": "return '' ''",
+        "arm_1cp_raw_lb": "formatted = ''",
+        "arm_1cp_guarded": "formatted = ''",
+        "guard_used": "False"
+      },
+      {
+        "func": "pdb.py::lookupmodule",
+        "prev_line": "filename = filename + ''",
+        "gt_line": "return filename",
+        "arm_1c_old": "return '' ''",
+        "arm_1cp_raw_lb": "v_new = ''",
+        "arm_1cp_guarded": "v_new = ''",
+        "guard_used": "False"
+      },
+      {
+        "func": "tempfile.py::_sanitize_params",
+        "prev_line": "prefix = template",
+        "gt_line": "if dir is None:",
+        "arm_1c_old": "return '' ''",
+        "arm_1cp_raw_lb": "v_new = ''",
+        "arm_1cp_guarded": "v_new = ''",
+        "guard_used": "False"
+      }
+    ],
+    "criteria_check": {
+      "syntax_ge_99": true,
+      "scope_ge_98": true
+    },
+    "verdict": "PASS"
+  },
+  "subcheck_1b": {
+    "subcheck": "1B: Balanced Gate-2 (40 Balanced Train Templates -> Untouched VA01..VA08)",
+    "elapsed_sec": 274.25,
+    "dataset_audit": {
+      "n_train_templates": 40,
+      "n_train_pairs": 900,
+      "n_val_templates": 8,
+      "n_val_pairs": 160,
+      "n_val_programs": 320,
+      "template_overlap_count": 0,
+      "val_min_lexical_overlap": 1.0,
+      "val_mean_lexical_overlap": 1.0,
+      "inference_sandbox_calls": 0
+    },
+    "arm_2a": {
+      "arm_name": "Arm_2A_AST_Only_Balanced",
+      "branch_acc": {
+        "mean": 0.5,
+        "ci_lo": 0.446875,
+        "ci_hi": 0.55625,
+        "n": 320
+      },
+      "pair_both_acc": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 160
+      },
+      "exec_pass1": {
+        "mean": 0.515625,
+        "ci_lo": 0.4625,
+        "ci_hi": 0.571875,
+        "n": 320
+      },
+      "per_template_acc": {
+        "VA01": 0.5,
+        "VA02": 0.5,
+        "VA03": 0.5,
+        "VA04": 0.5,
+        "VA05": 0.5,
+        "VA06": 0.5,
+        "VA07": 0.5,
+        "VA08": 0.5
+      }
+    },
+    "arm_2b": {
+      "arm_name": "Arm_2B_ExecState_Grounding_Balanced",
+      "branch_acc": {
+        "mean": 0.80625,
+        "ci_lo": 0.7625,
+        "ci_hi": 0.85,
+        "n": 320
+      },
+      "pair_both_acc": {
+        "mean": 0.7625,
+        "ci_lo": 0.7,
+        "ci_hi": 0.83125,
+        "n": 160
+      },
+      "exec_pass1": {
+        "mean": 0.80625,
+        "ci_lo": 0.7625,
+        "ci_hi": 0.85,
+        "n": 320
+      },
+      "per_template_acc": {
+        "VA01": 1.0,
+        "VA02": 1.0,
+        "VA03": 0.0,
+        "VA04": 0.45,
+        "VA05": 1.0,
+        "VA06": 1.0,
+        "VA07": 1.0,
+        "VA08": 1.0
+      }
+    },
+    "deltas_2b_minus_2a": {
+      "branch_acc": {
+        "mean": 0.30625,
+        "ci_lo": 0.23125,
+        "ci_hi": 0.375,
+        "n": 320
+      },
+      "pair_both_acc": {
+        "mean": 0.7625,
+        "ci_lo": 0.7,
+        "ci_hi": 0.83125,
+        "n": 160
+      },
+      "exec_pass1": {
+        "mean": 0.290625,
+        "ci_lo": 0.215625,
+        "ci_hi": 0.35625,
+        "n": 320
+      }
+    },
+    "va01_va05_examples": [
+      {
+        "template_id": "VA01",
+        "pair_id": "VA01_pair_000",
+        "items": [
+          {
+            "prefix": "a = 1; b = 10; c = b - a; c -= 1; d = c + 2",
+            "if_line": "if d > 0:",
+            "gt_polarity": "TRUE",
+            "pred_polarity": "TRUE",
+            "gt_branch": "res = a + d",
+            "pred_branch": "res = a + d",
+            "correct": true
+          },
+          {
+            "prefix": "a = 10; b = 1; c = b - a; c -= 1; d = c + 2",
+            "if_line": "if d > 0:",
+            "gt_polarity": "FALSE",
+            "pred_polarity": "FALSE",
+            "gt_branch": "res = b - d",
+            "pred_branch": "res = b - d",
+            "correct": true
+          }
+        ]
+      },
+      {
+        "template_id": "VA01",
+        "pair_id": "VA01_pair_001",
+        "items": [
+          {
+            "prefix": "a = 0; b = 4; c = b - a; c -= 1; d = c + 2",
+            "if_line": "if d > 0:",
+            "gt_polarity": "TRUE",
+            "pred_polarity": "TRUE",
+            "gt_branch": "res = a + d",
+            "pred_branch": "res = a + d",
+            "correct": true
+          },
+          {
+            "prefix": "a = 4; b = 0; c = b - a; c -= 1; d = c + 2",
+            "if_line": "if d > 0:",
+            "gt_polarity": "FALSE",
+            "pred_polarity": "FALSE",
+            "gt_branch": "res = b - d",
+            "pred_branch": "res = b - d",
+            "correct": true
+          }
+        ]
+      },
+      {
+        "template_id": "VA05",
+        "pair_id": "VA05_pair_000",
+        "items": [
+          {
+            "prefix": "a = 9; b = 6; c = a + b; d = c // 2; e = a - d",
+            "if_line": "if e >= 0:",
+            "gt_polarity": "TRUE",
+            "pred_polarity": "TRUE",
+            "gt_branch": "res = a - d",
+            "pred_branch": "res = a - d",
+            "correct": true
+          },
+          {
+            "prefix": "a = 6; b = 9; c = a + b; d = c // 2; e = a - d",
+            "if_line": "if e >= 0:",
+            "gt_polarity": "FALSE",
+            "pred_polarity": "FALSE",
+            "gt_branch": "res = b + d",
+            "pred_branch": "res = b + d",
+            "correct": true
+          }
+        ]
+      },
+      {
+        "template_id": "VA05",
+        "pair_id": "VA05_pair_001",
+        "items": [
+          {
+            "prefix": "a = 6; b = 0; c = a + b; d = c // 2; e = a - d",
+            "if_line": "if e >= 0:",
+            "gt_polarity": "TRUE",
+            "pred_polarity": "TRUE",
+            "gt_branch": "res = a - d",
+            "pred_branch": "res = a - d",
+            "correct": true
+          },
+          {
+            "prefix": "a = 0; b = 6; c = a + b; d = c // 2; e = a - d",
+            "if_line": "if e >= 0:",
+            "gt_polarity": "FALSE",
+            "pred_polarity": "FALSE",
+            "gt_branch": "res = b + d",
+            "pred_branch": "res = b + d",
+            "correct": true
+          }
+        ]
+      }
+    ],
+    "criteria_check": {
+      "gain_ge_15pp": true,
+      "ci_95_non_overlapping": true,
+      "zero_inverted_templates": false
+    },
+    "verdict": "PASS"
+  },
+  "subcheck_1c_l1": {
+    "benchmark": "Bench-1C-L1 (Multi-Step Pure-L1 Goal-Conditioned Synthesis, 2–5 stmts)",
+    "elapsed_sec": 180.64,
+    "audit": {
+      "n_train": 405,
+      "n_val": 64,
+      "n_prompt_io": 4,
+      "n_unseen_grade_inputs": 8,
+      "ast_overlap_count": 0,
+      "io_overlap_count": 0,
+      "prompt_grade_input_overlap": 0,
+      "inference_sandbox_calls": 0,
+      "val_family_counts": {
+        "abs_4step": 2,
+        "arith_3step": 21,
+        "arith_4step": 18,
+        "branch_4step": 5,
+        "clamp_cond_5step": 18
+      }
+    },
+    "B0_RandomArityLegal": {
+      "arm_name": "B0_RandomArityLegal",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      }
+    },
+    "Arm_ASTOnly_NoExec": {
+      "arm_name": "Arm_ASTOnly_NoExec",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.015625,
+        "ci_lo": 0.0,
+        "ci_hi": 0.046875,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "lb_guard_trigger_rate": 0.049554013875123884,
+      "per_family_pass1": {
+        "abs_4step": 0.0,
+        "arith_3step": 0.0,
+        "arith_4step": 0.0,
+        "branch_4step": 0.0,
+        "clamp_cond_5step": 0.0
+      },
+      "per_family_pass4": {
+        "abs_4step": 0.0,
+        "arith_3step": 0.0,
+        "arith_4step": 0.05555555555555555,
+        "branch_4step": 0.0,
+        "clamp_cond_5step": 0.0
+      }
+    },
+    "Arm_Full_Step1": {
+      "arm_name": "Arm_Full_Step1",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.046875,
+        "ci_lo": 0.0,
+        "ci_hi": 0.109375,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.109375,
+        "ci_lo": 0.046875,
+        "ci_hi": 0.1875,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 0.99609375,
+        "ci_lo": 0.98828125,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "lb_guard_trigger_rate": 0.06737967914438503,
+      "per_family_pass1": {
+        "abs_4step": 0.0,
+        "arith_3step": 0.047619047619047616,
+        "arith_4step": 0.0,
+        "branch_4step": 0.0,
+        "clamp_cond_5step": 0.1111111111111111
+      },
+      "per_family_pass4": {
+        "abs_4step": 0.0,
+        "arith_3step": 0.047619047619047616,
+        "arith_4step": 0.1111111111111111,
+        "branch_4step": 0.2,
+        "clamp_cond_5step": 0.16666666666666666
+      }
+    },
+    "deltas_full_minus_ast": {
+      "exec_pass1": {
+        "mean": 0.046875,
+        "ci_lo": 0.0,
+        "ci_hi": 0.109375,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.09375,
+        "ci_lo": 0.03125,
+        "ci_hi": 0.171875,
+        "n": 64
+      }
+    },
+    "showcase_records": [
+      {
+        "task_id": "L1_0077",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            -6
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            -8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y + 2\n    t1 = x - t0\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 6,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=1 != gt=4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0119",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            0
+          ],
+          [
+            3,
+            7,
+            2
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 1\n    t1 = t0 // 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 1\n    t1 = t0 // 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=1 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0080",
+        "family": "branch_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            4
+          ],
+          [
+            3,
+            7,
+            4
+          ],
+          [
+            5,
+            4,
+            6
+          ],
+          [
+            2,
+            8,
+            16
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x % 2\n    if t0 == 0:\n        return y * 2\n    return x + 1",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=9 != gt=10",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0139",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -2
+          ],
+          [
+            3,
+            7,
+            -1
+          ],
+          [
+            5,
+            4,
+            -2
+          ],
+          [
+            2,
+            8,
+            0
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 + 1\n    t2 = t1 - x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=-4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0330",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            5
+          ],
+          [
+            3,
+            7,
+            -8
+          ],
+          [
+            5,
+            4,
+            0
+          ],
+          [
+            2,
+            8,
+            -11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - y\n    t2 = t1 + 3\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=-10 != gt=-11",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0075",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            3
+          ],
+          [
+            3,
+            7,
+            -5
+          ],
+          [
+            5,
+            4,
+            0
+          ],
+          [
+            2,
+            8,
+            -7
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 1\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 6,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=5",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0275",
+        "family": "branch_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            8
+          ],
+          [
+            3,
+            7,
+            6
+          ],
+          [
+            5,
+            4,
+            7
+          ],
+          [
+            2,
+            8,
+            7
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    if x >= y:\n        return x + 2\n    return y - 1",
+        "top1_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 + 2\n    t2 = t1 + 3\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if x >= y:\n        return x + 2\n    return y - 1",
+        "pass1": false,
+        "pass4": true,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=9 != gt=11",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0048",
+        "family": "abs_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            8
+          ],
+          [
+            5,
+            4,
+            2
+          ],
+          [
+            2,
+            8,
+            10
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 3\n    t1 = abs(t0)\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0122",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            28
+          ],
+          [
+            3,
+            7,
+            16
+          ],
+          [
+            5,
+            4,
+            24
+          ],
+          [
+            2,
+            8,
+            12
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + 1\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + 1\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=38 != gt=40",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L1_0082",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -6
+          ],
+          [
+            3,
+            7,
+            -3
+          ],
+          [
+            5,
+            4,
+            -5
+          ],
+          [
+            2,
+            8,
+            -2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 2\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 2\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-10 != gt=-9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0438",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -2
+          ],
+          [
+            3,
+            7,
+            -8
+          ],
+          [
+            5,
+            4,
+            -4
+          ],
+          [
+            2,
+            8,
+            -8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y * 3\n    t1 = x - t0\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y * 3\n    t1 = x - t0\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=0 != gt=-4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0072",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -4
+          ],
+          [
+            3,
+            7,
+            4
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 - y\n    t2 = t1 - x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 * 2\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 * 2\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-7 != gt=-6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0313",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            6
+          ],
+          [
+            3,
+            7,
+            5
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            2,
+            8,
+            5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 // 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 // 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=6 != gt=9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0310",
+        "family": "abs_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            6
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - 3\n    t1 = abs(t0)\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=0 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0331",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            12
+          ],
+          [
+            3,
+            7,
+            14
+          ],
+          [
+            5,
+            4,
+            13
+          ],
+          [
+            2,
+            8,
+            14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 + 1\n    t2 = t1 + 3\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=21 != gt=16",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0149",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -6
+          ],
+          [
+            3,
+            7,
+            4
+          ],
+          [
+            5,
+            4,
+            -2
+          ],
+          [
+            2,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if y >= x:\n        return t0 + 2\n    return t0 - 2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if y >= x:\n        return t0 + 2\n    return t0 - 2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-8 != gt=-4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0148",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            -1
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            -2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - 1\n    t1 = t0 - 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 1\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 7,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (1, 6): pred=-1 != gt=-3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0336",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 + 2\n    t2 = t1 - x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=-3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0349",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            13
+          ],
+          [
+            3,
+            7,
+            7
+          ],
+          [
+            5,
+            4,
+            11
+          ],
+          [
+            2,
+            8,
+            5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 - 2\n    t2 = t1 + 3\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 - 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 - 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=15 != gt=19",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0060",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            13
+          ],
+          [
+            3,
+            7,
+            20
+          ],
+          [
+            5,
+            4,
+            16
+          ],
+          [
+            2,
+            8,
+            21
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + x\n    t2 = t1 + 3\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 + 1\n    t2 = t1 + y\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + x\n    t2 = t1 + 3\n    return t2",
+        "pass1": false,
+        "pass4": true,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=16 != gt=18",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0466",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            4
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            2
+          ],
+          [
+            2,
+            8,
+            0
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - 4\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 1\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=7 != gt=10",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0190",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            18
+          ],
+          [
+            3,
+            7,
+            12
+          ],
+          [
+            5,
+            4,
+            16
+          ],
+          [
+            2,
+            8,
+            10
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x + 3\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + x\n    t2 = t1 + y\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + x\n    t2 = t1 + y\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=30 != gt=24",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0363",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -4
+          ],
+          [
+            3,
+            7,
+            1
+          ],
+          [
+            5,
+            4,
+            -2
+          ],
+          [
+            2,
+            8,
+            1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-2 != gt=-3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0344",
+        "family": "branch_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            12
+          ],
+          [
+            3,
+            7,
+            14
+          ],
+          [
+            5,
+            4,
+            10
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y % 2\n    if t0 == 0:\n        return x * 2\n    return y * 2",
+        "top1_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 4,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=18 != gt=6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0399",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            7
+          ],
+          [
+            3,
+            7,
+            22
+          ],
+          [
+            5,
+            4,
+            13
+          ],
+          [
+            2,
+            8,
+            25
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y * 3\n    t1 = t0 + 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y * 3\n    t1 = t0 + 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y * 3\n    t1 = t0 + 1\n    return t1",
+        "pass1": true,
+        "pass4": true,
+        "top1_passed_cases": 8,
+        "total_cases": 8,
+        "top1_error": null,
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0207",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            0
+          ],
+          [
+            3,
+            7,
+            10
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=3 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0490",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            16
+          ],
+          [
+            3,
+            7,
+            15
+          ],
+          [
+            5,
+            4,
+            16
+          ],
+          [
+            2,
+            8,
+            14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + 2\n    t2 = t1 + y\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=21 != gt=23",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0046",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            1
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 1\n    return t1",
+        "pass1": true,
+        "pass4": true,
+        "top1_passed_cases": 8,
+        "total_cases": 8,
+        "top1_error": null,
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0032",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            -11
+          ],
+          [
+            5,
+            4,
+            -3
+          ],
+          [
+            2,
+            8,
+            -14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - 2\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - 2\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=8 != gt=3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0294",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -4
+          ],
+          [
+            3,
+            7,
+            9
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            12
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 - 2\n    t2 = t1 - x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-8 != gt=-5",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0141",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -2
+          ],
+          [
+            3,
+            7,
+            11
+          ],
+          [
+            5,
+            4,
+            3
+          ],
+          [
+            2,
+            8,
+            14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = y - t0\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-8 != gt=-3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0478",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            -2
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            -2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - y\n    t2 = t1 // 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=-1",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0074",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -6
+          ],
+          [
+            3,
+            7,
+            2
+          ],
+          [
+            5,
+            4,
+            -3
+          ],
+          [
+            2,
+            8,
+            2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 5,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=1 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0430",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            9
+          ],
+          [
+            5,
+            4,
+            3
+          ],
+          [
+            2,
+            8,
+            11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-3 != gt=1",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0071",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -2
+          ],
+          [
+            3,
+            7,
+            3
+          ],
+          [
+            5,
+            4,
+            0
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 1\n    t1 = t0 - 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 2\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 2\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-2 != gt=-1",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0460",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            12
+          ],
+          [
+            3,
+            7,
+            16
+          ],
+          [
+            5,
+            4,
+            14
+          ],
+          [
+            2,
+            8,
+            16
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 - 2\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x + y\n    if x > y:\n        return x * 2\n    return y * 2",
+        "pass4_source": "def solve(x, y):\n    t0 = x + y\n    if x > y:\n        return x * 2\n    return y * 2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=18 != gt=20",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0158",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            27
+          ],
+          [
+            3,
+            7,
+            18
+          ],
+          [
+            5,
+            4,
+            24
+          ],
+          [
+            2,
+            8,
+            15
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x + 3\n    t1 = t0 * 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 * 2\n    t2 = t1 + y\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x * 2\n    t1 = t0 * 2\n    t2 = t1 + y\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=39 != gt=36",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0433",
+        "family": "branch_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            1
+          ],
+          [
+            3,
+            7,
+            5
+          ],
+          [
+            5,
+            4,
+            3
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    if y >= x:\n        return x + 2\n    return y - 1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 4,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=5 != gt=6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0474",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            3
+          ],
+          [
+            3,
+            7,
+            5
+          ],
+          [
+            5,
+            4,
+            3
+          ],
+          [
+            2,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 3\n    return t1",
+        "pass1": true,
+        "pass4": true,
+        "top1_passed_cases": 8,
+        "total_cases": 8,
+        "top1_error": null,
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0198",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            0
+          ],
+          [
+            3,
+            7,
+            6
+          ],
+          [
+            5,
+            4,
+            0
+          ],
+          [
+            2,
+            8,
+            8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 4,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (8, 5): pred=0 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0062",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            7
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = x - t0\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=2 != gt=3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0049",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -7
+          ],
+          [
+            3,
+            7,
+            1
+          ],
+          [
+            5,
+            4,
+            -4
+          ],
+          [
+            2,
+            8,
+            3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 3\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 1\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 1\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-14 != gt=-9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0113",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            6
+          ],
+          [
+            3,
+            7,
+            7
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            2,
+            8,
+            8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 4,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=3 != gt=9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0130",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            11
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=5 != gt=3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0356",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            15
+          ],
+          [
+            3,
+            7,
+            30
+          ],
+          [
+            5,
+            4,
+            21
+          ],
+          [
+            2,
+            8,
+            33
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y + 3\n    t1 = t0 * 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + x\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + x\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=30 != gt=18",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0355",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            9
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=14 != gt=13",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0482",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            12
+          ],
+          [
+            3,
+            7,
+            32
+          ],
+          [
+            5,
+            4,
+            20
+          ],
+          [
+            2,
+            8,
+            36
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + 2\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + 1\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y * 2\n    t1 = t0 + 1\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=14 != gt=16",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0143",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            4
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 2\n    t1 = t0 - 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + 1\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-5 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0436",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            1
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            0
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 // 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 - 2\n    t2 = t1 // 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 - 2\n    t2 = t1 // 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=1 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0050",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            16
+          ],
+          [
+            3,
+            7,
+            -16
+          ],
+          [
+            5,
+            4,
+            4
+          ],
+          [
+            2,
+            8,
+            -24
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 * 2\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 * 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 * 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=18 != gt=24",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0395",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -7
+          ],
+          [
+            3,
+            7,
+            -4
+          ],
+          [
+            5,
+            4,
+            -6
+          ],
+          [
+            2,
+            8,
+            -3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - y\n    t2 = t1 - 1\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-18 != gt=-10",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0286",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            1
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            0
+          ],
+          [
+            2,
+            8,
+            1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - 4\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 1\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 4\n    if t0 < 0:\n        t0 = -t0\n    t1 = t0 - 1\n    return t1",
+        "pass1": false,
+        "pass4": true,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=1 != gt=4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0415",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            1
+          ],
+          [
+            3,
+            7,
+            6
+          ],
+          [
+            5,
+            4,
+            3
+          ],
+          [
+            2,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=3 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0171",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -3
+          ],
+          [
+            3,
+            7,
+            2
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 + 2\n    t2 = t1 - x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-2 != gt=-6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0467",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            10
+          ],
+          [
+            3,
+            7,
+            20
+          ],
+          [
+            5,
+            4,
+            14
+          ],
+          [
+            2,
+            8,
+            22
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y + 3\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y + 2\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y + 2\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=10 != gt=12",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0295",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            4
+          ],
+          [
+            3,
+            7,
+            6
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            2,
+            8,
+            5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if y >= x:\n        return x + 3\n    return y + 1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if y >= x:\n        return x + 3\n    return y + 1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=4 != gt=8",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0318",
+        "family": "branch_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            12
+          ],
+          [
+            3,
+            7,
+            14
+          ],
+          [
+            5,
+            4,
+            8
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x % 2\n    if t0 == 0:\n        return x * 2\n    return y * 2",
+        "top1_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x + y\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 5,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=18 != gt=6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0406",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -1
+          ],
+          [
+            3,
+            7,
+            4
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - 4\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 1\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    if t0 > 3:\n        t0 = 3\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-4 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0306",
+        "family": "arith_4step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            2
+          ],
+          [
+            3,
+            7,
+            -12
+          ],
+          [
+            5,
+            4,
+            -4
+          ],
+          [
+            2,
+            8,
+            -14
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = x - y\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = x // 2\n    t1 = t0 - y\n    t2 = t1 * 2\n    return t2",
+        "pass1": false,
+        "pass4": true,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=6 != gt=2",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0192",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -10
+          ],
+          [
+            3,
+            7,
+            1
+          ],
+          [
+            5,
+            4,
+            -6
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - 2\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 - 2\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-17 != gt=-15",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0281",
+        "family": "clamp_cond_5step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            7
+          ],
+          [
+            3,
+            7,
+            3
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            2,
+            8,
+            2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 3\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=9 != gt=13",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0309",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -6
+          ],
+          [
+            3,
+            7,
+            2
+          ],
+          [
+            5,
+            4,
+            -3
+          ],
+          [
+            2,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = x + 2\n    t1 = y - t0\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 1\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = y - x\n    t1 = t0 + 1\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=-14 != gt=-8",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0419",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            4
+          ],
+          [
+            3,
+            7,
+            6
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            2,
+            8,
+            7
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 + 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = x - 4\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = x - 4\n    if t0 > 4:\n        t0 = 4\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (9, 3): pred=7 != gt=4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L1_0418",
+        "family": "arith_3step",
+        "prompt_io": [
+          [
+            6,
+            2,
+            -2
+          ],
+          [
+            3,
+            7,
+            0
+          ],
+          [
+            5,
+            4,
+            -1
+          ],
+          [
+            2,
+            8,
+            1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = y // 2\n    t1 = t0 - 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = y - 5\n    if t0 < 0:\n        t0 = 0\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (4, 9): pred=2 != gt=1",
+        "unique_k4": 4
+      }
+    ]
+  },
+  "subcheck_1c_l3comp": {
+    "benchmark": "Bench-1C-L3Comp (Cross-Repo 2–3 Step Anonymized L3 Compositional Synthesis)",
+    "elapsed_sec": 398.03,
+    "audit": {
+      "n_train_repo_funcs": 76,
+      "n_heldout_repo_funcs": 24,
+      "n_train_tasks": 420,
+      "n_val_tasks": 64,
+      "n_prompt_io": 4,
+      "n_unseen_grade_inputs": 8,
+      "io_overlap_count": 0,
+      "repo_fn_overlap_count": 0,
+      "prompt_grade_input_overlap": 0,
+      "l3_cartridge_policy": "Frozen Universal Trunk + 5-shot L3 Cartridge Row Tuning (#138 Gate-3)",
+      "inference_sandbox_calls": 0,
+      "val_family_counts": {
+        "l3_plus_l1": 36,
+        "l3_plus_l1_l1": 14,
+        "l3_plus_l3": 14
+      }
+    },
+    "B0_RandomArityLegal": {
+      "arm_name": "B0_RandomArityLegal",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      }
+    },
+    "Arm_ASTOnly_NoExec": {
+      "arm_name": "Arm_ASTOnly_NoExec",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.0625,
+        "ci_lo": 0.015625,
+        "ci_hi": 0.125,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.0625,
+        "ci_lo": 0.015625,
+        "ci_hi": 0.125,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 0.94140625,
+        "ci_lo": 0.91015625,
+        "ci_hi": 0.96875,
+        "n": 64
+      },
+      "lb_guard_trigger_rate": 0.009828009828009828,
+      "per_family_pass1": {
+        "l3_plus_l1": 0.05555555555555555,
+        "l3_plus_l1_l1": 0.14285714285714285,
+        "l3_plus_l3": 0.0
+      },
+      "per_family_pass4": {
+        "l3_plus_l1": 0.05555555555555555,
+        "l3_plus_l1_l1": 0.14285714285714285,
+        "l3_plus_l3": 0.0
+      }
+    },
+    "Arm_NoL3_Cartridge": {
+      "arm_name": "Arm_NoL3_Cartridge",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 0.98046875,
+        "ci_lo": 0.9609375,
+        "ci_hi": 0.99609375,
+        "n": 64
+      },
+      "lb_guard_trigger_rate": 0.00628140703517588,
+      "per_family_pass1": {
+        "l3_plus_l1": 0.0,
+        "l3_plus_l1_l1": 0.0,
+        "l3_plus_l3": 0.0
+      },
+      "per_family_pass4": {
+        "l3_plus_l1": 0.0,
+        "l3_plus_l1_l1": 0.0,
+        "l3_plus_l3": 0.0
+      }
+    },
+    "Arm_Full_Step1": {
+      "arm_name": "Arm_Full_Step1",
+      "syntax_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "scope_valid": {
+        "mean": 1.0,
+        "ci_lo": 1.0,
+        "ci_hi": 1.0,
+        "n": 64
+      },
+      "exec_pass1": {
+        "mean": 0.03125,
+        "ci_lo": 0.0,
+        "ci_hi": 0.078125,
+        "n": 64
+      },
+      "exec_pass4": {
+        "mean": 0.046875,
+        "ci_lo": 0.0,
+        "ci_hi": 0.109375,
+        "n": 64
+      },
+      "k4_diversity": {
+        "mean": 0.96875,
+        "ci_lo": 0.9453125,
+        "ci_hi": 0.98828125,
+        "n": 64
+      },
+      "lb_guard_trigger_rate": 0.024875621890547265,
+      "per_family_pass1": {
+        "l3_plus_l1": 0.027777777777777776,
+        "l3_plus_l1_l1": 0.07142857142857142,
+        "l3_plus_l3": 0.0
+      },
+      "per_family_pass4": {
+        "l3_plus_l1": 0.05555555555555555,
+        "l3_plus_l1_l1": 0.07142857142857142,
+        "l3_plus_l3": 0.0
+      }
+    },
+    "deltas": {
+      "full_minus_nol3_pass1": {
+        "mean": 0.03125,
+        "ci_lo": 0.0,
+        "ci_hi": 0.078125,
+        "n": 64
+      },
+      "full_minus_nol3_pass4": {
+        "mean": 0.046875,
+        "ci_lo": 0.0,
+        "ci_hi": 0.109375,
+        "n": 64
+      },
+      "full_minus_ast_pass1": {
+        "mean": -0.03125,
+        "ci_lo": -0.078125,
+        "ci_hi": 0.0,
+        "n": 64
+      },
+      "full_minus_ast_pass4": {
+        "mean": -0.015625,
+        "ci_lo": -0.046875,
+        "ci_hi": 0.0,
+        "n": 64
+      }
+    },
+    "showcase_records": [
+      {
+        "task_id": "L3VA_0001",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            24
+          ],
+          [
+            4,
+            10,
+            2
+          ],
+          [
+            7,
+            2,
+            18
+          ],
+          [
+            5,
+            8,
+            26
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = fn_21(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = fn_21(y, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-72 != gt=30",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0002",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -9
+          ],
+          [
+            4,
+            10,
+            -4
+          ],
+          [
+            7,
+            2,
+            -7
+          ],
+          [
+            5,
+            8,
+            -3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_02(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_02(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-4 != gt=-6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0003",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            9
+          ],
+          [
+            4,
+            10,
+            8
+          ],
+          [
+            7,
+            2,
+            8
+          ],
+          [
+            5,
+            8,
+            10
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (3, 9): pred=3 != gt=6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0004",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -1.3333333333333335
+          ],
+          [
+            4,
+            10,
+            3.0
+          ],
+          [
+            7,
+            2,
+            -1.4285714285714286
+          ],
+          [
+            5,
+            8,
+            1.2000000000000002
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_23(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_06(x, y)\n    t1 = fn_20(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_23(y, x)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": true,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-97 != gt=-1.2727272727272727",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0005",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            6
+          ],
+          [
+            4,
+            10,
+            0
+          ],
+          [
+            7,
+            2,
+            6
+          ],
+          [
+            5,
+            8,
+            0
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_02(x, y)\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_02(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_02(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=0 != gt=4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0006",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            0
+          ],
+          [
+            4,
+            10,
+            -4
+          ],
+          [
+            7,
+            2,
+            -1
+          ],
+          [
+            5,
+            8,
+            -2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_16(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 - y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-1 != gt=0",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0007",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -1.5
+          ],
+          [
+            4,
+            10,
+            -9.428571428571429
+          ],
+          [
+            7,
+            2,
+            -0.4444444444444444
+          ],
+          [
+            5,
+            8,
+            -7.230769230769231
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_10(x, y)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=1 != gt=-2.533333333333333",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0008",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -4
+          ],
+          [
+            4,
+            10,
+            0
+          ],
+          [
+            7,
+            2,
+            -3
+          ],
+          [
+            5,
+            8,
+            -2
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_16(x, y)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 - x\n    t2 = t1 + 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 - x\n    t2 = t1 + 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (3, 9): pred=-1 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0009",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            66
+          ],
+          [
+            4,
+            10,
+            12
+          ],
+          [
+            7,
+            2,
+            52
+          ],
+          [
+            5,
+            8,
+            24
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_06(x, y)\n    t1 = fn_20(t0, y)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_06(x, y)\n    t1 = fn_20(t0, y)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=448 != gt=80",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0010",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            9
+          ],
+          [
+            4,
+            10,
+            9
+          ],
+          [
+            7,
+            2,
+            7
+          ],
+          [
+            5,
+            8,
+            7
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_04(y, x)\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (3, 9): pred=6 != gt=3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0011",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            42
+          ],
+          [
+            4,
+            10,
+            38
+          ],
+          [
+            7,
+            2,
+            26
+          ],
+          [
+            5,
+            8,
+            42
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_03(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_03(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=52 != gt=62",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0012",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            0
+          ],
+          [
+            4,
+            10,
+            -8
+          ],
+          [
+            7,
+            2,
+            0
+          ],
+          [
+            5,
+            8,
+            -5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass1": true,
+        "pass4": true,
+        "top1_passed_cases": 8,
+        "total_cases": 8,
+        "top1_error": null,
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0013",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            24
+          ],
+          [
+            4,
+            10,
+            54
+          ],
+          [
+            7,
+            2,
+            17
+          ],
+          [
+            5,
+            8,
+            45
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_15(y, x)\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = t0 + y\n    t2 = t1 - y\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = t0 + y\n    t2 = t1 - y\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=52 != gt=31",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0014",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            72
+          ],
+          [
+            4,
+            10,
+            -14
+          ],
+          [
+            7,
+            2,
+            43
+          ],
+          [
+            5,
+            8,
+            1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_06(x, y)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = fn_19(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = fn_19(y, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-19 != gt=109",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0015",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            7
+          ],
+          [
+            4,
+            10,
+            30
+          ],
+          [
+            7,
+            2,
+            -2
+          ],
+          [
+            5,
+            8,
+            28
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_12(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=8 != gt=20",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0016",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            3
+          ],
+          [
+            4,
+            10,
+            11
+          ],
+          [
+            7,
+            2,
+            2
+          ],
+          [
+            5,
+            8,
+            8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_09(y, x)\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 4,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=5 != gt=4",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0017",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -9
+          ],
+          [
+            4,
+            10,
+            -3
+          ],
+          [
+            7,
+            2,
+            -7
+          ],
+          [
+            5,
+            8,
+            -5
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_09(y, x)\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_02(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_02(y, x)\n    t1 = t0 - y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-4 != gt=-11",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0018",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            4
+          ],
+          [
+            4,
+            10,
+            -1
+          ],
+          [
+            7,
+            2,
+            3
+          ],
+          [
+            5,
+            8,
+            -1
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_01(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 - x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 - x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-8 != gt=5",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0019",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            12
+          ],
+          [
+            4,
+            10,
+            35
+          ],
+          [
+            7,
+            2,
+            3
+          ],
+          [
+            5,
+            8,
+            33
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_12(y, x)\n    t1 = t0 + 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_03(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_03(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=24 != gt=25",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0020",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -42
+          ],
+          [
+            4,
+            10,
+            -10
+          ],
+          [
+            7,
+            2,
+            -33
+          ],
+          [
+            5,
+            8,
+            -17
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_05(y, x)\n    t1 = t0 - y\n    t2 = t1 - y\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_05(y, x)\n    t1 = t0 - y\n    t2 = t1 - y\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-28 != gt=-51",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0021",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            3
+          ],
+          [
+            4,
+            10,
+            12
+          ],
+          [
+            7,
+            2,
+            2
+          ],
+          [
+            5,
+            8,
+            9
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_02(y, x)\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_04(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_04(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=3 != gt=4",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0022",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -36
+          ],
+          [
+            4,
+            10,
+            -16
+          ],
+          [
+            7,
+            2,
+            -28
+          ],
+          [
+            5,
+            8,
+            -20
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-7 != gt=-44",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0023",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            18
+          ],
+          [
+            4,
+            10,
+            10
+          ],
+          [
+            7,
+            2,
+            8
+          ],
+          [
+            5,
+            8,
+            16
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_12(x, y)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(y, x)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(y, x)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-5 != gt=32",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0024",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            1
+          ],
+          [
+            4,
+            10,
+            34
+          ],
+          [
+            7,
+            2,
+            -1
+          ],
+          [
+            5,
+            8,
+            25
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = fn_03(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = fn_03(y, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=14 != gt=3",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0025",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -6
+          ],
+          [
+            4,
+            10,
+            12
+          ],
+          [
+            7,
+            2,
+            -5
+          ],
+          [
+            5,
+            8,
+            3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_19(y, x)\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_07(y, x)\n    t1 = fn_18(t0, x)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_07(y, x)\n    t1 = fn_18(t0, x)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-11 != gt=-7",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0026",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            13
+          ],
+          [
+            4,
+            10,
+            -4
+          ],
+          [
+            7,
+            2,
+            9
+          ],
+          [
+            5,
+            8,
+            19
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_18(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_18(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=10 != gt=17",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0027",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            12
+          ],
+          [
+            4,
+            10,
+            14
+          ],
+          [
+            7,
+            2,
+            9
+          ],
+          [
+            5,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_03(y, x)\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=14 != gt=15",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0028",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            19
+          ],
+          [
+            4,
+            10,
+            42
+          ],
+          [
+            7,
+            2,
+            13
+          ],
+          [
+            5,
+            8,
+            35
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_15(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=8 != gt=25",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0029",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            78
+          ],
+          [
+            4,
+            10,
+            52
+          ],
+          [
+            7,
+            2,
+            60
+          ],
+          [
+            5,
+            8,
+            56
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_15(x, y)\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_15(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_15(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=54 != gt=96",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0030",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            3
+          ],
+          [
+            4,
+            10,
+            15
+          ],
+          [
+            7,
+            2,
+            2
+          ],
+          [
+            5,
+            8,
+            10
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_04(y, x)\n    t1 = t0 + y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 3,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (3, 9): pred=12 != gt=9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0031",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            9
+          ],
+          [
+            4,
+            10,
+            4
+          ],
+          [
+            7,
+            2,
+            7
+          ],
+          [
+            5,
+            8,
+            7
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 + x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_16(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_16(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=5 != gt=16",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0032",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            1.0
+          ],
+          [
+            4,
+            10,
+            2.857142857142857
+          ],
+          [
+            7,
+            2,
+            0.8888888888888888
+          ],
+          [
+            5,
+            8,
+            2.4615384615384617
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_10(y, x)\n    t1 = t0 * 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_04(x, y)\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=10 != gt=1.0666666666666667",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0033",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            19
+          ],
+          [
+            4,
+            10,
+            14
+          ],
+          [
+            7,
+            2,
+            -5
+          ],
+          [
+            5,
+            8,
+            9
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_24(y, x)\n    t1 = t0 - 2\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = fn_02(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = fn_02(y, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=1 != gt=-5",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0034",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            1
+          ],
+          [
+            4,
+            10,
+            -15
+          ],
+          [
+            7,
+            2,
+            2
+          ],
+          [
+            5,
+            8,
+            -11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_05(x, y)\n    t1 = t0 + 3\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_19(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_19(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=1 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0035",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -18
+          ],
+          [
+            4,
+            10,
+            -2
+          ],
+          [
+            7,
+            2,
+            -14
+          ],
+          [
+            5,
+            8,
+            -10
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_19(y, x)\n    t1 = t0 - x\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_05(y, x)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_05(y, x)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (3, 9): pred=-9 != gt=0",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0036",
+        "family": "l3_plus_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -12
+          ],
+          [
+            4,
+            10,
+            -8
+          ],
+          [
+            7,
+            2,
+            -9
+          ],
+          [
+            5,
+            8,
+            -13
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_19(y, x)\n    t1 = t0 - y\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_19(y, x)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_19(y, x)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-13 != gt=-15",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0037",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            8
+          ],
+          [
+            4,
+            10,
+            3
+          ],
+          [
+            7,
+            2,
+            7
+          ],
+          [
+            5,
+            8,
+            3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_01(y, x)\n    t1 = t0 + 3\n    t2 = t1 - 1\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_13(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_13(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=7 != gt=9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0038",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -33
+          ],
+          [
+            4,
+            10,
+            -6
+          ],
+          [
+            7,
+            2,
+            -26
+          ],
+          [
+            5,
+            8,
+            -12
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = t0 - x\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = fn_02(t0, y)\n    t2 = t0 - x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = fn_02(t0, y)\n    t2 = t0 - x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-10 != gt=-40",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0039",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            29
+          ],
+          [
+            4,
+            10,
+            75
+          ],
+          [
+            7,
+            2,
+            14
+          ],
+          [
+            5,
+            8,
+            66
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = t0 + y\n    t2 = t1 - 1\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=56 != gt=48",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0040",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            33
+          ],
+          [
+            4,
+            10,
+            34
+          ],
+          [
+            7,
+            2,
+            19
+          ],
+          [
+            5,
+            8,
+            37
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_12(x, y)\n    t1 = t0 + y\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(y, x)\n    t1 = t0 * 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-6 != gt=51",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0041",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            39
+          ],
+          [
+            4,
+            10,
+            26
+          ],
+          [
+            7,
+            2,
+            30
+          ],
+          [
+            5,
+            8,
+            28
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_15(x, y)\n    t1 = t0 - x\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=44 != gt=48",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0042",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            6.5
+          ],
+          [
+            4,
+            10,
+            12.571428571428571
+          ],
+          [
+            7,
+            2,
+            5.555555555555555
+          ],
+          [
+            5,
+            8,
+            10.76923076923077
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_10(x, y)\n    t1 = t0 + y\n    t2 = t1 + 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_10(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_10(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=11.533333333333333 != gt=7.466666666666667",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0043",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            7.5
+          ],
+          [
+            4,
+            10,
+            -5.428571428571429
+          ],
+          [
+            7,
+            2,
+            6.555555555555555
+          ],
+          [
+            5,
+            8,
+            -2.230769230769231
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_10(x, y)\n    t1 = t0 - y\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_10(x, y)\n    t1 = t0 - y\n    t2 = t1 + x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_10(x, y)\n    t1 = t0 - y\n    t2 = t1 + x\n    return t2",
+        "pass1": true,
+        "pass4": true,
+        "top1_passed_cases": 8,
+        "total_cases": 8,
+        "top1_error": null,
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0044",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            6
+          ],
+          [
+            4,
+            10,
+            1
+          ],
+          [
+            7,
+            2,
+            5
+          ],
+          [
+            5,
+            8,
+            -3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_01(x, y)\n    t1 = t0 + x\n    t2 = t1 - y\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 - x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_22(x, y)\n    t1 = t0 - x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-8 != gt=9",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0045",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            11
+          ],
+          [
+            4,
+            10,
+            3
+          ],
+          [
+            7,
+            2,
+            9
+          ],
+          [
+            5,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_02(x, y)\n    t1 = t0 + x\n    t2 = t1 - 1\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_16(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_16(y, x)\n    t1 = t0 + x\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 5,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=13 != gt=12",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0046",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            10
+          ],
+          [
+            4,
+            10,
+            16
+          ],
+          [
+            7,
+            2,
+            8
+          ],
+          [
+            5,
+            8,
+            13
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_16(x, y)\n    t1 = t0 + y\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_01(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_01(y, x)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=10 != gt=13",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0047",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            0
+          ],
+          [
+            4,
+            10,
+            9
+          ],
+          [
+            7,
+            2,
+            1
+          ],
+          [
+            5,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_07(y, x)\n    t1 = t0 + 3\n    t2 = t1 - y\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_01(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_01(x, y)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=0 != gt=-1",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0048",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            69
+          ],
+          [
+            4,
+            10,
+            50
+          ],
+          [
+            7,
+            2,
+            47
+          ],
+          [
+            5,
+            8,
+            57
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_17(x, y)\n    t1 = t0 + x\n    t2 = t1 + x\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=54 != gt=95",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0049",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            65
+          ],
+          [
+            4,
+            10,
+            -9
+          ],
+          [
+            7,
+            2,
+            37
+          ],
+          [
+            5,
+            8,
+            3
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_06(x, y)\n    t1 = t0 - x\n    t2 = t1 - 1\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 - y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 - y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=15 != gt=101",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0050",
+        "family": "l3_plus_l1_l1",
+        "prompt_io": [
+          [
+            9,
+            3,
+            8
+          ],
+          [
+            4,
+            10,
+            41
+          ],
+          [
+            7,
+            2,
+            6
+          ],
+          [
+            5,
+            8,
+            32
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = t0 + 3\n    t2 = t1 + 2\n    return t2",
+        "top1_source": "def solve(x, y):\n    t0 = fn_12(y, x)\n    t1 = t0 + y\n    t2 = t1 + 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_12(y, x)\n    t1 = t0 + y\n    t2 = t1 + 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=28 != gt=10",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0051",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            531
+          ],
+          [
+            4,
+            10,
+            332
+          ],
+          [
+            7,
+            2,
+            273
+          ],
+          [
+            5,
+            8,
+            395
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = fn_17(t0, x)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_15(x, y)\n    t1 = fn_13(y, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_15(x, y)\n    t1 = fn_13(y, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=15 != gt=913",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0052",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            27
+          ],
+          [
+            4,
+            10,
+            -14
+          ],
+          [
+            7,
+            2,
+            22
+          ],
+          [
+            5,
+            8,
+            -4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_15(x, y)\n    t1 = fn_21(t0, y)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_24(x, y)\n    t1 = t0 - y\n    t2 = t1 + 2\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=17 != gt=32",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0053",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -2
+          ],
+          [
+            4,
+            10,
+            56
+          ],
+          [
+            7,
+            2,
+            -5
+          ],
+          [
+            5,
+            8,
+            39
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = fn_06(t0, x)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_06(y, x)\n    t1 = t0 - x\n    t2 = t1 + x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_06(y, x)\n    t1 = t0 - x\n    t2 = t1 + x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-6 != gt=3",
+        "unique_k4": 3
+      },
+      {
+        "task_id": "L3VA_0054",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            0
+          ],
+          [
+            4,
+            10,
+            14
+          ],
+          [
+            7,
+            2,
+            0
+          ],
+          [
+            5,
+            8,
+            4
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_07(y, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_01(x, y)\n    t1 = fn_08(t0, x)\n    t2 = t1 - x\n    return t2",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_01(x, y)\n    t1 = fn_08(t0, x)\n    t2 = t1 - x\n    return t2",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=15 != gt=0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0055",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            0.8571428571428571
+          ],
+          [
+            4,
+            10,
+            0.4444444444444444
+          ],
+          [
+            7,
+            2,
+            0.875
+          ],
+          [
+            5,
+            8,
+            1.1111111111111112
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_03(y, x)\n    t1 = fn_23(x, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_09(y, x)\n    t1 = fn_10(x, t0)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_09(y, x)\n    t1 = fn_10(x, t0)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=2.0 != gt=0.8461538461538461",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0056",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            21
+          ],
+          [
+            4,
+            10,
+            148
+          ],
+          [
+            7,
+            2,
+            11
+          ],
+          [
+            5,
+            8,
+            113
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(y, x)\n    t1 = fn_15(t0, x)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=49 != gt=31",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0057",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            12
+          ],
+          [
+            4,
+            10,
+            7
+          ],
+          [
+            7,
+            2,
+            10
+          ],
+          [
+            5,
+            8,
+            8
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = fn_01(x, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = t0 + 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(y, x)\n    t1 = t0 + 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=6 != gt=14",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0058",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -50
+          ],
+          [
+            4,
+            10,
+            -130
+          ],
+          [
+            7,
+            2,
+            -23
+          ],
+          [
+            5,
+            8,
+            -116
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = fn_05(x, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-14 != gt=-85",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0059",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            6
+          ],
+          [
+            4,
+            10,
+            13
+          ],
+          [
+            7,
+            2,
+            5
+          ],
+          [
+            5,
+            8,
+            11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(x, y)\n    t1 = fn_01(y, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_21(y, x)\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-36 != gt=7",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0060",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            22.0
+          ],
+          [
+            4,
+            10,
+            12.0
+          ],
+          [
+            7,
+            2,
+            18.0
+          ],
+          [
+            5,
+            8,
+            14.0
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = fn_23(t0, y)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_07(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_07(x, y)\n    t1 = t0 + 3\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=21 != gt=26.0",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0061",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            5
+          ],
+          [
+            4,
+            10,
+            6
+          ],
+          [
+            7,
+            2,
+            4
+          ],
+          [
+            5,
+            8,
+            6
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = fn_07(t0, y)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = t0 - 2\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_13(y, x)\n    t1 = t0 - 2\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 2,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=3 != gt=6",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0062",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -62
+          ],
+          [
+            4,
+            10,
+            -10
+          ],
+          [
+            7,
+            2,
+            -49
+          ],
+          [
+            5,
+            8,
+            -22
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_05(x, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_20(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-7 != gt=-75",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0063",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            4
+          ],
+          [
+            4,
+            10,
+            15
+          ],
+          [
+            7,
+            2,
+            3
+          ],
+          [
+            5,
+            8,
+            11
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_08(y, x)\n    t1 = fn_22(t0, x)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 + y\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_14(x, y)\n    t1 = t0 + y\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 1,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=7 != gt=5",
+        "unique_k4": 4
+      },
+      {
+        "task_id": "L3VA_0064",
+        "family": "l3_plus_l3",
+        "prompt_io": [
+          [
+            9,
+            3,
+            -27
+          ],
+          [
+            4,
+            10,
+            -66
+          ],
+          [
+            7,
+            2,
+            -13
+          ],
+          [
+            5,
+            8,
+            -59
+          ]
+        ],
+        "gt_source": "def solve(x, y):\n    t0 = fn_17(y, x)\n    t1 = fn_19(y, t0)\n    return t1",
+        "top1_source": "def solve(x, y):\n    t0 = fn_17(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass4_source": "def solve(x, y):\n    t0 = fn_17(x, y)\n    t1 = fn_16(t0, x)\n    return t1",
+        "pass1": false,
+        "pass4": false,
+        "top1_passed_cases": 0,
+        "total_cases": 8,
+        "top1_error": "Output mismatch on (11, 4): pred=-16 != gt=-45",
+        "unique_k4": 4
+      }
+    ]
+  }
+}
