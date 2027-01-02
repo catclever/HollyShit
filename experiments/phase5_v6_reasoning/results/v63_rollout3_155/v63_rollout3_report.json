@@ -1,0 +1,954 @@
+{
+  "meta": {
+    "task_id": "v63_unfrozen_3beat_self_rollout_probe_155",
+    "device": "mps",
+    "smoke": false,
+    "seed": 42,
+    "steps": 600,
+    "batch_size": 16,
+    "lr": 3e-05,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "rollout_horizon": 3,
+    "n_train_turns": 3600,
+    "n_val_turns": 400,
+    "prompt_overlap": 0,
+    "n_bank_micro": 59659,
+    "n_bank_macro": 8952,
+    "frozen_v63_max_abs_diff": 0.0,
+    "left_brain_base_max_abs_diff": 0.0,
+    "total_elapsed_s": 5632.745960916858
+  },
+  "verdict": {
+    "verdict_code": "FAIL_ROLLOUT3_INSUFFICIENT",
+    "summary": "Unfrozen 3-beat self-rollout (SemR@1=32.8%) neither significantly beats Ref_B1a (45.3%) nor significantly improves over Arm_TF_1Step (40.6%) or Arm_Frozen_v63 (34.4%) on paired 95% CI — proving 3-beat self-rollout on 3.6k turns is insufficient to cure v6.3 closed-loop drift.",
+    "beats_b1a_sem_sig": false,
+    "improves_over_tf_sig": false,
+    "anti_hub_ok": true,
+    "val64_sem_r1": {
+      "Ref_B1a_PromptSim_1NN": 0.453125,
+      "Arm_Frozen_v63": 0.34375,
+      "Arm_TF_1Step": 0.40625,
+      "Arm_Rollout_3Beat": 0.328125
+    },
+    "delta_r3_minus_b1a_sem_r1": -0.125,
+    "delta_r3_minus_tf_sem_r1": -0.078125,
+    "delta_r3_minus_frz_sem_r1": -0.015625
+  },
+  "training": {
+    "Arm_TF_1Step": {
+      "arm": "Arm_TF_1Step",
+      "mode": "tf_1step",
+      "rollout_horizon": 1,
+      "reused_checkpoint": false,
+      "ckpt_path": "checkpoints/v63_rollout3_155/arm_tf_1step.pt",
+      "n_trainable_params": 68566518,
+      "steps": 600,
+      "batch_size": 16,
+      "lr": 3e-05,
+      "weight_decay": 0.01,
+      "grad_clip": 1.0,
+      "loss_init": 8.308873224258424,
+      "loss_final": 7.852967948913574,
+      "micro_flow_final": 3.355129075050354,
+      "macro_flow_final": 3.2293935871124266,
+      "grad_norm_mean": 4.002638419469197,
+      "weights_max_abs_diff": 0.010120108723640442,
+      "whitener_max_abs_diff": 0.0,
+      "elapsed_s": 1744.6698694170918
+    },
+    "Arm_Rollout_3Beat": {
+      "arm": "Arm_Rollout_3Beat",
+      "mode": "rollout_3beat",
+      "rollout_horizon": 3,
+      "reused_checkpoint": false,
+      "ckpt_path": "checkpoints/v63_rollout3_155/arm_rollout_3beat.pt",
+      "n_trainable_params": 68566518,
+      "steps": 600,
+      "batch_size": 16,
+      "lr": 3e-05,
+      "weight_decay": 0.01,
+      "grad_clip": 1.0,
+      "loss_init": 13.008896112442017,
+      "loss_final": 11.678552093505859,
+      "micro_flow_final": 4.787467164993286,
+      "macro_flow_final": 3.4254380369186403,
+      "grad_norm_mean": 7.823237676620483,
+      "weights_max_abs_diff": 0.010190129280090332,
+      "whitener_max_abs_diff": 0.0,
+      "elapsed_s": 3006.0780568751507
+    }
+  },
+  "single_step_tf_val": {
+    "Arm_Frozen_v63": {
+      "val_tf_loss": 8.781489334106446,
+      "val_macro_cos": 0.49435977695250016,
+      "val_micro_cos": 0.591184870088466,
+      "n_val_turns": 400,
+      "n_val_macro": 1011,
+      "n_val_micro": 2674
+    },
+    "Arm_TF_1Step": {
+      "val_tf_loss": 8.513975257873534,
+      "val_macro_cos": 0.49528905569504794,
+      "val_micro_cos": 0.5902122539776693,
+      "n_val_turns": 400,
+      "n_val_macro": 1011,
+      "n_val_micro": 2674
+    },
+    "Arm_Rollout_3Beat": {
+      "val_tf_loss": 8.933924560546876,
+      "val_macro_cos": 0.4865613747775024,
+      "val_micro_cos": 0.5517920504756713,
+      "n_val_turns": 400,
+      "n_val_macro": 1011,
+      "n_val_micro": 2674
+    }
+  },
+  "view_a_snapped_val64": {
+    "metrics": {
+      "Ref_B1a_PromptSim_1NN": {
+        "arm": "Ref_B1a_PromptSim_1NN",
+        "n_turns": 64,
+        "ans_ent_rec_micro": 0.1007532956685499,
+        "ans_ent_rec_macro_ci": {
+          "mean": 0.10636936873197556,
+          "ci_low": 0.06678237020969391,
+          "ci_high": 0.15694792568683624,
+          "n": 61
+        },
+        "novel_ans_ent_rec_micro": 0.07559681697612732,
+        "novel_ans_ent_rec_macro_ci": {
+          "mean": 0.08939509838819504,
+          "ci_low": 0.04978650435805321,
+          "ci_high": 0.13709048926830292,
+          "n": 55
+        },
+        "ans_num_rec_micro": 0.20353982300884957,
+        "ans_num_rec_macro_ci": {
+          "mean": 0.16156898438930511,
+          "ci_low": 0.08097832649946213,
+          "ci_high": 0.2515232264995575,
+          "n": 39
+        },
+        "n_turns_with_nums": 39,
+        "ctx_ent_rec": 0.12177121771217712,
+        "prompt_jaccard": 0.053513598680911476,
+        "sem_r1": 0.453125,
+        "vec_sem_r1": 0.359375,
+        "gen_gt_cos_ci": {
+          "mean": 0.5738049149513245,
+          "ci_low": 0.5263380408287048,
+          "ci_high": 0.6203229427337646,
+          "n": 64
+        },
+        "cl_trap": 0.5239616613418531,
+        "cl_prompt_trap": 0.5464190981432361,
+        "mean_adj_cos": 0.22491487455122863,
+        "prompt_span_select_rate": 0.0,
+        "mean_ans_beats": 5.890625,
+        "runaway_rate": 0.0,
+        "top10_hub_share": 0.029177718832891247,
+        "unique_snap_ratio": 0.9973474801061007,
+        "unique_bank_ids": 376,
+        "normalized_entropy": 0.9998277908824886
+      },
+      "Arm_Frozen_v63": {
+        "arm": "Arm_Frozen_v63",
+        "n_turns": 64,
+        "ans_ent_rec_micro": 0.10451977401129943,
+        "ans_ent_rec_macro_ci": {
+          "mean": 0.1396711766719818,
+          "ci_low": 0.08584170043468475,
+          "ci_high": 0.2053743600845337,
+          "n": 61
+        },
+        "novel_ans_ent_rec_micro": 0.07294429708222812,
+        "novel_ans_ent_rec_macro_ci": {
+          "mean": 0.09438436478376389,
+          "ci_low": 0.05002462491393089,
+          "ci_high": 0.14784877002239227,
+          "n": 55
+        },
+        "ans_num_rec_micro": 0.17699115044247787,
+        "ans_num_rec_macro_ci": {
+          "mean": 0.1380341798067093,
+          "ci_low": 0.06408119946718216,
+          "ci_high": 0.22907055914402008,
+          "n": 39
+        },
+        "n_turns_with_nums": 39,
+        "ctx_ent_rec": 0.14391143911439114,
+        "prompt_jaccard": 0.08980011919719914,
+        "sem_r1": 0.34375,
+        "vec_sem_r1": 0.296875,
+        "gen_gt_cos_ci": {
+          "mean": 0.5900130867958069,
+          "ci_low": 0.5415084958076477,
+          "ci_high": 0.6343242526054382,
+          "n": 64
+        },
+        "cl_trap": 0.6675324675324675,
+        "cl_prompt_trap": 0.5657015590200446,
+        "mean_adj_cos": 0.33346421800541703,
+        "prompt_span_select_rate": 0.0,
+        "mean_ans_beats": 7.015625,
+        "runaway_rate": 0.1875,
+        "top10_hub_share": 0.07349665924276169,
+        "unique_snap_ratio": 0.8708240534521158,
+        "unique_bank_ids": 391,
+        "normalized_entropy": 0.9889642347381868
+      },
+      "Arm_TF_1Step": {
+        "arm": "Arm_TF_1Step",
+        "n_turns": 64,
+        "ans_ent_rec_micro": 0.11770244821092278,
+        "ans_ent_rec_macro_ci": {
+          "mean": 0.153370663523674,
+          "ci_low": 0.09731946885585785,
+          "ci_high": 0.20918750762939453,
+          "n": 61
+        },
+        "novel_ans_ent_rec_micro": 0.08620689655172414,
+        "novel_ans_ent_rec_macro_ci": {
+          "mean": 0.11392737179994583,
+          "ci_low": 0.06664387136697769,
+          "ci_high": 0.16833461821079254,
+          "n": 55
+        },
+        "ans_num_rec_micro": 0.13274336283185842,
+        "ans_num_rec_macro_ci": {
+          "mean": 0.09935897588729858,
+          "ci_low": 0.03522435948252678,
+          "ci_high": 0.16794872283935547,
+          "n": 39
+        },
+        "n_turns_with_nums": 39,
+        "ctx_ent_rec": 0.18081180811808117,
+        "prompt_jaccard": 0.08772036085350075,
+        "sem_r1": 0.40625,
+        "vec_sem_r1": 0.28125,
+        "gen_gt_cos_ci": {
+          "mean": 0.5854415893554688,
+          "ci_low": 0.5391337871551514,
+          "ci_high": 0.6275926232337952,
+          "n": 64
+        },
+        "cl_trap": 0.5943152454780362,
+        "cl_prompt_trap": 0.5764966740576497,
+        "mean_adj_cos": 0.2959127083531453,
+        "prompt_span_select_rate": 0.0,
+        "mean_ans_beats": 7.046875,
+        "runaway_rate": 0.21875,
+        "top10_hub_share": 0.08647450110864745,
+        "unique_snap_ratio": 0.8913525498891353,
+        "unique_bank_ids": 402,
+        "normalized_entropy": 0.9882438904001521
+      },
+      "Arm_Rollout_3Beat": {
+        "arm": "Arm_Rollout_3Beat",
+        "n_turns": 64,
+        "ans_ent_rec_micro": 0.09792843691148775,
+        "ans_ent_rec_macro_ci": {
+          "mean": 0.14920306205749512,
+          "ci_low": 0.08964231610298157,
+          "ci_high": 0.2187294214963913,
+          "n": 61
+        },
+        "novel_ans_ent_rec_micro": 0.06763925729442971,
+        "novel_ans_ent_rec_macro_ci": {
+          "mean": 0.09501180052757263,
+          "ci_low": 0.043675053864717484,
+          "ci_high": 0.15279874205589294,
+          "n": 55
+        },
+        "ans_num_rec_micro": 0.17699115044247787,
+        "ans_num_rec_macro_ci": {
+          "mean": 0.12420634925365448,
+          "ci_low": 0.059879425913095474,
+          "ci_high": 0.19495271146297455,
+          "n": 39
+        },
+        "n_turns_with_nums": 39,
+        "ctx_ent_rec": 0.14391143911439114,
+        "prompt_jaccard": 0.08060356685072972,
+        "sem_r1": 0.328125,
+        "vec_sem_r1": 0.25,
+        "gen_gt_cos_ci": {
+          "mean": 0.5750080943107605,
+          "ci_low": 0.529693603515625,
+          "ci_high": 0.6170998215675354,
+          "n": 64
+        },
+        "cl_trap": 0.6354166666666666,
+        "cl_prompt_trap": 0.5736607142857143,
+        "mean_adj_cos": 0.34129669326284784,
+        "prompt_span_select_rate": 0.0,
+        "mean_ans_beats": 7.0,
+        "runaway_rate": 0.21875,
+        "top10_hub_share": 0.08035714285714286,
+        "unique_snap_ratio": 0.859375,
+        "unique_bank_ids": 385,
+        "normalized_entropy": 0.9883263618187937
+      }
+    },
+    "paired_deltas": {
+      "Arm_Rollout_3Beat_minus_Ref_B1a": {
+        "a": "Arm_Rollout_3Beat",
+        "b": "Ref_B1a_PromptSim_1NN",
+        "ans_ent_rec": {
+          "mean_a": 0.14920306205749512,
+          "mean_b": 0.10636936873197556,
+          "delta": 0.042833708226680756,
+          "ci_low": -0.011623200960457325,
+          "ci_high": 0.10189588367938995,
+          "ci_excludes_zero": false,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.09501180052757263,
+          "mean_b": 0.08939509838819504,
+          "delta": 0.005616695154458284,
+          "ci_low": -0.0389661006629467,
+          "ci_high": 0.06052994728088379,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.12420634925365448,
+          "mean_b": 0.16156898438930511,
+          "delta": -0.03736263886094093,
+          "ci_low": -0.1310332715511322,
+          "ci_high": 0.041956670582294464,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5750080943107605,
+          "mean_b": 0.5738049149513245,
+          "delta": 0.0012031225487589836,
+          "ci_low": -0.04348260536789894,
+          "ci_high": 0.04656238853931427,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.328125,
+          "mean_b": 0.453125,
+          "delta": -0.125,
+          "ci_low": -0.25,
+          "ci_high": 0.0,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      },
+      "Arm_Rollout_3Beat_minus_Arm_Frozen_v63": {
+        "a": "Arm_Rollout_3Beat",
+        "b": "Arm_Frozen_v63",
+        "ans_ent_rec": {
+          "mean_a": 0.14920306205749512,
+          "mean_b": 0.1396711766719818,
+          "delta": 0.009531911462545395,
+          "ci_low": -0.02335028164088726,
+          "ci_high": 0.052197929471731186,
+          "ci_excludes_zero": false,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.09501180052757263,
+          "mean_b": 0.09438436478376389,
+          "delta": 0.0006274339975789189,
+          "ci_low": -0.02136623114347458,
+          "ci_high": 0.027422728016972542,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.12420634925365448,
+          "mean_b": 0.1380341798067093,
+          "delta": -0.01382784079760313,
+          "ci_low": -0.05961538478732109,
+          "ci_high": 0.03297619894146919,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5750080943107605,
+          "mean_b": 0.5900130867958069,
+          "delta": -0.015005010180175304,
+          "ci_low": -0.04202151298522949,
+          "ci_high": 0.012229714542627335,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.328125,
+          "mean_b": 0.34375,
+          "delta": -0.015625,
+          "ci_low": -0.09375,
+          "ci_high": 0.046875,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      },
+      "Arm_Rollout_3Beat_minus_Arm_TF_1Step": {
+        "a": "Arm_Rollout_3Beat",
+        "b": "Arm_TF_1Step",
+        "ans_ent_rec": {
+          "mean_a": 0.14920306205749512,
+          "mean_b": 0.153370663523674,
+          "delta": -0.004167595878243446,
+          "ci_low": -0.03826042637228966,
+          "ci_high": 0.03921334445476532,
+          "ci_excludes_zero": false,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.09501180052757263,
+          "mean_b": 0.11392737179994583,
+          "delta": -0.0189155712723732,
+          "ci_low": -0.043315157294273376,
+          "ci_high": 0.0032914350740611553,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.12420634925365448,
+          "mean_b": 0.09935897588729858,
+          "delta": 0.024847375229001045,
+          "ci_low": -0.019668804481625557,
+          "ci_high": 0.07278388738632202,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5750080943107605,
+          "mean_b": 0.5854415893554688,
+          "delta": -0.010433532297611237,
+          "ci_low": -0.03232550248503685,
+          "ci_high": 0.011642240919172764,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.328125,
+          "mean_b": 0.40625,
+          "delta": -0.078125,
+          "ci_low": -0.171875,
+          "ci_high": 0.015625,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      },
+      "Arm_TF_1Step_minus_Arm_Frozen_v63": {
+        "a": "Arm_TF_1Step",
+        "b": "Arm_Frozen_v63",
+        "ans_ent_rec": {
+          "mean_a": 0.153370663523674,
+          "mean_b": 0.1396711766719818,
+          "delta": 0.013699506409466267,
+          "ci_low": -0.011095629073679447,
+          "ci_high": 0.0371817909181118,
+          "ci_excludes_zero": false,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.11392737179994583,
+          "mean_b": 0.09438436478376389,
+          "delta": 0.019543003290891647,
+          "ci_low": -0.0016108419513329864,
+          "ci_high": 0.040799256414175034,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.09935897588729858,
+          "mean_b": 0.1380341798067093,
+          "delta": -0.0386752150952816,
+          "ci_low": -0.08762820065021515,
+          "ci_high": 0.00450321938842535,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5854415893554688,
+          "mean_b": 0.5900130867958069,
+          "delta": -0.004571476951241493,
+          "ci_low": -0.03215225413441658,
+          "ci_high": 0.021933767944574356,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.40625,
+          "mean_b": 0.34375,
+          "delta": 0.0625,
+          "ci_low": -0.015625,
+          "ci_high": 0.15625,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      },
+      "Arm_TF_1Step_minus_Ref_B1a": {
+        "a": "Arm_TF_1Step",
+        "b": "Ref_B1a_PromptSim_1NN",
+        "ans_ent_rec": {
+          "mean_a": 0.153370663523674,
+          "mean_b": 0.10636936873197556,
+          "delta": 0.04700130224227905,
+          "ci_low": 0.004047406371682882,
+          "ci_high": 0.10343163460493088,
+          "ci_excludes_zero": true,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.11392737179994583,
+          "mean_b": 0.08939509838819504,
+          "delta": 0.024532265961170197,
+          "ci_low": -0.01450524665415287,
+          "ci_high": 0.07246100902557373,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.09935897588729858,
+          "mean_b": 0.16156898438930511,
+          "delta": -0.06221000850200653,
+          "ci_low": -0.16669872403144836,
+          "ci_high": 0.025407517328858376,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5854415893554688,
+          "mean_b": 0.5738049149513245,
+          "delta": 0.011636653915047646,
+          "ci_low": -0.03236442804336548,
+          "ci_high": 0.06496869772672653,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.40625,
+          "mean_b": 0.453125,
+          "delta": -0.046875,
+          "ci_low": -0.15625,
+          "ci_high": 0.078125,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      },
+      "Arm_Frozen_v63_minus_Ref_B1a": {
+        "a": "Arm_Frozen_v63",
+        "b": "Ref_B1a_PromptSim_1NN",
+        "ans_ent_rec": {
+          "mean_a": 0.1396711766719818,
+          "mean_b": 0.10636936873197556,
+          "delta": 0.03330180048942566,
+          "ci_low": -0.01121092401444912,
+          "ci_high": 0.09153342247009277,
+          "ci_excludes_zero": false,
+          "n": 61
+        },
+        "novel_ans_ent_rec": {
+          "mean_a": 0.09438436478376389,
+          "mean_b": 0.08939509838819504,
+          "delta": 0.0049892608076334,
+          "ci_low": -0.036025308072566986,
+          "ci_high": 0.05404989421367645,
+          "ci_excludes_zero": false,
+          "n": 55
+        },
+        "ans_num_rec": {
+          "mean_a": 0.1380341798067093,
+          "mean_b": 0.16156898438930511,
+          "delta": -0.023534798994660378,
+          "ci_low": -0.1258608102798462,
+          "ci_high": 0.07866688817739487,
+          "ci_excludes_zero": false,
+          "n": 39
+        },
+        "gen_gt_cos": {
+          "mean_a": 0.5900130867958069,
+          "mean_b": 0.5738049149513245,
+          "delta": 0.01620813086628914,
+          "ci_low": -0.03207840397953987,
+          "ci_high": 0.07424060255289078,
+          "ci_excludes_zero": false,
+          "n": 64
+        },
+        "sem_r1": {
+          "mean_a": 0.34375,
+          "mean_b": 0.453125,
+          "delta": -0.109375,
+          "ci_low": -0.234375,
+          "ci_high": 0.015625,
+          "ci_excludes_zero": false,
+          "n": 64
+        }
+      }
+    }
+  },
+  "view_b_continuous_val64": {
+    "metrics": {
+      "Arm_Frozen_v63": {
+        "arm": "Arm_Frozen_v63",
+        "n_turns": 64,
+        "cl_cos_to_gt_ci": {
+          "mean": 0.396759957075119,
+          "ci_low": 0.33096423745155334,
+          "ci_high": 0.4582112431526184,
+          "n": 64
+        },
+        "cl_cos_to_gt": 0.396759957075119,
+        "latent_sem_r1": 0.453125,
+        "cl_trap_adj_gt085": 0.03038674033149171,
+        "cl_trap_prev_gt_ref": 0.8204419889502762,
+        "mean_adj_cos": 0.52063805688152,
+        "mean_stop_beat": 6.65625,
+        "runaway_rate": 0.171875
+      },
+      "Arm_TF_1Step": {
+        "arm": "Arm_TF_1Step",
+        "n_turns": 64,
+        "cl_cos_to_gt_ci": {
+          "mean": 0.3941299617290497,
+          "ci_low": 0.3294714391231537,
+          "ci_high": 0.45965132117271423,
+          "n": 64
+        },
+        "cl_cos_to_gt": 0.3941299617290497,
+        "latent_sem_r1": 0.46875,
+        "cl_trap_adj_gt085": 0.014245014245014245,
+        "cl_trap_prev_gt_ref": 0.7578347578347578,
+        "mean_adj_cos": 0.4764740468239003,
+        "mean_stop_beat": 6.484375,
+        "runaway_rate": 0.203125
+      },
+      "Arm_Rollout_3Beat": {
+        "arm": "Arm_Rollout_3Beat",
+        "n_turns": 64,
+        "cl_cos_to_gt_ci": {
+          "mean": 0.4027211368083954,
+          "ci_low": 0.33958080410957336,
+          "ci_high": 0.45303866267204285,
+          "n": 64
+        },
+        "cl_cos_to_gt": 0.4027211368083954,
+        "latent_sem_r1": 0.4375,
+        "cl_trap_adj_gt085": 0.026595744680851064,
+        "cl_trap_prev_gt_ref": 0.800531914893617,
+        "mean_adj_cos": 0.5134415472709039,
+        "mean_stop_beat": 6.875,
+        "runaway_rate": 0.21875
+      }
+    }
+  },
+  "showcases_4_zh": [
+    {
+      "tag": "zh_hollywood_editing",
+      "title": "好莱坞剪辑权",
+      "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+      "gt_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+      "snapped": {
+        "Ref_B1a_PromptSim_1NN": "由于其强调对于文化和社会议题的重视，电影《黑豹》之所以获得成功，并在超级英雄电影中成为一股清流，是因为它开创了一种新的方式来展示这些主题。",
+        "Arm_Frozen_v63": "这些电影都是在剧情、赎”类似的影片。导演等方面与“肖申克的救使得这部电影成为了前所未作片，导演和演员都展示了这部电影有着让人难以忘怀完成制作。",
+        "Arm_TF_1Step": "这些电影都是在剧情、赎”类似的影片。导演等方面与“肖申克的救有的电影。这部电影有着让人难以忘怀统故事，使得这部电影成为了前所未作片，导演和演员都展示了",
+        "Arm_Rollout_3Beat": "这些电影都是在剧情、相似的电影：这部电影有着让人难以忘怀动的故事。使得这部电影成为了前所未明故事的风格，这部影片以倒叙手法展开，情节设计也让人流连忘返。"
+      },
+      "t2_continuous": {
+        "Arm_Frozen_v63": {
+          "arm": "Arm_Frozen_v63",
+          "tag": "zh_hollywood_editing",
+          "title": "好莱坞剪辑权",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "gt_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "t2_decoded_text": "当电影电影《如何导演剪辑不缺导演的电影形，适演导演影克·电影·情形并独当剧片，以下是以下些详点：",
+          "spoken_beats": [
+            "当电影电影《如何导演剪辑",
+            "不缺导演的电影形，",
+            "适演导演影克·电影·",
+            "情形并独当剧片，",
+            "以下是以下些详点："
+          ],
+          "n_beats": 5,
+          "mean_rt_cos": 0.7946658730506897,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8723404255319149,
+          "utf8_valid": true
+        },
+        "Arm_TF_1Step": {
+          "arm": "Arm_TF_1Step",
+          "tag": "zh_hollywood_editing",
+          "title": "好莱坞剪辑权",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "gt_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "t2_decoded_text": "电影剧情如果导演的电影《导演卡克·麦伦斯本电影由才以具体的剪影，并适导演影《克莱斯影相以下是以一些步骤：共要点：",
+          "spoken_beats": [
+            "电影剧情如果导演的电影《",
+            "导演卡克·麦伦斯本电影由",
+            "才以具体的剪影，",
+            "并适导演影《克莱斯影相",
+            "以下是以一些步骤：",
+            "共要点："
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.7620354493459066,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9090909090909091,
+          "utf8_valid": true
+        },
+        "Arm_Rollout_3Beat": {
+          "arm": "Arm_Rollout_3Beat",
+          "tag": "zh_hollywood_editing",
+          "title": "好莱坞剪辑权",
+          "prompt": "在好莱坞，如果导演不具备影片的剪辑控制权，如何保障电影的艺术一致性呢？例如，詹姆斯·卡梅隆坚持亲自参与剪辑，但很多导演却无法这样做。",
+          "gt_text": "在好莱坞工业化体系中，导演失去最终剪辑权的现象确实普遍存在，但电影的艺术一致性往往通过多维度的协作机制得以保障。 这一复杂系统的运作逻辑可分为五个层面剖析： 权力制衡体系 这种精密的权利配比，恰是好莱坞维持产业规模与艺术创新动态平衡的关键所在。",
+          "t2_decoded_text": "电影《为导演的电影电影同种情形的复制，配演克莱·麦斯电影·又突出的情影，以下是以一步：说骤：",
+          "spoken_beats": [
+            "电影《为导演的电影电影同",
+            "种情形的复制，",
+            "配演克莱·麦斯电影·",
+            "又突出的情影，",
+            "以下是以一步：",
+            "说骤："
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.752869725227356,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9333333333333333,
+          "utf8_valid": true
+        }
+      }
+    },
+    {
+      "tag": "zh_tcm_hematuria",
+      "title": "中医血尿",
+      "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+      "gt_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+      "snapped": {
+        "Ref_B1a_PromptSim_1NN": "根据患者的症状和病史，首先考虑的诊断是急性泪腺炎。为了进一步明确诊断，建议进行以下检查：血常规：检查白细胞计数及分类，以了解是否存在细菌感染的",
+        "Arm_Frozen_v63": "这个病人的症状看起来很严喘，伴有头痛、发热、和黄疸，这些症状常见于肝气郁结所根据患者的症状表现，主要是气血亏虚和肾阳不足的症状。上有明显差异。",
+        "Arm_TF_1Step": "根据患者的症状表现，症状：出汗、乏力、胀、肠鸣便溏、舌苔白、低、白细胞偏低及血小板显根据患者的症状表现，主要是气血亏虚和肾阳不足的症状。存在显著差异。",
+        "Arm_Rollout_3Beat": "根据患者的症状表现，大和黄疸，这些症状提示有肝阳上亢的低、白细胞偏低及血小板显该患者的症状，从而引起四肢的缺血性症状气管哮喘，还有高血压，导致出血和斑疹等症状。"
+      },
+      "t2_continuous": {
+        "Arm_Frozen_v63": {
+          "arm": "Arm_Frozen_v63",
+          "tag": "zh_tcm_hematuria",
+          "title": "中医血尿",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "gt_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "t2_decoded_text": "根据该患者的病症表现下，患血频、尿黄象，尿胞痛及低血异点，此中检示及患液临血性有点同时，该症者的症状出现是尿及异血，便会感起患症异血。的症生。",
+          "spoken_beats": [
+            "根据该患者的病症表现下，",
+            "患血频、尿黄象，",
+            "尿胞痛及低血异点，",
+            "此中检示及患液临血性有点",
+            "同时，该症者的症状出现是",
+            "尿及异血，",
+            "便会感起患症异血。",
+            "的症生。"
+          ],
+          "n_beats": 8,
+          "mean_rt_cos": 0.7973856329917908,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9571428571428572,
+          "utf8_valid": true
+        },
+        "Arm_TF_1Step": {
+          "arm": "Arm_TF_1Step",
+          "tag": "zh_tcm_hematuria",
+          "title": "中医血尿",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "gt_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "t2_decoded_text": "根据患者提到的病状症状，患血尿及B异胞，症状及尿血无频，尿血及白红异点，此且患者出现的症状感，异痛，尿血液可的形征。会导致肾血病。",
+          "spoken_beats": [
+            "根据患者提到的病状症状，",
+            "患血尿及B异胞，",
+            "症状及尿血无频，",
+            "尿血及白红异点，",
+            "此且患者出现的症状感，",
+            "异痛，尿血液",
+            "可的形征。",
+            "会导致肾血病。"
+          ],
+          "n_beats": 8,
+          "mean_rt_cos": 0.8308557346463203,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.90625,
+          "utf8_valid": true
+        },
+        "Arm_Rollout_3Beat": {
+          "arm": "Arm_Rollout_3Beat",
+          "tag": "zh_tcm_hematuria",
+          "title": "中医血尿",
+          "prompt": "根据患者症状：肉眼血尿、尿频、尿急、尿痛及尿常规检查结果红细胞满视野，肾B超无异常，以及舌象和脉象特点，请问该患者的首选用药是什么？",
+          "gt_text": "根据患者的症状表现：肉眼血尿、尿频、尿急、尿痛，以及尿常规检查结果显示红细胞满视野，加上肾B超无异常，这些症状指向下尿路的问题，最常见的可能是急性膀胱炎或尿路感染。 从中医的角度来说，这种情况多被视为湿热下注引起的病症。 常用的中药方剂有清热利湿的功效，如八正散。 因此，应在专业中医师的指导下进行个体化治疗。",
+          "t2_decoded_text": "根据该患者的症状表现，患血频、尿白，症状及尿血无频，尿水及白血度，此症患者的症状普显出，尿痛，液血可患症出现的症状。常血肾病。",
+          "spoken_beats": [
+            "根据该患者的症状表现，",
+            "患血频、尿白，",
+            "症状及尿血无频，",
+            "尿水及白血度，",
+            "此症患者的症状普显出，",
+            "尿痛，液血可",
+            "患症出现的症状。",
+            "常血肾病。"
+          ],
+          "n_beats": 8,
+          "mean_rt_cos": 0.8451234549283981,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.8709677419354839,
+          "utf8_valid": true
+        }
+      }
+    },
+    {
+      "tag": "zh_direct_qa",
+      "title": "哈希表",
+      "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+      "gt_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+      "snapped": {
+        "Ref_B1a_PromptSim_1NN": "由于我无法直接生成图表或图像，但可以通过文字描述和示例来指导你如何创建哈希问题的可视化。以下是一个基于链地址法（Separate Chaining）的哈希表示例，以及可视化的分步说明：哈希表可视化示例（链地址法）",
+        "Arm_Frozen_v63": "“选择常数”通常指描述分宜性的关键要素，常用于生物分子的相互作用率的关键参数（如解离常数",
+        "Arm_TF_1Step": "常用于生物分子的相互作用“选择常数”通常指描述分率的关键参数（如解离常数抑制常数 K_i 等）。",
+        "Arm_Rollout_3Beat": "常用于生物分子的相互作用率的关键参数（如解离常数子间相互作用强度或反应效素浓度。这一结论是数学中的基本性所以结论是对的，任何数都等于零”这个说法出正确的结论。"
+      },
+      "t2_continuous": {
+        "Arm_Frozen_v63": {
+          "arm": "Arm_Frozen_v63",
+          "tag": "zh_direct_qa",
+          "title": "哈希表",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "gt_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "t2_decoded_text": "哈间杂度是指其中的概念因能的形质，并能实现与其因度。的既性。以下是详细的说述：",
+          "spoken_beats": [
+            "哈间杂度是指其中的概念因",
+            "能的形质，",
+            "并能实现与其因度。",
+            "的既性。",
+            "以下是详细的说述："
+          ],
+          "n_beats": 5,
+          "mean_rt_cos": 0.7899874091148377,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0,
+          "utf8_valid": true
+        },
+        "Arm_TF_1Step": {
+          "arm": "Arm_TF_1Step",
+          "tag": "zh_direct_qa",
+          "title": "哈希表",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "gt_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "t2_decoded_text": "哈直杂度是指其中的定率因能的关性，通过实现分析并具体测试数其具因的定性。",
+          "spoken_beats": [
+            "哈直杂度是指其中的定率因",
+            "能的关性，",
+            "通过实现分析并具体测试数",
+            "其具因的定性。"
+          ],
+          "n_beats": 4,
+          "mean_rt_cos": 0.776873990893364,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9714285714285714,
+          "utf8_valid": true
+        },
+        "Arm_Rollout_3Beat": {
+          "arm": "Arm_Rollout_3Beat",
+          "tag": "zh_direct_qa",
+          "title": "哈希表",
+          "prompt": "什么是哈希表？请简要说明它的平均查找时间复杂度。",
+          "gt_text": "哈希表是一种通过散列函数将键映射到数组槽位的数据结构。 在冲突较少的情况下，它的平均查找时间复杂度为O(1)。",
+          "t2_decoded_text": "哈子理解是由宇宙中的函度本的具体点，通过实现分析并分析目的定质。以下是详细的说述：详细说解述：",
+          "spoken_beats": [
+            "哈子理解是由宇宙中的函度",
+            "本的具体点，",
+            "通过实现分析并分析目",
+            "的定质。",
+            "以下是详细的说述：",
+            "详细说解述："
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.8186918199062347,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 0.9347826086956522,
+          "utf8_valid": true
+        }
+      }
+    },
+    {
+      "tag": "zh_logic_math",
+      "title": "48吨水池",
+      "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+      "gt_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+      "snapped": {
+        "Ref_B1a_PromptSim_1NN": "一个棱长4分米的正方体容器装满水，体积为：4 × 4 × 4 = 64 \\ 立方分米将这些水倒入长8分米、宽2.5分米的长方体容器后，水的体积保持不变。因此，水的高度是3.2 分米。",
+        "Arm_Frozen_v63": "将这些水倒入长8分米、后，水的体积保持不变。因此，宽为 8 分米。25分钟，游泳25分钟的游泳速度是每5分钟100米，因此有方程：",
+        "Arm_TF_1Step": "将这些水倒入长8分米、后，水的体积保持不变。因此，宽为 8 分米。游泳25分钟的游泳速度是5分钟，因此总游泳时间是6×25小时35分钟。",
+        "Arm_Rollout_3Beat": "将这些水倒入长8分米、器装满水，体积为：因此，宽为 8 分米。后，水的体积保持不变。游泳25分钟的游泳速度是5分钟，因此总游泳时间是6×255 × 30 = 150 分钟"
+      },
+      "t2_continuous": {
+        "Arm_Frozen_v63": {
+          "arm": "Arm_Frozen_v63",
+          "tag": "zh_logic_math",
+          "title": "48吨水池",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "gt_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "t2_decoded_text": "当水池每个水的吨水为1 4=120吨。当计水每池的流水含水期为0分时，因此每次水时流量为约0时。",
+          "spoken_beats": [
+            "当水池每个水的吨水为1 ",
+            "4=120吨。",
+            "当计水每池的流水含水期为",
+            "0分时，",
+            "因此每次水时流量为",
+            "约0时。"
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.7814550598462423,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0,
+          "utf8_valid": true
+        },
+        "Arm_TF_1Step": {
+          "arm": "Arm_TF_1Step",
+          "tag": "zh_logic_math",
+          "title": "48吨水池",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "gt_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "t2_decoded_text": "当水池每个水吨水为1 共160吨。计算每户输积的水量：",
+          "spoken_beats": [
+            "当水池每个水吨水为1 ",
+            "共160吨。",
+            "计算每户输积的水量："
+          ],
+          "n_beats": 3,
+          "mean_rt_cos": 0.8331280748049418,
+          "non_stutter": 1.0,
+          "distinct_bigram_ratio": 1.0,
+          "utf8_valid": true
+        },
+        "Arm_Rollout_3Beat": {
+          "arm": "Arm_Rollout_3Beat",
+          "tag": "zh_logic_math",
+          "title": "48吨水池",
+          "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+          "gt_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+          "t2_decoded_text": "当水池中池的水水为.共160吨。依计算计成用的数量：池的总量：",
+          "spoken_beats": [
+            "当水池中池的水水为.",
+            "共160吨。",
+            "依计算计成用的数量：",
+            "池的总量："
+          ],
+          "n_beats": 4,
+          "mean_rt_cos": 0.8109967410564423,
+          "non_stutter": 0.9666666666666667,
+          "distinct_bigram_ratio": 0.9333333333333333,
+          "utf8_valid": true
+        }
+      }
+    }
+  ]
+}
