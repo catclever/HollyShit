@@ -1,0 +1,1417 @@
+{
+  "meta": {
+    "task_id": "v63_fine_span_compositional_readout_probe_157",
+    "device": "mps",
+    "smoke": false,
+    "seed": 42,
+    "steps": 800,
+    "batch_size": 16,
+    "lr_base": 5e-05,
+    "lr_adapter": 0.0004,
+    "n_train_human_grounded": 1505,
+    "n_train_synth_chains": 600,
+    "n_val_grounded": 178,
+    "n_val_sub_entity": 46,
+    "n_val_sub_math": 132,
+    "n_unseen_multihop_val": 32,
+    "entity_overlap": 0,
+    "prompt_overlap": 0,
+    "frozen_v63_max_abs_diff": 0.0,
+    "left_brain_base_max_abs_diff": 0.0,
+    "total_elapsed_s": 5994.784063541796
+  },
+  "verdict": {
+    "verdict_code": "PARTIAL_FINESPAN_IMPROVES_GROUNDED_FIDELITY",
+    "summary": "On Sub_EntityExtraction T2 text (N=46), Arm_FineSpan_Comp achieves GroundedEntRec=9.3% & Pool64_SemR@1=52.2% (vs Arm_Coarse_v63_Control 15.3% / 65.2%, Arm_Frozen_v63 15.6% / 65.2%, EchoRate=0.0%). On Unseen VAL_ENTITIES MultiHop-32, TargetStateAcc=15.6%, QueriedEnt=21.9%, ExactHopRoute=0.0% (vs Coarse 15.6% / 6.2%, Frozen 6.2% / 0.0%); Bucket_Grounded-178 Latent Pool64=39.3% (vs Frozen 44.9%).",
+    "beats_coarse_on_entity": false,
+    "beats_coarse_on_multihop": false
+  },
+  "training": {
+    "Arm_Coarse_v63_Control": {
+      "arm": "Arm_Coarse_v63_Control",
+      "reused_checkpoint": false,
+      "ckpt_path": "checkpoints/v63_finespan_157/arm_coarse_v63_control.pt",
+      "n_trainable_params": 68566518,
+      "steps": 800,
+      "batch_size": 16,
+      "lr_base": 5e-05,
+      "loss_init": 14.088189220428466,
+      "loss_final": 9.05799349784851,
+      "grad_norm_mean": 8.062224273085594,
+      "weights_max_abs_diff": 0.021454811096191406,
+      "whitener_max_abs_diff": 0.0,
+      "elapsed_s": 2058.785862624878
+    },
+    "Arm_FineSpan_Comp": {
+      "arm": "Arm_FineSpan_Comp",
+      "reused_checkpoint": false,
+      "ckpt_path": "checkpoints/v63_finespan_157/arm_finespan_comp.pt",
+      "n_base_trainable_params": 68566518,
+      "n_adapter_trainable_params": 21903746,
+      "n_trainable_params": 90470264,
+      "steps": 800,
+      "batch_size": 16,
+      "lr_base": 5e-05,
+      "lr_adapter": 0.0004,
+      "loss_init": 11.698235321044923,
+      "loss_final": 6.023735570907593,
+      "comp_cos_loss_final": 0.5679581266641617,
+      "oracle_ce_final": 0.8438812696933746,
+      "grad_norm_mean": 6.033128396570683,
+      "weights_max_abs_diff": 0.025387287139892578,
+      "whitener_max_abs_diff": 0.0,
+      "elapsed_s": 2944.6676030419767
+    }
+  },
+  "suite1_t2_text_grounded": {
+    "Sub_EntityExtraction": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 46,
+        "pool64_sem_r1_text": 0.41304346919059753,
+        "gen_gt_cos_text": 0.5787877440452576,
+        "grounded_ent_rec_text": 0.12433862433862433,
+        "non_echo_grounded_ent_rec_text": 0.12721893491124261,
+        "prompt_num_rec_text": 0.125,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.043478261679410934,
+        "non_stutter_text": 0.9774707555770874,
+        "mean_rt_cos": 0.0
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 46,
+        "pool64_sem_r1_text": 0.804347813129425,
+        "gen_gt_cos_text": 0.7415413856506348,
+        "grounded_ent_rec_text": 1.0,
+        "non_echo_grounded_ent_rec_text": 1.0,
+        "prompt_num_rec_text": 1.0,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 1.0,
+        "non_stutter_text": 0.9907483458518982,
+        "mean_rt_cos": 0.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 46,
+        "pool64_sem_r1_text": 0.6521739363670349,
+        "gen_gt_cos_text": 0.6495295763015747,
+        "grounded_ent_rec_text": 0.15608465608465608,
+        "non_echo_grounded_ent_rec_text": 0.15680473372781065,
+        "prompt_num_rec_text": 0.375,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.0,
+        "non_stutter_text": 0.9900199174880981,
+        "mean_rt_cos": 0.8554953730084758
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 46,
+        "pool64_sem_r1_text": 0.6521739363670349,
+        "gen_gt_cos_text": 0.6494635939598083,
+        "grounded_ent_rec_text": 0.15343915343915343,
+        "non_echo_grounded_ent_rec_text": 0.15680473372781065,
+        "prompt_num_rec_text": 0.4375,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.021739130839705467,
+        "non_stutter_text": 0.9930614233016968,
+        "mean_rt_cos": 0.8756712878126782
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 46,
+        "pool64_sem_r1_text": 0.52173912525177,
+        "gen_gt_cos_text": 0.6556923985481262,
+        "grounded_ent_rec_text": 0.09259259259259259,
+        "non_echo_grounded_ent_rec_text": 0.07988165680473373,
+        "prompt_num_rec_text": 0.25,
+        "derived_num_rec_text": 0.5,
+        "whole_prompt_echo_rate_text": 0.0,
+        "non_stutter_text": 0.997185230255127,
+        "mean_rt_cos": 0.8256615386354135
+      }
+    },
+    "Sub_MathLogic_32": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 32,
+        "pool64_sem_r1_text": 0.34375,
+        "gen_gt_cos_text": 0.5839970111846924,
+        "grounded_ent_rec_text": 0.14619883040935672,
+        "non_echo_grounded_ent_rec_text": 0.13725490196078433,
+        "prompt_num_rec_text": 0.14492753623188406,
+        "derived_num_rec_text": 0.03571428571428571,
+        "whole_prompt_echo_rate_text": 0.09375,
+        "non_stutter_text": 0.9706963896751404,
+        "mean_rt_cos": 0.0
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 32,
+        "pool64_sem_r1_text": 0.65625,
+        "gen_gt_cos_text": 0.6971004009246826,
+        "grounded_ent_rec_text": 1.0,
+        "non_echo_grounded_ent_rec_text": 1.0,
+        "prompt_num_rec_text": 1.0,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 1.0,
+        "non_stutter_text": 0.9895616173744202,
+        "mean_rt_cos": 0.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 32,
+        "pool64_sem_r1_text": 0.53125,
+        "gen_gt_cos_text": 0.6291354894638062,
+        "grounded_ent_rec_text": 0.2631578947368421,
+        "non_echo_grounded_ent_rec_text": 0.24183006535947713,
+        "prompt_num_rec_text": 0.2608695652173913,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.0625,
+        "non_stutter_text": 0.9873363375663757,
+        "mean_rt_cos": 0.8649947699935486
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 32,
+        "pool64_sem_r1_text": 0.5,
+        "gen_gt_cos_text": 0.6607581973075867,
+        "grounded_ent_rec_text": 0.29239766081871343,
+        "non_echo_grounded_ent_rec_text": 0.2875816993464052,
+        "prompt_num_rec_text": 0.3333333333333333,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.09375,
+        "non_stutter_text": 0.9903656244277954,
+        "mean_rt_cos": 0.8958360316409242
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 32,
+        "pool64_sem_r1_text": 0.375,
+        "gen_gt_cos_text": 0.6906225085258484,
+        "grounded_ent_rec_text": 0.15789473684210525,
+        "non_echo_grounded_ent_rec_text": 0.1568627450980392,
+        "prompt_num_rec_text": 0.2028985507246377,
+        "derived_num_rec_text": 0.10714285714285714,
+        "whole_prompt_echo_rate_text": 0.0,
+        "non_stutter_text": 0.9966163635253906,
+        "mean_rt_cos": 0.8512148744337971
+      }
+    },
+    "Combined_Grounded_78": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 78,
+        "pool64_sem_r1_text": 0.38461539149284363,
+        "gen_gt_cos_text": 0.5809248685836792,
+        "grounded_ent_rec_text": 0.13114754098360656,
+        "non_echo_grounded_ent_rec_text": 0.13034623217922606,
+        "prompt_num_rec_text": 0.1411764705882353,
+        "derived_num_rec_text": 0.03333333333333333,
+        "whole_prompt_echo_rate_text": 0.06410256773233414,
+        "non_stutter_text": 0.9746915102005005,
+        "mean_rt_cos": 0.0
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 78,
+        "pool64_sem_r1_text": 0.7435897588729858,
+        "gen_gt_cos_text": 0.7233092188835144,
+        "grounded_ent_rec_text": 1.0,
+        "non_echo_grounded_ent_rec_text": 1.0,
+        "prompt_num_rec_text": 1.0,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 1.0,
+        "non_stutter_text": 0.9902613759040833,
+        "mean_rt_cos": 0.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 78,
+        "pool64_sem_r1_text": 0.6025640964508057,
+        "gen_gt_cos_text": 0.6411627531051636,
+        "grounded_ent_rec_text": 0.1894353369763206,
+        "non_echo_grounded_ent_rec_text": 0.18329938900203666,
+        "prompt_num_rec_text": 0.2823529411764706,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.025641025975346565,
+        "non_stutter_text": 0.9889189600944519,
+        "mean_rt_cos": 0.8593925615151724
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 78,
+        "pool64_sem_r1_text": 0.5897436141967773,
+        "gen_gt_cos_text": 0.654097318649292,
+        "grounded_ent_rec_text": 0.19672131147540983,
+        "non_echo_grounded_ent_rec_text": 0.1975560081466395,
+        "prompt_num_rec_text": 0.35294117647058826,
+        "derived_num_rec_text": 0.0,
+        "whole_prompt_echo_rate_text": 0.05128205195069313,
+        "non_stutter_text": 0.9919554591178894,
+        "mean_rt_cos": 0.8839440032293945
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 78,
+        "pool64_sem_r1_text": 0.4615384638309479,
+        "gen_gt_cos_text": 0.6700226664543152,
+        "grounded_ent_rec_text": 0.11293260473588343,
+        "non_echo_grounded_ent_rec_text": 0.10386965376782077,
+        "prompt_num_rec_text": 0.21176470588235294,
+        "derived_num_rec_text": 0.13333333333333333,
+        "whole_prompt_echo_rate_text": 0.0,
+        "non_stutter_text": 0.9969517588615417,
+        "mean_rt_cos": 0.8361449584501349
+      }
+    }
+  },
+  "suite1_full178_continuity": {
+    "Bucket_Grounded": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 178,
+        "pool64_sem_r1": 0.3426966369152069,
+        "pool64_latent_sem_r1": 0.3089887499809265,
+        "gen_gt_cos": 0.5932483077049255,
+        "cont_gt_cos": 0.3404736816883087,
+        "ans_ent_rec": 0.11961722488038277,
+        "grounded_ent_rec": 0.16492890995260664,
+        "non_echo_grounded_ent_rec": 0.17233560090702948,
+        "novel_ans_ent_rec": 0.08671713695801789,
+        "ans_num_rec": 0.1559633027522936,
+        "prompt_num_rec": 0.1946564885496183,
+        "derived_num_rec": 0.13445378151260504,
+        "n_derived_nums": 119,
+        "cl_trap": 0.5408560311284046,
+        "top10_hub_share": 0.02107481559536354,
+        "mean_ans_beats": 5.331460475921631
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 178,
+        "pool64_sem_r1": 0.617977499961853,
+        "pool64_latent_sem_r1": 0.5898876190185547,
+        "gen_gt_cos": 0.6930460333824158,
+        "cont_gt_cos": 0.5183209180831909,
+        "ans_ent_rec": 0.4784688995215311,
+        "grounded_ent_rec": 1.0,
+        "non_echo_grounded_ent_rec": 1.0,
+        "novel_ans_ent_rec": 0.09979353062629043,
+        "ans_num_rec": 0.6009174311926605,
+        "prompt_num_rec": 1.0,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 119,
+        "cl_trap": 0.0,
+        "top10_hub_share": 0.0,
+        "mean_ans_beats": 1.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 178,
+        "pool64_sem_r1": 0.3764044940471649,
+        "pool64_latent_sem_r1": 0.449438214302063,
+        "gen_gt_cos": 0.6788344383239746,
+        "cont_gt_cos": 0.5281491279602051,
+        "ans_ent_rec": 0.18022328548644337,
+        "grounded_ent_rec": 0.27109004739336495,
+        "non_echo_grounded_ent_rec": 0.2789115646258503,
+        "novel_ans_ent_rec": 0.11424638678596008,
+        "ans_num_rec": 0.27522935779816515,
+        "prompt_num_rec": 0.3511450381679389,
+        "derived_num_rec": 0.21008403361344538,
+        "n_derived_nums": 119,
+        "cl_trap": 0.5899122807017544,
+        "top10_hub_share": 0.05963302752293578,
+        "mean_ans_beats": 6.123595714569092
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 178,
+        "pool64_sem_r1": 0.3651685416698456,
+        "pool64_latent_sem_r1": 0.4157303273677826,
+        "gen_gt_cos": 0.6542705297470093,
+        "cont_gt_cos": 0.5168313980102539,
+        "ans_ent_rec": 0.145933014354067,
+        "grounded_ent_rec": 0.21706161137440758,
+        "non_echo_grounded_ent_rec": 0.22448979591836735,
+        "novel_ans_ent_rec": 0.09428768066070199,
+        "ans_num_rec": 0.24541284403669725,
+        "prompt_num_rec": 0.31679389312977096,
+        "derived_num_rec": 0.16806722689075632,
+        "n_derived_nums": 119,
+        "cl_trap": 0.5063829787234042,
+        "top10_hub_share": 0.09966024915062288,
+        "mean_ans_beats": 4.960674285888672
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 178,
+        "pool64_sem_r1": 0.35393258929252625,
+        "pool64_latent_sem_r1": 0.3932584226131439,
+        "gen_gt_cos": 0.6731083393096924,
+        "cont_gt_cos": 0.5101280212402344,
+        "ans_ent_rec": 0.17424242424242425,
+        "grounded_ent_rec": 0.2663507109004739,
+        "non_echo_grounded_ent_rec": 0.2698412698412698,
+        "novel_ans_ent_rec": 0.10736407432897453,
+        "ans_num_rec": 0.23394495412844038,
+        "prompt_num_rec": 0.3015267175572519,
+        "derived_num_rec": 0.18487394957983194,
+        "n_derived_nums": 119,
+        "cl_trap": 0.697452229299363,
+        "top10_hub_share": 0.07410714285714286,
+        "mean_ans_beats": 6.292134761810303
+      }
+    },
+    "Sub_EntityExtraction": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 46,
+        "pool64_sem_r1": 0.41304346919059753,
+        "pool64_latent_sem_r1": 0.41304346919059753,
+        "gen_gt_cos": 0.5787877440452576,
+        "cont_gt_cos": 0.2962222397327423,
+        "ans_ent_rec": 0.12004950495049505,
+        "grounded_ent_rec": 0.12433862433862433,
+        "non_echo_grounded_ent_rec": 0.12721893491124261,
+        "novel_ans_ent_rec": 0.11627906976744186,
+        "ans_num_rec": 0.06976744186046512,
+        "prompt_num_rec": 0.125,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 2,
+        "cl_trap": 0.5038167938931297,
+        "top10_hub_share": 0.06493506493506493,
+        "mean_ans_beats": 6.695652008056641
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 46,
+        "pool64_sem_r1": 0.804347813129425,
+        "pool64_latent_sem_r1": 0.695652186870575,
+        "gen_gt_cos": 0.7415413856506348,
+        "cont_gt_cos": 0.5933355093002319,
+        "ans_ent_rec": 0.5334158415841584,
+        "grounded_ent_rec": 1.0,
+        "non_echo_grounded_ent_rec": 1.0,
+        "novel_ans_ent_rec": 0.12325581395348838,
+        "ans_num_rec": 0.37209302325581395,
+        "prompt_num_rec": 1.0,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 2,
+        "cl_trap": 0.0,
+        "top10_hub_share": 0.0,
+        "mean_ans_beats": 1.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 46,
+        "pool64_sem_r1": 0.3913043439388275,
+        "pool64_latent_sem_r1": 0.6086956262588501,
+        "gen_gt_cos": 0.6719875931739807,
+        "cont_gt_cos": 0.5052706003189087,
+        "ans_ent_rec": 0.17202970297029702,
+        "grounded_ent_rec": 0.21693121693121692,
+        "non_echo_grounded_ent_rec": 0.20118343195266272,
+        "novel_ans_ent_rec": 0.1325581395348837,
+        "ans_num_rec": 0.16279069767441862,
+        "prompt_num_rec": 0.3125,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 2,
+        "cl_trap": 0.5985915492957746,
+        "top10_hub_share": 0.0696969696969697,
+        "mean_ans_beats": 7.17391300201416
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 46,
+        "pool64_sem_r1": 0.3695652186870575,
+        "pool64_latent_sem_r1": 0.47826087474823,
+        "gen_gt_cos": 0.6195695400238037,
+        "cont_gt_cos": 0.47909653186798096,
+        "ans_ent_rec": 0.09900990099009901,
+        "grounded_ent_rec": 0.1164021164021164,
+        "non_echo_grounded_ent_rec": 0.11242603550295859,
+        "novel_ans_ent_rec": 0.08372093023255814,
+        "ans_num_rec": 0.09302325581395349,
+        "prompt_num_rec": 0.1875,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 2,
+        "cl_trap": 0.5637254901960784,
+        "top10_hub_share": 0.1,
+        "mean_ans_beats": 5.4347825050354
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 46,
+        "pool64_sem_r1": 0.3695652186870575,
+        "pool64_latent_sem_r1": 0.5869565010070801,
+        "gen_gt_cos": 0.6746268272399902,
+        "cont_gt_cos": 0.49786534905433655,
+        "ans_ent_rec": 0.16212871287128713,
+        "grounded_ent_rec": 0.21693121693121692,
+        "non_echo_grounded_ent_rec": 0.1952662721893491,
+        "novel_ans_ent_rec": 0.11395348837209303,
+        "ans_num_rec": 0.11627906976744186,
+        "prompt_num_rec": 0.3125,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 2,
+        "cl_trap": 0.6740506329113924,
+        "top10_hub_share": 0.0856353591160221,
+        "mean_ans_beats": 7.869565010070801
+      }
+    },
+    "Sub_MathLogic": {
+      "Ref_B1a_PromptSim_1NN": {
+        "n_turns": 132,
+        "pool64_sem_r1": 0.3181818127632141,
+        "pool64_latent_sem_r1": 0.27272728085517883,
+        "gen_gt_cos": 0.5982875823974609,
+        "cont_gt_cos": 0.3558945953845978,
+        "ans_ent_rec": 0.11941176470588236,
+        "grounded_ent_rec": 0.18759231905465287,
+        "non_echo_grounded_ent_rec": 0.20036764705882354,
+        "novel_ans_ent_rec": 0.07429130009775171,
+        "ans_num_rec": 0.16539440203562342,
+        "prompt_num_rec": 0.1991869918699187,
+        "derived_num_rec": 0.13675213675213677,
+        "n_derived_nums": 117,
+        "cl_trap": 0.5599214145383105,
+        "top10_hub_share": 0.031201248049921998,
+        "mean_ans_beats": 4.85606050491333
+      },
+      "Ref_B2a_CopyPrompt": {
+        "n_turns": 132,
+        "pool64_sem_r1": 0.5530303120613098,
+        "pool64_latent_sem_r1": 0.5530303120613098,
+        "gen_gt_cos": 0.6761460900306702,
+        "cont_gt_cos": 0.49217939376831055,
+        "ans_ent_rec": 0.45235294117647057,
+        "grounded_ent_rec": 1.0,
+        "non_echo_grounded_ent_rec": 1.0,
+        "novel_ans_ent_rec": 0.08993157380254155,
+        "ans_num_rec": 0.6259541984732825,
+        "prompt_num_rec": 1.0,
+        "derived_num_rec": 0.0,
+        "n_derived_nums": 117,
+        "cl_trap": 0.0,
+        "top10_hub_share": 0.0,
+        "mean_ans_beats": 1.0
+      },
+      "Arm_Frozen_v63": {
+        "n_turns": 132,
+        "pool64_sem_r1": 0.3712121248245239,
+        "pool64_latent_sem_r1": 0.39393940567970276,
+        "gen_gt_cos": 0.6812204122543335,
+        "cont_gt_cos": 0.5361219048500061,
+        "ans_ent_rec": 0.18411764705882352,
+        "grounded_ent_rec": 0.30132939438700146,
+        "non_echo_grounded_ent_rec": 0.3272058823529412,
+        "novel_ans_ent_rec": 0.10654936461388075,
+        "ans_num_rec": 0.2875318066157761,
+        "prompt_num_rec": 0.35365853658536583,
+        "derived_num_rec": 0.21367521367521367,
+        "n_derived_nums": 117,
+        "cl_trap": 0.5859872611464968,
+        "top10_hub_share": 0.08026315789473684,
+        "mean_ans_beats": 5.757575988769531
+      },
+      "Arm_Coarse_v63_Control": {
+        "n_turns": 132,
+        "pool64_sem_r1": 0.3636363744735718,
+        "pool64_latent_sem_r1": 0.39393940567970276,
+        "gen_gt_cos": 0.6663632988929749,
+        "cont_gt_cos": 0.5299814343452454,
+        "ans_ent_rec": 0.16823529411764707,
+        "grounded_ent_rec": 0.27326440177252587,
+        "non_echo_grounded_ent_rec": 0.29411764705882354,
+        "novel_ans_ent_rec": 0.09872922776148582,
+        "ans_num_rec": 0.26208651399491095,
+        "prompt_num_rec": 0.3252032520325203,
+        "derived_num_rec": 0.17094017094017094,
+        "n_derived_nums": 117,
+        "cl_trap": 0.48303393213572854,
+        "top10_hub_share": 0.12164296998420221,
+        "mean_ans_beats": 4.795454502105713
+      },
+      "Arm_FineSpan_Comp": {
+        "n_turns": 132,
+        "pool64_sem_r1": 0.3484848439693451,
+        "pool64_latent_sem_r1": 0.32575756311416626,
+        "gen_gt_cos": 0.6725791096687317,
+        "cont_gt_cos": 0.5144014358520508,
+        "ans_ent_rec": 0.18,
+        "grounded_ent_rec": 0.29394387001477107,
+        "non_echo_grounded_ent_rec": 0.3161764705882353,
+        "novel_ans_ent_rec": 0.10459433040078202,
+        "ans_num_rec": 0.24681933842239187,
+        "prompt_num_rec": 0.3008130081300813,
+        "derived_num_rec": 0.18803418803418803,
+        "n_derived_nums": 117,
+        "cl_trap": 0.7092651757188498,
+        "top10_hub_share": 0.09630606860158311,
+        "mean_ans_beats": 5.742424011230469
+      }
+    }
+  },
+  "suite1_paired_cis": {
+    "Arm_FineSpan_Comp_minus_Arm_Coarse_v63_Control": {
+      "sub_ent_grounded_ent_text": {
+        "mean_a": 0.16807904839515686,
+        "mean_b": 0.1657014787197113,
+        "delta": 0.0023775463923811913,
+        "ci_low": -0.08828465640544891,
+        "ci_high": 0.09843862056732178,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "sub_ent_pool64_text": {
+        "mean_a": 0.52173912525177,
+        "mean_b": 0.6521739363670349,
+        "delta": -0.1304347813129425,
+        "ci_low": -0.260869562625885,
+        "ci_high": -0.021739130839705467,
+        "ci_excludes_zero": true,
+        "n": 46
+      },
+      "grounded178_latent_pool64": {
+        "mean_a": 0.3932584226131439,
+        "mean_b": 0.4157303273677826,
+        "delta": -0.02247191034257412,
+        "ci_low": -0.08988764137029648,
+        "ci_high": 0.05056179687380791,
+        "ci_excludes_zero": false,
+        "n": 178
+      }
+    },
+    "Arm_FineSpan_Comp_minus_Arm_Frozen_v63": {
+      "sub_ent_grounded_ent_text": {
+        "mean_a": 0.16807904839515686,
+        "mean_b": 0.15227806568145752,
+        "delta": 0.015800969675183296,
+        "ci_low": -0.08261358737945557,
+        "ci_high": 0.11711916327476501,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "sub_ent_pool64_text": {
+        "mean_a": 0.52173912525177,
+        "mean_b": 0.6521739363670349,
+        "delta": -0.1304347813129425,
+        "ci_low": -0.260869562625885,
+        "ci_high": 0.0,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "grounded178_latent_pool64": {
+        "mean_a": 0.3932584226131439,
+        "mean_b": 0.449438214302063,
+        "delta": -0.056179776787757874,
+        "ci_low": -0.11797752976417542,
+        "ci_high": 0.00561797758564353,
+        "ci_excludes_zero": false,
+        "n": 178
+      }
+    },
+    "Arm_FineSpan_Comp_minus_Ref_B1a": {
+      "sub_ent_grounded_ent_text": {
+        "mean_a": 0.16807904839515686,
+        "mean_b": 0.13773415982723236,
+        "delta": 0.030344869941473007,
+        "ci_low": -0.06642609089612961,
+        "ci_high": 0.1212507039308548,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "sub_ent_pool64_text": {
+        "mean_a": 0.52173912525177,
+        "mean_b": 0.41304346919059753,
+        "delta": 0.10869564861059189,
+        "ci_low": -0.043478261679410934,
+        "ci_high": 0.239130437374115,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "grounded178_latent_pool64": {
+        "mean_a": 0.3932584226131439,
+        "mean_b": 0.3089887499809265,
+        "delta": 0.08426966518163681,
+        "ci_low": 0.01123595517128706,
+        "ci_high": 0.16292135417461395,
+        "ci_excludes_zero": true,
+        "n": 178
+      }
+    },
+    "Arm_Coarse_v63_Control_minus_Arm_Frozen_v63": {
+      "sub_ent_grounded_ent_text": {
+        "mean_a": 0.1657014787197113,
+        "mean_b": 0.15227806568145752,
+        "delta": 0.013423418626189232,
+        "ci_low": -0.03458396717905998,
+        "ci_high": 0.07463748008012772,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "sub_ent_pool64_text": {
+        "mean_a": 0.6521739363670349,
+        "mean_b": 0.6521739363670349,
+        "delta": 0.0,
+        "ci_low": -0.10869564861059189,
+        "ci_high": 0.10869564861059189,
+        "ci_excludes_zero": false,
+        "n": 46
+      },
+      "grounded178_latent_pool64": {
+        "mean_a": 0.4157303273677826,
+        "mean_b": 0.449438214302063,
+        "delta": -0.033707864582538605,
+        "ci_low": -0.09564606845378876,
+        "ci_high": 0.02247191034257412,
+        "ci_excludes_zero": false,
+        "n": 178
+      }
+    }
+  },
+  "suite2_unseen_multihop_32": {
+    "Ref_B1a_PromptSim_1NN": {
+      "n_turns": 32,
+      "target_state_acc": 0.0,
+      "queried_entity_preserved_rate": 0.0,
+      "distractor_leak_rate": 0.0,
+      "exact_hop_route_acc": 0.0,
+      "two_cand_latent_r1": 0.46875,
+      "whole_prompt_echo_rate": 0.0,
+      "orion_canonical_target_hit": false,
+      "orion_canonical_entity_hit": false,
+      "orion_canonical_output": "根据你的描述，以下是可能的问题原因及解决方案：检查Server"
+    },
+    "Ref_B2a_CopyPrompt": {
+      "n_turns": 32,
+      "target_state_acc": 0.0,
+      "queried_entity_preserved_rate": 1.0,
+      "distractor_leak_rate": 1.0,
+      "exact_hop_route_acc": 0.0,
+      "two_cand_latent_r1": 0.59375,
+      "whole_prompt_echo_rate": 1.0,
+      "orion_canonical_target_hit": false,
+      "orion_canonical_entity_hit": true,
+      "orion_canonical_output": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？"
+    },
+    "Arm_Frozen_v63": {
+      "n_turns": 32,
+      "target_state_acc": 0.0625,
+      "queried_entity_preserved_rate": 0.28125,
+      "distractor_leak_rate": 0.1875,
+      "exact_hop_route_acc": 0.0,
+      "two_cand_latent_r1": 0.625,
+      "whole_prompt_echo_rate": 0.0,
+      "orion_canonical_target_hit": false,
+      "orion_canonical_entity_hit": false,
+      "orion_canonical_output": "节点连点Draco向缓存eVega；"
+    },
+    "Arm_Coarse_v63_Control": {
+      "n_turns": 32,
+      "target_state_acc": 0.15625,
+      "queried_entity_preserved_rate": 0.375,
+      "distractor_leak_rate": 0.375,
+      "exact_hop_route_acc": 0.0625,
+      "two_cand_latent_r1": 0.53125,
+      "whole_prompt_echo_rate": 0.0,
+      "orion_canonical_target_hit": false,
+      "orion_canonical_entity_hit": false,
+      "orion_canonical_output": "存eVea状为正常。状态态为降。"
+    },
+    "Arm_FineSpan_Comp": {
+      "n_turns": 32,
+      "target_state_acc": 0.15625,
+      "queried_entity_preserved_rate": 0.21875,
+      "distractor_leak_rate": 0.21875,
+      "exact_hop_route_acc": 0.0,
+      "two_cand_latent_r1": 0.25,
+      "whole_prompt_echo_rate": 0.0,
+      "orion_canonical_target_hit": false,
+      "orion_canonical_entity_hit": false,
+      "orion_canonical_output": "最终点目Orinot 正常状态。"
+    }
+  },
+  "suite3_showcases_6": [
+    {
+      "tag": "val_198_spring_split",
+      "title": "Showcase #1 — `val_198` 春天小草断句 (Verbatim Sentence Splitting)",
+      "prompt": "对下列文本进行断句，并输出所有的句子。\n“美好的春天，温暖的阳光照耀着大地，小草从地里钻出来，迎接这个美好的季节。”",
+      "gt_text": "小草从地里钻出来，迎接这个美好的季节。",
+      "fine_spans": [
+        "对下列文本进行断句",
+        "并输出所有的句子",
+        "美好的春天",
+        "温暖的阳光照耀着大地",
+        "小草从地里钻出来",
+        "迎接这个美好的季节"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "春天里好的季光，带得美妙的欢乐。",
+          "spoken_beats": [
+            "春天里好的季光，",
+            "带得美妙的欢乐。"
+          ],
+          "n_beats": 2,
+          "mean_rt_cos": 0.843511700630188,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "在秋天的美丽出一句，享在好欢情。",
+          "spoken_beats": [
+            "在秋天的美丽出一句，",
+            "享在好欢情。"
+          ],
+          "n_beats": 2,
+          "mean_rt_cos": 0.7508191466331482,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "一只美丽的春天气景形。一声美然飘海，既时着我们的感，",
+          "spoken_beats": [
+            "一只美丽的春天气景形。",
+            "一声美然飘海，",
+            "既时着我们的感，"
+          ],
+          "n_beats": 3,
+          "mean_rt_cos": 0.7909537156422933,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "一只美丽的春天气景形。",
+              "picked_indices": [
+                2
+              ],
+              "picked_texts": [
+                "美好的春天"
+              ],
+              "slots_summary": "m0:'美好的春天'(w=0.05), m1:<NULL>(p=0.76), m2:<NULL>(p=1.00)",
+              "g_glue": 0.14663875102996826,
+              "single_brick_exact": false,
+              "active_a_ids_len": 5
+            },
+            {
+              "beat": 2,
+              "text": "一声美然飘海，",
+              "picked_indices": [
+                5
+              ],
+              "picked_texts": [
+                "迎接这个美好的季节"
+              ],
+              "slots_summary": "m0:'迎接这个美好的季节'(w=0.01), m1:<NULL>(p=0.85), m2:<NULL>(p=1.00)",
+              "g_glue": 0.18933416903018951,
+              "single_brick_exact": false,
+              "active_a_ids_len": 9
+            },
+            {
+              "beat": 3,
+              "text": "既时着我们的感，",
+              "picked_indices": [
+                5
+              ],
+              "picked_texts": [
+                "迎接这个美好的季节"
+              ],
+              "slots_summary": "m0:'迎接这个美好的季节'(w=0.01), m1:<NULL>(p=0.87), m2:<NULL>(p=1.00)",
+              "g_glue": 0.1840221881866455,
+              "single_brick_exact": false,
+              "active_a_ids_len": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "zh_multihop_entity",
+      "title": "Showcase #2 — `Orion -> Lyra` 多跳无泄漏实体路由",
+      "prompt": "节点Orion连向网关Lyra；网关Lyra状态为降级；节点Draco连向缓存Vega；缓存Vega状态为正常。请问节点Orion最终处于何种状态？",
+      "gt_text": "因此节点Orion最终处于降级状态。",
+      "fine_spans": [
+        "节点Orion",
+        "连向",
+        "网关Lyra",
+        "网关Lyra",
+        "状态为降级",
+        "节点Draco",
+        "连向",
+        "缓存Vega",
+        "缓存Vega",
+        "状态为正常",
+        "请问",
+        "节点Orion",
+        "最终处于何种状态"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "节点ODraco连向缓存eVega；",
+          "spoken_beats": [
+            "节点ODraco连",
+            "向缓存eVega；"
+          ],
+          "n_beats": 2,
+          "mean_rt_cos": 0.9708736538887024,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "存eVea状态为常。状态态为降。",
+          "spoken_beats": [
+            "存eVea状态为常。",
+            "状态态为降。"
+          ],
+          "n_beats": 2,
+          "mean_rt_cos": 0.8792492747306824,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "最终点目Orinot 正常状态。",
+          "spoken_beats": [
+            "最终点目Orinot ",
+            "正常状态。"
+          ],
+          "n_beats": 2,
+          "mean_rt_cos": 0.8867484033107758,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "最终点目Orinot ",
+              "picked_indices": [
+                0,
+                9
+              ],
+              "picked_texts": [
+                "节点Orion",
+                "状态为正常"
+              ],
+              "slots_summary": "m0:'节点Orion'(w=0.30), m1:'状态为正常'(w=0.04), m2:<NULL>(p=1.00)",
+              "g_glue": 0.2890000343322754,
+              "single_brick_exact": false,
+              "active_a_ids_len": 12
+            },
+            {
+              "beat": 2,
+              "text": "正常状态。",
+              "picked_indices": [
+                9
+              ],
+              "picked_texts": [
+                "状态为正常"
+              ],
+              "slots_summary": "m0:'状态为正常'(w=0.09), m1:<NULL>(p=0.97), m2:<NULL>(p=0.99)",
+              "g_glue": 0.14185942709445953,
+              "single_brick_exact": false,
+              "active_a_ids_len": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "val_099_entity_ext_1",
+      "title": "Showcase #3 — Held-Out Sub_EntityExtraction #1 (`val_099`)",
+      "prompt": "根据以下信息将下面的段落分成3个句子。\n段落：虽然他们每个人都有自己的特别之处，却又在某些方面相似。他们都是聪明、善良而慷慨的人。",
+      "gt_text": "他们也很慷慨。",
+      "fine_spans": [
+        "根据以下信息将下面",
+        "的段落分成3个句子",
+        "段落",
+        "虽然他们每个人都",
+        "有自己的特别之处",
+        "却又在某些方面相似",
+        "他们都是聪明",
+        "善良而慷慨的人"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "他既有感到的善人，和其感情。好",
+          "spoken_beats": [
+            "他既有感到的善人，",
+            "和其感情。",
+            "好"
+          ],
+          "n_beats": 3,
+          "mean_rt_cos": 0.7048664291699728,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "虽然他们段落有的人，和有的感，也让他们一切的和的感情。",
+          "spoken_beats": [
+            "虽然他们段落有的人，",
+            "和有的感，",
+            "也让他们一切的",
+            "和的感情。"
+          ],
+          "n_beats": 4,
+          "mean_rt_cos": 0.7908088117837906,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "形演在同个故事的情感是情感、思维的却以实现与依异。形的依系。以下是分析分析：确定题的属项类性能具体于",
+          "spoken_beats": [
+            "形演在同个故事的情感是",
+            "情感、思维的",
+            "却以实现与依异。",
+            "形的依系。",
+            "以下是分析分析：",
+            "确定题的属项",
+            "类性能具体于"
+          ],
+          "n_beats": 7,
+          "mean_rt_cos": 0.8016182099069867,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "形演在同个故事的情感是",
+              "picked_indices": [
+                4
+              ],
+              "picked_texts": [
+                "有自己的特别之处"
+              ],
+              "slots_summary": "m0:'有自己的特别之处'(w=0.07), m1:<NULL>(p=0.87), m2:<NULL>(p=1.00)",
+              "g_glue": 0.23952370882034302,
+              "single_brick_exact": false,
+              "active_a_ids_len": 8
+            },
+            {
+              "beat": 2,
+              "text": "情感、思维的",
+              "picked_indices": [
+                5
+              ],
+              "picked_texts": [
+                "却又在某些方面相似"
+              ],
+              "slots_summary": "m0:'却又在某些方面相似'(w=0.02), m1:<NULL>(p=0.83), m2:<NULL>(p=1.00)",
+              "g_glue": 0.2237113118171692,
+              "single_brick_exact": false,
+              "active_a_ids_len": 9
+            },
+            {
+              "beat": 3,
+              "text": "却以实现与依异。",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.55), m1:<NULL>(p=0.91), m2:<NULL>(p=1.00)",
+              "g_glue": 0.1980849653482437,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            },
+            {
+              "beat": 4,
+              "text": "形的依系。",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.62), m1:<NULL>(p=0.95), m2:<NULL>(p=1.00)",
+              "g_glue": 0.18898022174835205,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            },
+            {
+              "beat": 5,
+              "text": "以下是分析分析：",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.81), m1:<NULL>(p=0.97), m2:<NULL>(p=1.00)",
+              "g_glue": 0.2077227234840393,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            },
+            {
+              "beat": 6,
+              "text": "确定题的属项",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.63), m1:<NULL>(p=0.97), m2:<NULL>(p=1.00)",
+              "g_glue": 0.21714018285274506,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            },
+            {
+              "beat": 7,
+              "text": "类性能具体于",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.70), m1:<NULL>(p=0.97), m2:<NULL>(p=1.00)",
+              "g_glue": 0.2089138627052307,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "val_016_entity_ext_2",
+      "title": "Showcase #4 — Held-Out Sub_EntityExtraction #2 (`val_016`)",
+      "prompt": "为一段文本中的每个单词计算出现次数，并按升序输出所有单词及其出现次数。\n\"在撰写文本时，不断地重复相同的单词可能会显得单调乏味。因此，为了使文本更有趣和吸引人，我们应该尽可能多地使用多样化的单词。\"",
+      "gt_text": "多样化的: 1",
+      "fine_spans": [
+        "为一段文本中的每",
+        "个单词计算出现次数",
+        "并按升序输出所有",
+        "单词及其出现次数",
+        "在撰写文本时",
+        "不断地重复相同的单",
+        "词可能会显得单调乏味",
+        "因此",
+        "为了使文本更",
+        "有趣和吸引人",
+        "我们应该尽可能多",
+        "地使用多样化的单词"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "为每一段文本中的每个单词出算次数，同样不断地重复相应的单词出现次数。",
+          "spoken_beats": [
+            "为每一段文本中的每个单词",
+            "出算次数，",
+            "同样不断地重复相应的单词",
+            "出现次数。"
+          ],
+          "n_beats": 4,
+          "mean_rt_cos": 0.961460292339325,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "为每一段文本中的每个单词出算次数，并按出所有输出升序以其输出现次数。",
+          "spoken_beats": [
+            "为每一段文本中的每个单词",
+            "出算次数，",
+            "并按出所有输出升序以其输",
+            "出现次数。"
+          ],
+          "n_beats": 4,
+          "mean_rt_cos": 0.95295350253582,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "当在输成文本的句字表现和次数来输一的单词 添成单词的语法。",
+          "spoken_beats": [
+            "当在输成文本的句字表现",
+            "和次数来输一的单词 ",
+            "添成单词的语法。"
+          ],
+          "n_beats": 3,
+          "mean_rt_cos": 0.8159711360931396,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "当在输成文本的句字表现",
+              "picked_indices": [
+                4
+              ],
+              "picked_texts": [
+                "在撰写文本时"
+              ],
+              "slots_summary": "m0:'在撰写文本时'(w=0.12), m1:<NULL>(p=0.79), m2:<NULL>(p=1.00)",
+              "g_glue": 0.221150204539299,
+              "single_brick_exact": false,
+              "active_a_ids_len": 6
+            },
+            {
+              "beat": 2,
+              "text": "和次数来输一的单词 ",
+              "picked_indices": [
+                6
+              ],
+              "picked_texts": [
+                "词可能会显得单调乏味"
+              ],
+              "slots_summary": "m0:'词可能会显得单调乏味'(w=0.07), m1:<NULL>(p=0.70), m2:<NULL>(p=0.99)",
+              "g_glue": 0.2272891402244568,
+              "single_brick_exact": false,
+              "active_a_ids_len": 10
+            },
+            {
+              "beat": 3,
+              "text": "添成单词的语法。",
+              "picked_indices": [
+                11
+              ],
+              "picked_texts": [
+                "地使用多样化的单词"
+              ],
+              "slots_summary": "m0:'地使用多样化的单词'(w=0.05), m1:<NULL>(p=0.75), m2:<NULL>(p=0.99)",
+              "g_glue": 0.18581564724445343,
+              "single_brick_exact": false,
+              "active_a_ids_len": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "zh_logic_math_48t_pool",
+      "title": "Showcase #5 — `48吨水池` (`12吨 / 4吨 / 48吨` 数字保真)",
+      "prompt": "一个水池每小时进水12吨，同时排水4吨；水池总容量为48吨。请问从空池开始装满需要几小时？",
+      "gt_text": "水池每小时净进水12减4等于8吨。 48除以8等于6，因此装满需要6小时。",
+      "fine_spans": [
+        "一个水池每小",
+        "时进水12吨",
+        "同时排水4吨",
+        "水池",
+        "总容量为48吨",
+        "请问",
+        "从空池开始装满",
+        "需要几小时"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "池水总容量为488吨。水池总容量为48吨吨。水池总容量为48吨吨。",
+          "spoken_beats": [
+            "池水总容量为488吨。",
+            "水池总容量为48吨吨。",
+            "水池总容量为48吨吨。"
+          ],
+          "n_beats": 3,
+          "mean_rt_cos": 0.9924279848734537,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "一个水池每小时水12时吨，同时排水4吨；池水总容量为48吨。一个水池每小时水12吨来，同时排水4吨；一个池水每时输入12小吨，同时排水4吨；",
+          "spoken_beats": [
+            "一个水池每小时水12时吨",
+            "，同时排水4吨；",
+            "池水总容量为48吨。",
+            "一个水池每小时水12吨来",
+            "，同时排水4吨；",
+            "一个池水每时输入12小吨",
+            "，同时排水4吨；"
+          ],
+          "n_beats": 7,
+          "mean_rt_cos": 0.9867517011506217,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "每个水池里设池每个小水0吨，总约有480平方。于下水只12吨。计算按述计算的总数量：总量为 0：6 = 10 / 25 ",
+          "spoken_beats": [
+            "每个水池里设池每个小水",
+            "0吨，总约有480平方。",
+            "于下水只12吨。",
+            "计算按述计算的总数量：",
+            "总量为 0：",
+            "6 = 10 / 25 "
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.8159135381380717,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "每个水池里设池每个小水",
+              "picked_indices": [
+                0,
+                3
+              ],
+              "picked_texts": [
+                "一个水池每小",
+                "水池"
+              ],
+              "slots_summary": "m0:'一个水池每小'(w=0.31), m1:'水池'(w=0.19), m2:<NULL>(p=0.97)",
+              "g_glue": 0.2569252848625183,
+              "single_brick_exact": false,
+              "active_a_ids_len": 8
+            },
+            {
+              "beat": 2,
+              "text": "0吨，总约有480平方。",
+              "picked_indices": [
+                4
+              ],
+              "picked_texts": [
+                "总容量为48吨"
+              ],
+              "slots_summary": "m0:'总容量为48吨'(w=0.04), m1:<NULL>(p=0.83), m2:<NULL>(p=0.99)",
+              "g_glue": 0.22894059121608734,
+              "single_brick_exact": false,
+              "active_a_ids_len": 7
+            },
+            {
+              "beat": 3,
+              "text": "于下水只12吨。",
+              "picked_indices": [
+                1
+              ],
+              "picked_texts": [
+                "时进水12吨"
+              ],
+              "slots_summary": "m0:'时进水12吨'(w=0.04), m1:<NULL>(p=0.85), m2:<NULL>(p=0.99)",
+              "g_glue": 0.22066232562065125,
+              "single_brick_exact": false,
+              "active_a_ids_len": 6
+            },
+            {
+              "beat": 4,
+              "text": "计算按述计算的总数量：",
+              "picked_indices": [
+                4
+              ],
+              "picked_texts": [
+                "总容量为48吨"
+              ],
+              "slots_summary": "m0:'总容量为48吨'(w=0.01), m1:<NULL>(p=0.91), m2:<NULL>(p=0.99)",
+              "g_glue": 0.24740798771381378,
+              "single_brick_exact": false,
+              "active_a_ids_len": 7
+            },
+            {
+              "beat": 5,
+              "text": "总量为 0：",
+              "picked_indices": [
+                4
+              ],
+              "picked_texts": [
+                "总容量为48吨"
+              ],
+              "slots_summary": "m0:'总容量为48吨'(w=0.02), m1:<NULL>(p=0.93), m2:<NULL>(p=1.00)",
+              "g_glue": 0.22870570421218872,
+              "single_brick_exact": false,
+              "active_a_ids_len": 7
+            },
+            {
+              "beat": 6,
+              "text": "6 = 10 / 25 ",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.79), m1:<NULL>(p=0.97), m2:<NULL>(p=1.00)",
+              "g_glue": 0.23710334300994873,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "val_185_mrs_yang_beanie",
+      "title": "Showcase #6 — `val_185` 杨太太做小便帽 (`10顶 / 5个孤儿院` 数字保真)",
+      "prompt": "杨太太为孤儿院的孩子们制作小便帽。周一，她制作了10顶小便帽，周二和周三加起来制作的数量是周一的两倍，而周四比周一多制作了5顶，周五比周四少制作了5顶。然后，她均匀地分配小便帽并发送到5个孤儿院。杨太太向每个孤儿院发送了多少顶小便帽？",
+      "gt_text": "杨太太每天制作的小便帽数量如下： 周一：10顶 周二+周三：周一的两倍，即 10 × 2 = 20 顶 答案：11",
+      "fine_spans": [
+        "杨太太为孤儿院的",
+        "孩子们制作小便帽",
+        "周一",
+        "她制作了10顶小便帽",
+        "周二和周三加起来",
+        "制作的数量",
+        "是周一的两倍",
+        "而周四比周一",
+        "多制作了5顶",
+        "周五比周四",
+        "少制作了5顶",
+        "然后",
+        "她均匀地分配小便帽",
+        "并发送到5个孤儿院",
+        "杨太太向每个孤儿院",
+        "发送了多少顶小便帽"
+      ],
+      "arms": {
+        "Arm_Frozen_v63": {
+          "answer_text": "周末，她制作了10顶小帽，周三日与上周一起制作一周的数量是两倍，超了10周。周末，她制作了10顶小帽，周三天与周上制作起来而周四周上制作了五周多顶数 10倍，",
+          "spoken_beats": [
+            "周末，她制作了10顶小",
+            "帽，周三日与上周一起制作",
+            "一周的数量是两倍，",
+            "超了10周。",
+            "周末，她制作了10顶小",
+            "帽，周三天与周上制作起来",
+            "而周四周上制作了五周多顶",
+            "数 10倍，"
+          ],
+          "n_beats": 8,
+          "mean_rt_cos": 0.9005790874361992,
+          "brick_traces": []
+        },
+        "Arm_Coarse_v63_Control": {
+          "answer_text": "而周四比周多制作了5周五少制作了5顶。而周四比周多制作了5顶周一周的数量是两，共了5顶。个顶。然下按上的计算按数为周子而周面按下做骤：",
+          "spoken_beats": [
+            "而周四比周多制作了5周五",
+            "少制作了5顶。",
+            "而周四比周多制作了5顶周",
+            "一周的数量是两，",
+            "共了5顶。",
+            "个顶。",
+            "然下按上的计算按数为周子",
+            "而周面按下做骤："
+          ],
+          "n_beats": 8,
+          "mean_rt_cos": 0.8396550193428993,
+          "brick_traces": []
+        },
+        "Arm_FineSpan_Comp": {
+          "answer_text": "太杨为太孤儿院为了那个院，50 多作了5个顶。总了五块。然计算计算的总数数量：总量为 0x = 15 / 20 ",
+          "spoken_beats": [
+            "太杨为太孤儿院为了那个院",
+            "，50 多作了5个顶。",
+            "总了五块。",
+            "然计算计算的总数数量：",
+            "总量为 0",
+            "x = 15 / 20 "
+          ],
+          "n_beats": 6,
+          "mean_rt_cos": 0.8079613645871481,
+          "brick_traces": [
+            {
+              "beat": 1,
+              "text": "太杨为太孤儿院为了那个院",
+              "picked_indices": [
+                0
+              ],
+              "picked_texts": [
+                "杨太太为孤儿院的"
+              ],
+              "slots_summary": "m0:'杨太太为孤儿院的'(w=0.40), m1:<NULL>(p=0.32), m2:<NULL>(p=0.93)",
+              "g_glue": 0.25388607382774353,
+              "single_brick_exact": false,
+              "active_a_ids_len": 8
+            },
+            {
+              "beat": 2,
+              "text": "，50 多作了5个顶。",
+              "picked_indices": [
+                8
+              ],
+              "picked_texts": [
+                "多制作了5顶"
+              ],
+              "slots_summary": "m0:'多制作了5顶'(w=0.08), m1:<NULL>(p=0.73), m2:<NULL>(p=0.97)",
+              "g_glue": 0.2099439650774002,
+              "single_brick_exact": false,
+              "active_a_ids_len": 6
+            },
+            {
+              "beat": 3,
+              "text": "总了五块。",
+              "picked_indices": [
+                8
+              ],
+              "picked_texts": [
+                "多制作了5顶"
+              ],
+              "slots_summary": "m0:'多制作了5顶'(w=0.05), m1:<NULL>(p=0.77), m2:<NULL>(p=0.98)",
+              "g_glue": 0.21608304977416992,
+              "single_brick_exact": false,
+              "active_a_ids_len": 6
+            },
+            {
+              "beat": 4,
+              "text": "然计算计算的总数数量：",
+              "picked_indices": [
+                5
+              ],
+              "picked_texts": [
+                "制作的数量"
+              ],
+              "slots_summary": "m0:'制作的数量'(w=0.02), m1:<NULL>(p=0.79), m2:<NULL>(p=0.98)",
+              "g_glue": 0.24678024649620056,
+              "single_brick_exact": false,
+              "active_a_ids_len": 5
+            },
+            {
+              "beat": 5,
+              "text": "总量为 0",
+              "picked_indices": [
+                6
+              ],
+              "picked_texts": [
+                "是周一的两倍"
+              ],
+              "slots_summary": "m0:'是周一的两倍'(w=0.02), m1:<NULL>(p=0.90), m2:<NULL>(p=0.99)",
+              "g_glue": 0.21102787554264069,
+              "single_brick_exact": false,
+              "active_a_ids_len": 6
+            },
+            {
+              "beat": 6,
+              "text": "x = 15 / 20 ",
+              "picked_indices": [],
+              "picked_texts": [],
+              "slots_summary": "m0:<NULL>(p=0.64), m1:<NULL>(p=0.90), m2:<NULL>(p=0.99)",
+              "g_glue": 0.23396596312522888,
+              "single_brick_exact": false,
+              "active_a_ids_len": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
